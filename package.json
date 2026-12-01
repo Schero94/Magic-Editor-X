@@ -216,5 +216,13 @@
     "name": "magic-editor-x",
     "displayName": "Magic Editor X",
     "description": "Free block editor for Strapi 5: live collaboration, comments, version history, custom blocks and AI with your own provider."
+  },
+  "overrides": {
+    "@strapi/core": {
+      "glob": "^14.0.7"
+    },
+    "@strapi/admin": {
+      "rimraf": "^6.1.4"
+    }
   }
 }
