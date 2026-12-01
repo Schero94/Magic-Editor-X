@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [2.15.1](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.0...v2.15.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** raise runtime dependency floors and ship the 2026-12-01 security fixes ([#68](https://github.com/Schero94/Magic-Editor-X/issues/68)) ([3f42f22](https://github.com/Schero94/Magic-Editor-X/commit/3f42f22100d6772341cf6e147c291278a775b8f4))
+
 
 Release type: patch (`fix(deps)`).
 
