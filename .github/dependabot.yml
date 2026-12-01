@@ -45,6 +45,11 @@ updates:
       # Stay on 2.7.x until the plugin drops Node 22 (see CHANGELOG 2.5.0).
       - dependency-name: '@editorjs/embed'
         versions: ['>=2.8.0']
+      # @editorjs/paragraph 3.x is the Editor.js 3 (document-model) tool on the `next`
+      # dist-tag: no dist, 0.0.0 dependencies, and text saved as { value, fragments }
+      # instead of HTML. Stay on 2.x until Editor.js 3 is stable.
+      - dependency-name: '@editorjs/paragraph'
+        versions: ['>=3.0.0']
       # Keep the Design System on the minor the Strapi admin ships (2.3.x in Strapi 5.62 and 5.63).
       - dependency-name: '@strapi/design-system'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
