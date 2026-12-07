@@ -739,3 +739,49 @@ test('2.13: transform renders Strapi Blocks with resolved references; extensions
   assert.ok(Array.isArray(linked));
   assert.ok(!JSON.stringify(linked).includes('data-mex-uid'));
 });
+
+test('2.16: ?mex=digest is accepted and transform returns the digest with resolved, permission-checked links', async () => {
+  const { strapi } = fakeStrapi({ allowed: new Set([`${ARTICLE}.find`]), rows: ROWS });
+  const service = createReferences({ strapi });
+  const [digest] = await service.transform([{ value: value(), locale: 'de', format: 'digest' }], {
+    status: 'published',
+  });
+  assert.equal(digest.version, 1);
+  assert.equal(typeof digest.markdown, 'string');
+  assert.equal(typeof digest.text, 'string');
+  const serialized = JSON.stringify(digest);
+  // Links the caller may not resolve never leak their stored hrefs or titles.
+  assert.ok(!serialized.includes('draft-secret-slug'));
+  assert.ok(!serialized.includes('hidden-slug'));
+  assert.ok(!serialized.includes('Stored Secret Title'));
+  assert.ok(!serialized.includes('data-mex-uid'));
+  assert.ok(digest.links.some((item) => item.href === 'https://example.test' && item.kind === 'external'));
+  const [empty] = await service.transform([{ value: null, format: 'digest' }], { status: 'published' });
+  assert.equal(empty.stats.words, 0);
+  assert.deepEqual(empty.outline, []);
+
+  const calls = [];
+  const mwStrapi = middlewareStrapi([]);
+  mwStrapi.plugin = () => ({
+    service: () => ({
+      transform: async (items, options) => {
+        calls.push(options.format);
+        return items.map(() => ({ version: 1 }));
+      },
+    }),
+  });
+  const mw = renderOutput({}, { strapi: mwStrapi });
+  const ctx = {
+    method: 'GET',
+    path: '/api/articles/abc',
+    query: { mex: 'digest' },
+    headers: {},
+    status: 200,
+    state: { route: { handler: 'api::article.article.findOne', info: { type: 'content-api' } } },
+  };
+  await mw(ctx, async () => {
+    ctx.body = { data: { documentId: 'abc', body: { blocks: [] } } };
+  });
+  assert.deepEqual(calls, ['digest']);
+  assert.deepEqual(ctx.body.data.body, { version: 1 });
+});

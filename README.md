@@ -104,7 +104,7 @@ Every feature is available in every installation. There is nothing to activate, 
 - **Media:** alternative text and "decorative image" on image blocks and gallery images, a focal point that frontends keep visible when they crop; images keep their Media Library id and responsive formats. On Strapi 5.54+ an image block opens its file in the Media Library to crop it and set its focus, and takes the cropped file back when you return (2.12, see [Edit in Media Library](#edit-in-media-library-crop-and-focus)).
 - **Quality checks:** accessibility lint (alternative texts, heading order, link texts, table headers, contrast of custom colours, videos without captions, empty tables of contents), readability and SEO-structure hints (sentence and paragraph length, a reading score for English, German and Spanish, passive voice, headings, internal links, length and an optional focus keyphrase), one-click **Fix** for safe findings, a link check and an optional scheduled check of every external link, with an optional publishing guard. See [Quality checks](#quality-checks).
 - **Renderers, schema and types:** `magic-editor-x/render` (HTML, plain text, Markdown; framework-free and XSS-safe), React and Vue components (`magic-editor-x/react`, `magic-editor-x/vue`), guides for React, Vue/Nuxt and Astro, `magic-editor-x/schema` (JSON Schema) and `magic-editor-x/types` (TypeScript), plus `npx magic-editor-x types` for types of the blocks each of your fields allows. See [Rendering content](#rendering-content) and [TypeScript types per field](#typescript-types-per-field).
-- **Content API and GraphQL output:** `?mex=html|text|markdown|json` on Content API requests and `<field>Rendered` / `<field>Resolved` in GraphQL, with internal links, mentions, embedded entries, media and synced blocks resolved with the caller's permissions. See [Content API and GraphQL output](#content-api-and-graphql-output).
+- **Content API and GraphQL output:** `?mex=html|text|markdown|json|blocks|digest` on Content API requests and `<field>Rendered` / `<field>Resolved` / `<field>Blocks` / `<field>Digest` in GraphQL, with internal links, mentions, embedded entries, media and synced blocks resolved with the caller's permissions. See [Content API and GraphQL output](#content-api-and-graphql-output).
 - **Custom blocks:** define your own blocks in Settings: simple blocks with fields (text, textarea, URL, number, select, checkbox, image, colour) and an optional HTML template, or embedded-entry blocks that link an entry of another content type. Import and export as JSON. Blocks that need code (own editor UI, strict data rules, own output) are defined once with the block SDK; see [Custom blocks in code (SDK)](#custom-blocks-in-code-sdk).
 - **Version history:** named versions, a word-level comparison with the current content (tune changes shown as "Alignment: left → center"), restore of the whole field or a single block; automatic versions during live sessions. **Changes since last publish** (2.12) marks added, changed and removed blocks in the editor against the published version, with a word-level diff per block (see [Changes since last publish](#changes-since-last-publish)). Fields inside repeatable components and dynamic zones have their own history (2.4). Synced block sources keep versions too.
 - **Audit trail:** who changed which field, version, comment, template or setting, and when, with counts and block ids but never the content. See [Audit trail](#audit-trail).
@@ -1052,13 +1052,14 @@ import { MagicEditorXContent } from 'magic-editor-x/react';
 
 Without extra parameters the Content API returns the stored value, as in 2.2. Add `?mex=` to a GET request to get the field rendered or resolved instead:
 
-| `mex`      | Each Magic Editor X field becomes                                                                                                                                                                                       |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `html`     | The rendered HTML string (`''` when empty)                                                                                                                                                                              |
-| `text`     | Plain text                                                                                                                                                                                                              |
-| `markdown` | Markdown                                                                                                                                                                                                                |
-| `json`     | The stored document, cleaned with the field's sanitiser again, with resolved references (internal links, media, synced blocks)                                                                                          |
-| `blocks`   | 2.13: Strapi Blocks JSON (an array of nodes, `[]` when empty) for `@strapi/blocks-react-renderer`; see [Strapi Blocks interoperability](#strapi-blocks-interoperability). Add `&mexExtensions=true` for extension nodes |
+| `mex`      | Each Magic Editor X field becomes                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `html`     | The rendered HTML string (`''` when empty)                                                                                                                                                                                |
+| `text`     | Plain text                                                                                                                                                                                                                |
+| `markdown` | Markdown                                                                                                                                                                                                                  |
+| `json`     | The stored document, cleaned with the field's sanitiser again, with resolved references (internal links, media, synced blocks)                                                                                            |
+| `blocks`   | 2.13: Strapi Blocks JSON (an array of nodes, `[]` when empty) for `@strapi/blocks-react-renderer`; see [Strapi Blocks interoperability](#strapi-blocks-interoperability). Add `&mexExtensions=true` for extension nodes   |
+| `digest`   | 2.16: the agent-ready digest object: Markdown, plain text, outline with anchors, word count, reading time, links, media with alt texts, FAQ and schema.org hints; see [Agent-ready digest](#agent-ready-digest-mexdigest) |
 
 ```http
 GET /api/articles/k9d2w4xq8m1n0p3r5t7v9b1c?mex=text
@@ -1094,6 +1095,94 @@ query {
 ```
 
 In server code, `strapi.plugin('magic-editor-x').service('references').transform(items, { format, auth, status })` gives the same output.
+
+### Agent-ready digest (`?mex=digest`)
+
+2.16: one opt-in object per field for crawlers, search indexes, RAG pipelines and LLM agents, so they do not have to parse HTML or Editor.js JSON. Existing responses do not change.
+
+```http
+GET /api/articles/k9d2w4xq8m1n0p3r5t7v9b1c?mex=digest
+Authorization: Bearer <API token>
+```
+
+```json
+{
+  "data": {
+    "documentId": "k9d2w4xq8m1n0p3r5t7v9b1c",
+    "title": "Release notes",
+    "body": {
+      "version": 1,
+      "markdown": "## What changed\n\nRead our [guide](/guides/setup).\n\n...",
+      "text": "What changed\n\nRead our guide.\n\n...",
+      "outline": [
+        { "level": 2, "text": "What changed", "blockId": "h1", "anchor": "mex-h-h1", "slug": "what-changed" }
+      ],
+      "stats": { "blocks": 6, "words": 412, "characters": 2480, "readingMinutes": 2, "approxTokens": 690 },
+      "links": [{ "href": "/guides/setup", "text": "guide", "kind": "relative", "blockId": "p1" }],
+      "media": [
+        {
+          "type": "image",
+          "url": "https://cdn.example.test/uploads/screen.png",
+          "alt": "The new settings page",
+          "decorative": false,
+          "width": 1600,
+          "height": 900,
+          "blockId": "i1"
+        }
+      ],
+      "faq": [
+        {
+          "question": "Do I need to migrate?",
+          "answer": "No. Stored content keeps working.",
+          "blockId": "t1"
+        }
+      ],
+      "structuredData": {
+        "article": {
+          "wordCount": 412,
+          "timeRequired": "PT2M",
+          "image": [
+            {
+              "@type": "ImageObject",
+              "contentUrl": "https://cdn.example.test/uploads/screen.png",
+              "description": "The new settings page",
+              "width": 1600,
+              "height": 900
+            }
+          ]
+        },
+        "faqPage": {
+          "@context": "https://schema.org",
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "Do I need to migrate?",
+              "acceptedAnswer": { "@type": "Answer", "text": "No. Stored content keeps working." }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "meta": {}
+}
+```
+
+| Key              | Content                                                                                                                                                                                                             |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `markdown`       | The same string as `?mex=markdown` (CommonMark + GFM).                                                                                                                                                              |
+| `text`           | The same string as `?mex=text`.                                                                                                                                                                                     |
+| `outline`        | Headings in document order: level, text, block id, `anchor` (the `id` the HTML renderer writes with `headingIds`, stable across text edits and locales) and `slug` (the GitHub-style id Markdown pipelines assign). |
+| `stats`          | Top-level blocks, words, characters, reading minutes (230 words per minute) and `approxTokens` (Markdown characters / 4, a rough estimate for chunking; real tokenisers differ).                                    |
+| `links`          | Links of the rendered output with their text and `kind` (`external`, `relative`, `fragment`, `mailto`, `tel`, `other`); internal links already carry the resolved `href`.                                           |
+| `media`          | Images (with `alt` and `decorative`), videos, audio and file attachments with their current URL.                                                                                                                    |
+| `faq`            | Toggle blocks whose title is a question (ends with `?`): the title is the question, the blocks inside are the answer. Other toggles are not listed.                                                                 |
+| `structuredData` | schema.org hints: `article` properties to merge into your own Article or BlogPosting JSON-LD (`wordCount`, `timeRequired`, `image`), and a complete `FAQPage` node or `null`.                                       |
+
+- Same rules as the other formats: references resolve with the caller's permissions, links the caller may not see keep only their text, raw HTML blocks are left out, lists hold at most 200 entries.
+- The field cannot know the page's `@type`, `headline`, author or dates, so `structuredData.article` is a fragment: `{ "@context": "https://schema.org", "@type": "BlogPosting", "headline": entry.title, ...body.structuredData.article }`.
+- GraphQL: `bodyDigest: JSON`. In code: `renderDigest(value, options)` from `magic-editor-x/render` (all render options, plus `wordsPerMinute`).
 
 ## Strapi Blocks interoperability
 

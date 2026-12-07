@@ -291,6 +291,71 @@ export function renderText(value: unknown, options?: RenderOptions): string;
 /** Renders a stored value to Markdown (CommonMark + GFM tables and task lists). */
 export function renderMarkdown(value: unknown, options?: RenderOptions): string;
 
+/** 2.16: one heading of the digest outline. */
+export interface MagicEditorXDigestHeading {
+  level: 1 | 2 | 3 | 4 | 5 | 6;
+  text: string;
+  /** Editor.js block id of the heading (null when the id is not `[A-Za-z0-9_-]{1,64}`). */
+  blockId: string | null;
+  /** HTML anchor `mex-h-<blockId>`, the id `renderHtml(value, { headingIds: true })` writes. */
+  anchor: string | null;
+  /** GitHub-style slug, the id Markdown pipelines assign. */
+  slug: string;
+}
+
+/** 2.16: agent-ready digest of one field (`renderDigest`, `?mex=digest`, GraphQL `<field>Digest`). */
+export interface MagicEditorXDigest {
+  version: 1;
+  markdown: string;
+  text: string;
+  outline: MagicEditorXDigestHeading[];
+  stats: { blocks: number; words: number; characters: number; readingMinutes: number; approxTokens: number };
+  links: Array<{
+    href: string;
+    text: string;
+    kind: 'external' | 'relative' | 'fragment' | 'mailto' | 'tel' | 'other';
+    blockId: string | null;
+  }>;
+  media: Array<{
+    type: 'image' | 'video' | 'audio' | 'file';
+    url: string;
+    alt?: string;
+    decorative?: boolean;
+    width?: number;
+    height?: number;
+    name?: string;
+    blockId: string | null;
+  }>;
+  /** Toggles whose title ends with a question mark. */
+  faq: Array<{ question: string; answer: string; blockId: string | null }>;
+  structuredData: {
+    /** schema.org properties to merge into the host's Article/BlogPosting JSON-LD. */
+    article: {
+      wordCount?: number;
+      timeRequired?: string;
+      image?: Array<{
+        '@type': 'ImageObject';
+        contentUrl: string;
+        description?: string;
+        width?: number;
+        height?: number;
+      }>;
+    };
+    /** A complete FAQPage node, or null without question toggles. */
+    faqPage: Record<string, unknown> | null;
+  };
+}
+
+/** 2.16: agent-ready digest: Markdown, text, outline, stats, links, media, FAQ and schema.org hints. */
+export function renderDigest(
+  value: unknown,
+  options?: RenderOptions & { wordsPerMinute?: number }
+): MagicEditorXDigest;
+/** 2.16: shape version of `MagicEditorXDigest`. */
+export const DIGEST_VERSION: 1;
+/** 2.16: default reading speed of `renderDigest` (230 words per minute). */
+export const WORDS_PER_MINUTE: number;
+
 /** 2.13: a Strapi Blocks text node (`@strapi/blocks-react-renderer` `TextInlineNode`). */
 export interface StrapiBlocksText {
   type: 'text';

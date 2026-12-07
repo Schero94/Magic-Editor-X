@@ -10,6 +10,7 @@ const { isEditorAttribute } = require('./utils/editor-fields');
  * that is in the GraphQL schema, the type gets:
  * - `bodyRendered(format: MagicEditorXFormat = HTML): String` (HTML, TEXT, MARKDOWN),
  * - `bodyResolved: JSON` (the stored document with resolved references),
+ * - 2.16: `bodyDigest: JSON` (the agent-ready digest, the `?mex=digest` output),
  * - 2.13: `bodyBlocks(extensions: Boolean = false): JSON` (Strapi Blocks JSON, the `?mex=blocks`
  *   output; a separate field because `bodyRendered` returns a String).
  *
@@ -65,7 +66,17 @@ const plannedFields = (strapi, typeRegistry) => {
       if (attributes[rendered] || attributes[resolved]) continue;
       // 2.13: the Blocks field is left out alone when its name is taken (older schemas keep working).
       const blocks = attributes[`${name}Blocks`] ? null : `${name}Blocks`;
-      out.push({ typeName, attribute: name, rendered, resolved, blocks, options: attribute.options || {} });
+      // 2.16: the digest field is left out alone when its name is taken.
+      const digest = attributes[`${name}Digest`] ? null : `${name}Digest`;
+      out.push({
+        typeName,
+        attribute: name,
+        rendered,
+        resolved,
+        blocks,
+        digest,
+        options: attribute.options || {},
+      });
     }
   }
   return out;
@@ -253,7 +264,8 @@ const registerGraphql = (strapi) => {
           .map(
             (field) =>
               `  ${field.rendered}(format: ${ENUM} = HTML): String\n  ${field.resolved}: JSON` +
-              (field.blocks ? `\n  ${field.blocks}(extensions: Boolean = false): JSON` : '')
+              (field.blocks ? `\n  ${field.blocks}(extensions: Boolean = false): JSON` : '') +
+              (field.digest ? `\n  ${field.digest}: JSON` : '')
           )
           .join('\n')}\n}`
       );
@@ -287,6 +299,10 @@ const registerGraphql = (strapi) => {
           resolvers[typeName][field.blocks] = {
             resolve: (parent, args, context) =>
               run(parent, 'blocks', context, { extensions: Boolean(args && args.extensions === true) }),
+          };
+        if (field.digest)
+          resolvers[typeName][field.digest] = {
+            resolve: (parent, _args, context) => run(parent, 'digest', context),
           };
       }
     }
