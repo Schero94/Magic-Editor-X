@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [2.15.2](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.1...v2.15.2) (2026-12-07)
+
+
+### Bug Fixes
+
+* **deps:** patch dompurify, tar and minimatch advisories (2026-12-07) ([#71](https://github.com/Schero94/Magic-Editor-X/issues/71)) ([40eed4b](https://github.com/Schero94/Magic-Editor-X/commit/40eed4b868d981d87f66526ba51c829ae41e0642))
+
 
 ### Security (development dependencies only, no change to the published package)
 
