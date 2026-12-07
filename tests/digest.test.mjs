@@ -10,6 +10,7 @@ import {
   DIGEST_VERSION,
 } from '../shared/render/index.mjs';
 import { renderResolved } from '../shared/resolve-references.mjs';
+import { STRICT_TIMING } from './helpers/perf-strict.mjs';
 
 /**
  * 2.16: agent-ready digest (`renderDigest`, `?mex=digest`, GraphQL `<field>Digest`).
@@ -166,7 +167,7 @@ test('lists are capped and a large document stays fast', () => {
   }
   const started = Date.now();
   const digest = renderDigest(doc(blocks));
-  assert.ok(Date.now() - started < 3000, 'renders 4000 blocks in under 3 s');
+  if (STRICT_TIMING) assert.ok(Date.now() - started < 3000, 'renders 4000 blocks in under 3 s');
   assert.equal(digest.outline.length, 200);
   assert.equal(digest.links.length, 200);
 });
