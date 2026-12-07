@@ -20,8 +20,11 @@ const { PRESET_NAMES } = require('../../shared/presets.mjs');
 const { z } = require('zod');
 const { INPUT_SCHEMAS, OUTPUT_SCHEMAS, contentGuide, presetSchemaOf } = require('./utils/mcp-tools');
 const { createRunner } = require('./utils/mcp-runner');
+const content = require('./utils/mcp-content');
 
 const AUTH = Object.freeze({ policies: [{ action: ACTIONS.mcpUse }] });
+/** 2.17: direct writes are listed only for tokens with `mcp.write` (the handler checks it again). */
+const WRITE_AUTH = Object.freeze({ policies: [{ action: ACTIONS.mcpWrite }] });
 const TELEMETRY_SOURCE = 'magic-editor-x';
 
 /** Tool definitions: name -> { key, title, description }. */
@@ -53,6 +56,45 @@ const TOOLS = Object.freeze([
     title: 'Render Magic Editor X content',
     description:
       'Renders a Magic Editor X value to HTML, plain text or Markdown with the package renderers (internal links are not resolved; raw HTML blocks are left out).',
+  },
+]);
+
+/**
+ * 2.17: tools that read and change fields of entries (`utils/mcp-content.js`). They run on the
+ * main thread (database work) and use the worker only for Markdown conversion and validation.
+ */
+const CONTENT_TOOLS = Object.freeze([
+  {
+    name: 'mex_list_fields',
+    key: 'listFields',
+    auth: AUTH,
+    title: 'List Magic Editor X fields',
+    description:
+      'Lists the content types with Magic Editor X fields this token can read: field names, field preset rules (allowed blocks, heading levels, limits), whether the token can update them, and whether it may suggest or write. Start here.',
+  },
+  {
+    name: 'mex_read_field',
+    key: 'readField',
+    auth: AUTH,
+    title: 'Read a Magic Editor X field',
+    description:
+      'Reads one top-level Magic Editor X field of an entry (draft by default) as blocks with ids and Markdown (default), as one Markdown document, as a digest (outline, stats, links, media) or as stored JSON. Returns a revision to pass to mex_suggest_edits or mex_edit_field. Needs Content Manager read access.',
+  },
+  {
+    name: 'mex_suggest_edits',
+    key: 'suggestEdits',
+    auth: AUTH,
+    title: 'Suggest changes to a Magic Editor X field',
+    description:
+      'Proposes block changes (replace, insert, delete; new content as Markdown or Editor.js blocks) as suggestions marked "Agent" that editors accept or reject in the field. Nothing in the entry changes until a person accepts. Recommended way to change content. Needs suggestions.create.',
+  },
+  {
+    name: 'mex_edit_field',
+    key: 'editField',
+    auth: WRITE_AUTH,
+    title: 'Edit a Magic Editor X field draft',
+    description:
+      'Changes the draft of one top-level Magic Editor X field directly (replace, insert, delete, replaceAll; Markdown or Editor.js blocks). Needs the revision from mex_read_field, refuses while someone edits the entry, stores a restorable version first and never publishes. Use dryRun to preview. Needs mcp.write and Content Manager update access.',
   },
 ]);
 
@@ -93,7 +135,7 @@ const mcpStatus = (strapi) => {
     serverEnabled,
     active: state.registered,
     path: '/mcp',
-    tools: TOOLS.map((tool) => tool.name),
+    tools: [...TOOLS, ...CONTENT_TOOLS].map((tool) => tool.name),
   };
 };
 
@@ -134,6 +176,23 @@ const registerMcp = (strapi) => {
           calls.run(tool.key, args, strapi.config.get('plugin::magic-editor-x.rawHtml') || 'sanitize'),
     });
   }
+  const contentHandlers = content.createContentHandlers({ strapi, runner: calls, logger });
+  for (const tool of CONTENT_TOOLS) {
+    mcp.registerTool({
+      name: tool.name,
+      title: tool.title,
+      description: tool.description,
+      auth: tool.auth,
+      telemetry: { source: TELEMETRY_SOURCE, name: tool.name },
+      resolveInputSchema: () => content.INPUT_SCHEMAS[tool.key],
+      resolveOutputSchema: () => content.OUTPUT_SCHEMAS[tool.key],
+      // Strapi binds the token's ability and owner per request (`context.userAbility`, `context.user`).
+      createHandler:
+        (_strapi, context) =>
+        async ({ args }) =>
+          contentHandlers[tool.key](args, context),
+    });
+  }
   for (const name of PRESET_NAMES) {
     const uri = `magic-editor-x://presets/${name}/schema`;
     mcp.registerResource({
@@ -163,8 +222,9 @@ const registerMcp = (strapi) => {
       messages: [{ role: 'user', content: { type: 'text', text: contentGuide(args && args.preset) } }],
     }),
   });
-  state = { registered: true, tools: TOOLS.length, resources: PRESET_NAMES.length, prompts: 1 };
-  logger.info('MCP tools registered', { tools: TOOLS.length, resources: PRESET_NAMES.length, prompts: 1 });
+  const tools = TOOLS.length + CONTENT_TOOLS.length;
+  state = { registered: true, tools, resources: PRESET_NAMES.length, prompts: 1 };
+  logger.info('MCP tools registered', { tools, resources: PRESET_NAMES.length, prompts: 1 });
   return true;
 };
 
@@ -181,4 +241,4 @@ const resetMcp = async () => {
   }
 };
 
-module.exports = { TOOLS, registerMcp, mcpStatus, resetMcp };
+module.exports = { TOOLS, CONTENT_TOOLS, registerMcp, mcpStatus, resetMcp };

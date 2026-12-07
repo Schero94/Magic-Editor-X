@@ -378,12 +378,17 @@ const contentGuide = (presetName) => {
     '- image { file: { url, alt }, caption }: use an existing Media Library URL; tools never upload files.',
     'Inline HTML allows only b, i, u, s, mark, code, a (href), br, sub, sup with the attributes of the content policy; anything else is removed on save.',
     '',
-    'How to produce valid content:',
+    'Change an existing field (recommended):',
+    '1. mex_list_fields: find the content type and field, its preset rules and what this token may do.',
+    '2. mex_read_field (format "blocks"): every block with its id and Markdown, plus a revision.',
+    '3. mex_suggest_edits: replace, insert or delete blocks by id, new content as Markdown. Editors review the suggestions in the field; nothing changes before a person accepts.',
+    '   Or, when the token has mcp.write: mex_edit_field with the revision (dryRun: true first to preview). It changes the draft only, stores a restorable version first and refuses while someone edits the entry. Publishing stays a separate step.',
+    'Write new values without an entry:',
     '1. Write Markdown or HTML and convert it with mex_from_markdown or mex_from_html, passing the preset of the target field. Prefer this over writing JSON by hand.',
     '2. Check any JSON you wrote or changed with mex_validate; fix every issue with severity "error".',
     '3. Preview with mex_render (html, text or markdown) if needed.',
     '4. Save the returned value with the Content Manager tools of the entry (the field takes the JSON object). The server cleans and checks every save again and rejects values that break the field preset.',
-    'These tools never read or write entries themselves.',
+    'Keep block ids you did not change; never invent ids for existing blocks.',
   ].join('\n');
 };
 

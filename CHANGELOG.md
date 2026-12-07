@@ -12,6 +12,9 @@
 
 * Agent-ready digest of every Magic Editor X field: `?mex=digest` on Content API GET requests, GraphQL `<field>Digest: JSON` and `renderDigest(value, options)` in `magic-editor-x/render`. One object with the Markdown and plain text, the heading outline with stable anchors and Markdown slugs, words, characters, reading minutes and an approximate token count, the links and media (with alt texts) of the rendered output, FAQ pairs from toggles titled as questions, and schema.org hints (`article` properties to merge, a `FAQPage` node). References resolve with the caller's permissions, as for the other formats. Without `?mex=digest` nothing changes.
 * `docs/ai-ready-plan.md`: research summary and the phased plan for agent-ready output and MCP editing.
+* MCP tools that read and change content (with `mcp.enabled`): `mex_list_fields`, `mex_read_field` (blocks with ids, Markdown, digest or JSON, plus a revision), `mex_suggest_edits` (changes become suggestions marked as from an agent, reviewed by editors) and `mex_edit_field` (replace, insert or delete blocks of the draft; revision check, refused while someone has the entry open, a version before every edit, never publishes, `dryRun` preview). Every call applies the admin token's Content Manager permissions, including conditions, locales and field permissions.
+* Permission `plugin::magic-editor-x.mcp.write` for `mex_edit_field` (no role gets it automatically) and config `mcp.writesPerMinute` (default 30).
+* Audit events `agent.suggest` and `agent.edit`; changes made through Strapi's MCP server are recorded with the actor kind `agent`. Version history trigger `agent` ("Before agent edit"). Suggestions made by `mex_suggest_edits` carry `agent: true`.
 
 ## [2.15.2](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.1...v2.15.2) (2026-12-07)
 

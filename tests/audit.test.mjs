@@ -392,6 +392,25 @@ test('middleware: Content API writes are recorded without an actor id', async ()
   assert.equal(row.actor_name, null);
 });
 
+test('2.17: writes through the MCP server are recorded as agent actors', async () => {
+  const { strapi, all } = await setup({
+    requestState: { auditSource: 'mcp', user: { id: 5, firstname: 'Ada', lastname: 'Agent' } },
+  });
+  await strapi.documents(ARTICLE).create({ data: { body: doc(paragraph('a', 'x')) } });
+  const [row] = await all();
+  assert.deepEqual([row.actor_id, row.actor_name, row.actor_kind], [5, 'Ada Agent', 'agent']);
+  await strapi
+    .plugin('magic-editor-x')
+    .service('audit')
+    .record({
+      event: 'agent.edit',
+      target: { uid: ARTICLE, documentId: 'd1', field: 'body' },
+      actor: { id: 6, firstname: 'Bo', via: 'mcp' },
+    });
+  const edit = (await all()).find((item) => item.event === 'agent.edit');
+  assert.deepEqual([edit.actor_id, edit.actor_kind], [6, 'agent']);
+});
+
 test('middleware: audit.enabled false records nothing and reads nothing', async () => {
   const { strapi, all, reads } = await setup({ settings: { 'audit.enabled': false } });
   await strapi.documents(ARTICLE).create({ data: { body: doc(paragraph('a', 'x')) } });

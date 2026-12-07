@@ -58,6 +58,9 @@ export const AUDIT_EVENTS = Object.freeze([
   'migration.finish',
   'migration.cancel',
   'migration.backup',
+  // 2.17: AI agents through MCP (mex_suggest_edits, mex_edit_field).
+  'agent.suggest',
+  'agent.edit',
 ]);
 
 /** Event names: `area.verb`, lower case. */

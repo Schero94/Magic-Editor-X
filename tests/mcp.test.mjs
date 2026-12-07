@@ -8,7 +8,7 @@ import { validate } from '../shared/json-schema-check.mjs';
 
 const require = createRequire(import.meta.url);
 const tools = require('../server/src/utils/mcp-tools.js');
-const { registerMcp, mcpStatus, resetMcp, TOOLS } = require('../server/src/mcp.js');
+const { registerMcp, mcpStatus, resetMcp, TOOLS, CONTENT_TOOLS } = require('../server/src/mcp.js');
 const { createRunner } = require('../server/src/utils/mcp-runner.js');
 const { ACTIONS, ACTION_DEFINITIONS } = require('../server/src/permissions.js');
 const config = require('../server/src/config/index.js');
@@ -301,18 +301,27 @@ test('registerMcp is off by default and needs Strapi MCP', async () => {
     serverEnabled: false,
     active: false,
     path: '/mcp',
-    tools: ['mex_from_markdown', 'mex_from_html', 'mex_validate', 'mex_render'],
+    tools: [
+      'mex_from_markdown',
+      'mex_from_html',
+      'mex_validate',
+      'mex_render',
+      'mex_list_fields',
+      'mex_read_field',
+      'mex_suggest_edits',
+      'mex_edit_field',
+    ],
   });
 });
 
-test('registerMcp registers four tools, four preset resources and one prompt behind mcp.use', async () => {
+test('registerMcp registers eight tools, the preset resources and one prompt; edits need mcp.write', async () => {
   await resetMcp();
   const { strapi, registered } = fakeStrapi();
   assert.equal(registerMcp(strapi), true);
   assert.equal(mcpStatus(strapi).active, true);
   assert.deepEqual(
     registered.tools.map((tool) => tool.name),
-    TOOLS.map((tool) => tool.name)
+    [...TOOLS, ...CONTENT_TOOLS].map((tool) => tool.name)
   );
   assert.deepEqual(
     registered.resources.map((resource) => resource.uri),
@@ -321,7 +330,11 @@ test('registerMcp registers four tools, four preset resources and one prompt beh
   assert.equal(registered.prompts[0].name, 'mex_content_guide');
   const all = [...registered.tools, ...registered.resources, ...registered.prompts];
   for (const definition of all) {
-    assert.deepEqual(definition.auth, { policies: [{ action: 'plugin::magic-editor-x.mcp.use' }] });
+    const action =
+      definition.name === 'mex_edit_field'
+        ? 'plugin::magic-editor-x.mcp.write'
+        : 'plugin::magic-editor-x.mcp.use';
+    assert.deepEqual(definition.auth, { policies: [{ action }] });
     assert.equal(definition.devModeOnly, undefined);
   }
   for (const tool of registered.tools) {
@@ -343,7 +356,11 @@ test('registerMcp registers four tools, four preset resources and one prompt beh
 
 test('mcp.use is a registered RBAC action and the config validator accepts the mcp key', () => {
   assert.equal(ACTIONS.mcpUse, 'plugin::magic-editor-x.mcp.use');
+  assert.equal(ACTIONS.mcpWrite, 'plugin::magic-editor-x.mcp.write');
   assert.ok(ACTION_DEFINITIONS.some((action) => action.uid === 'mcp.use'));
+  assert.ok(ACTION_DEFINITIONS.some((action) => action.uid === 'mcp.write'));
+  assert.equal(config.default.mcp.writesPerMinute, 30);
+  assert.throws(() => config.validator({ ...config.default, mcp: { enabled: true, writesPerMinute: 0 } }));
   assert.match('mcp.use', /^[a-z]([a-z|.|-]+)[a-z]$/);
   const merged = config.default;
   assert.doesNotThrow(() => config.validator({ ...merged, mcp: { enabled: true } }));

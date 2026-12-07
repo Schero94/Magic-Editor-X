@@ -176,7 +176,7 @@ module.exports = ({ strapi }) => {
      * Creates a snapshot unless the latest one already has the same content.
      * @param {{ uid: string, documentId: string, locale?: string|null, field: string }} target - Field.
      * @param {unknown} content - Editor data (any stored shape).
-     * @param {{ trigger?: 'manual'|'auto'|'restore', userId?: number|null, label?: string|null }} [options] - Metadata.
+     * @param {{ trigger?: 'manual'|'auto'|'restore'|'agent', userId?: number|null, label?: string|null }} [options] - Metadata (`agent`: before an MCP edit, 2.17).
      *   A `label` names the new version; when the content equals the latest version, the latest one is named instead.
      * @returns {Promise<{ created: boolean, snapshot: object }>} Result.
      * @throws {errors.ValidationError} When the content is not editor data.
