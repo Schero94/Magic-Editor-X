@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* Agent-ready digest of every Magic Editor X field: `?mex=digest` on Content API GET requests, GraphQL `<field>Digest: JSON` and `renderDigest(value, options)` in `magic-editor-x/render`. One object with the Markdown and plain text, the heading outline with stable anchors and Markdown slugs, words, characters, reading minutes and an approximate token count, the links and media (with alt texts) of the rendered output, FAQ pairs from toggles titled as questions, and schema.org hints (`article` properties to merge, a `FAQPage` node). References resolve with the caller's permissions, as for the other formats. Without `?mex=digest` nothing changes.
+* `docs/ai-ready-plan.md`: research summary and the phased plan for agent-ready output and MCP editing.
+
 ## [2.15.2](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.1...v2.15.2) (2026-12-07)
 
 
