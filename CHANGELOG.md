@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+# [2.16.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.2...v2.16.0) (2026-12-07)
+
+
+### Features
+
+* **output:** agent-ready digest of every field (?mex=digest) ([#72](https://github.com/Schero94/Magic-Editor-X/issues/72)) ([f1facbd](https://github.com/Schero94/Magic-Editor-X/commit/f1facbdb663fa5a9063d25e9a5fbcc837515482c))
+
 
 ### Added
 
