@@ -44,6 +44,15 @@ const DOCUMENT_RULES = new Set(['TOO_MANY_BLOCKS', 'TOO_MANY_CHARACTERS']);
 const notFound = () => new errors.NotFoundError('Not found');
 /** 2.9: `origin` of suggestions made by an AI review (`ai:<action key>`); null = written by a person. */
 const AI_ORIGIN_PATTERN = /^ai:[a-z][a-z0-9-]{0,39}$/;
+/** 2.17: `origin` of suggestions an AI agent made through MCP (`mex_suggest_edits`) for the token owner. */
+const AGENT_ORIGIN = 'agent:mcp';
+/**
+ * Whether an origin may be stored.
+ * @param {unknown} origin - Origin.
+ * @returns {boolean} True for AI review and agent origins.
+ */
+const isKnownOrigin = (origin) =>
+  typeof origin === 'string' && (AI_ORIGIN_PATTERN.test(origin) || origin === AGENT_ORIGIN);
 
 /**
  * Stored row -> API object. Never exposes admin ids: `own` tells the viewer
@@ -71,6 +80,8 @@ const toDto = (row, viewerId) => ({
     typeof row.origin === 'string' && AI_ORIGIN_PATTERN.test(row.origin)
       ? { action: row.origin.slice(3) }
       : null,
+  // 2.17: made by an AI agent through MCP with the author's admin token.
+  agent: row.origin === AGENT_ORIGIN,
   decidedAt: row.status === 'open' ? null : row.decidedAt || null,
   decidedBy:
     row.status === 'open' ? null : { name: row.decidedById == null ? null : row.decidedByName || null },
@@ -259,7 +270,8 @@ module.exports = ({ strapi }) => {
      * @param {{ suggestions: Array<{ op: string, blockId: string, afterBlockId?: string|null, proposed?: object|null, baseHash?: string|null }>, note?: string|null }} input - Validated input.
      * @param {{ id: number }} user - Author.
      * @param {{ origin?: string|null, skipIdentical?: boolean, dropInvalid?: boolean }} [options] - 2.9: `origin`
-     *   `ai:<action key>` for AI review suggestions (own suggestions of another origin are not replaced);
+     *   `ai:<action key>` for AI review suggestions, 2.17 `agent:mcp` for MCP agents (own suggestions of
+     *   another origin are not replaced);
      *   `skipIdentical` leaves out proposals an open suggestion already holds; `dropInvalid` drops proposals the
      *   field refuses instead of failing.
      * @returns {Promise<{ suggestions: object[], created: number, updated: number, duplicates: number, invalid: number }>} Stored suggestions.
@@ -270,8 +282,7 @@ module.exports = ({ strapi }) => {
       const contentType = strapi.contentType(target.uid);
       const resolved = contentType ? resolveEditorField(strapi, contentType, target.path) : null;
       if (!resolved) throw notFound();
-      const origin =
-        typeof options.origin === 'string' && AI_ORIGIN_PATTERN.test(options.origin) ? options.origin : null;
+      const origin = isKnownOrigin(options.origin) ? options.origin : null;
       const note = normalizeSuggestionNote(input.note);
       const seen = new Set();
       let invalidCount = 0;

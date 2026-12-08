@@ -249,9 +249,12 @@ const defaults = {
     /**
      * MCP tools for AI clients (2.5): convert Markdown/HTML, validate and render content through
      * Strapi's MCP server (needs `server.mcp.enabled: true` in config/server and an admin token with
-     * `plugin::magic-editor-x.mcp.use`). Off by default.
+     * `plugin::magic-editor-x.mcp.use`). Off by default. 2.17 adds tools that list, read, suggest
+     * and (with `plugin::magic-editor-x.mcp.write`) edit fields of entries.
      */
     enabled: false,
+    /** 2.17: `mex_suggest_edits` and `mex_edit_field` calls one admin token owner may make per minute (1 to 1000). */
+    writesPerMinute: 30,
   },
   coreBlocks: {
     /**
@@ -470,7 +473,7 @@ const configSchema = z.looseObject({
     })
     .optional(),
   // 2.5: optional so a 2.4 configuration validated without the defaults merged stays valid.
-  mcp: z.looseObject({ enabled: z.boolean() }).optional(),
+  mcp: z.looseObject({ enabled: z.boolean(), writesPerMinute: positiveInt(1000).optional() }).optional(),
   // 2.7: optional so a 2.6 configuration validated without the defaults merged stays valid.
   coreBlocks: z.looseObject({ enabled: z.boolean() }).optional(),
   reuse: z

@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* MCP tools that read and change content (with `mcp.enabled`): `mex_list_fields`, `mex_read_field` (blocks with ids, Markdown, digest or JSON, plus a revision), `mex_suggest_edits` (changes become suggestions marked as from an agent, reviewed by editors) and `mex_edit_field` (replace, insert or delete blocks of the draft; revision check, refused while someone has the entry open, a version before every edit, never publishes, `dryRun` preview). Every call applies the admin token's Content Manager permissions, including conditions, locales and field permissions.
+* Permission `plugin::magic-editor-x.mcp.write` for `mex_edit_field` (no role gets it automatically) and config `mcp.writesPerMinute` (default 30).
+* Audit events `agent.suggest` and `agent.edit`; changes made through Strapi's MCP server are recorded with the actor kind `agent`. Version history trigger `agent` ("Before agent edit"). Suggestions made by `mex_suggest_edits` carry `agent: true`.
+
 # [2.16.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.15.2...v2.16.0) (2026-12-07)
 
 

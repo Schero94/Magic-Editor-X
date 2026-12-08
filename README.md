@@ -49,6 +49,7 @@ The animation above plays the [35-second demo](https://schero94.github.io/Magic-
 - [Quality checks](#quality-checks)
 - [Audit trail](#audit-trail)
 - [Working together and reusing content (2.5)](#working-together-and-reusing-content-25)
+- [AI agents and MCP](#ai-agents-and-mcp)
 - [Component blocks, columns and Live Preview (2.6)](#component-blocks-columns-and-live-preview-26)
 - [Data format](#data-format)
 - [TypeScript types per field](#typescript-types-per-field)
@@ -117,7 +118,7 @@ Every feature is available in every installation. There is nothing to activate, 
 - **Many fields (2.5):** fields start only when they come near the screen, so long entries open fast.
 - **Colours from your palette (2.5):** text colour and highlight from named tokens you define (no free colours, no inline styles), superscript and subscript, and inline annotations such as abbreviations. All off until a field turns them on.
 - **Private upload providers (2.5):** files of private storage (for example a private S3 bucket) are signed on every read and never stored signed. Drop files onto a field to upload and insert them.
-- **Tools for AI clients (2.5):** optional tools, preset schemas and a content guide for Strapi's MCP server.
+- **AI agents through MCP (2.5, 2.17):** optional tools for Strapi's MCP server: convert and check content, read fields of entries, propose changes as suggestions editors review, and (with a separate permission) edit drafts. See [AI agents and MCP](#ai-agents-and-mcp).
 - **Component blocks (2.6):** Content-Type Builder components as blocks inside a field, with a form checked while typing and on save. Off until a field lists components. See [Component blocks, columns and Live Preview (2.6)](#component-blocks-columns-and-live-preview-26).
 - **Columns (2.6):** 2 or 3 columns of paragraphs, headings and lists that stack on narrow screens; live editing, undo, comments, AI and every renderer included.
 - **Live Preview (2.6):** a click on a block in Strapi's preview opens the entry with the caret in that block; renderers can mark blocks for the preview.
@@ -370,6 +371,7 @@ All keys are optional. Infrastructure options live in `config/plugins`; the AI p
 | `presence.softLock`                                       | boolean                                  | `false`                                                                                           | Asks once per tab before you edit an entry someone else is editing ("Continue editing"). Never blocks anyone (2.5).                                                                                                                                                                                                                                                                 |
 | `presence.perMinute`                                      | integer                                  | `30`                                                                                              | Presence requests per admin per minute, shared by all processes.                                                                                                                                                                                                                                                                                                                    |
 | `mcp.enabled`                                             | boolean                                  | `false`                                                                                           | Registers the Magic Editor X tools, preset schemas and content guide with Strapi's MCP server. Strapi's own `server.mcp.enabled` must be on too (2.5).                                                                                                                                                                                                                              |
+| `mcp.writesPerMinute`                                     | integer                                  | `30`                                                                                              | Suggestions and edits per minute that one admin token owner may make through `mex_suggest_edits` and `mex_edit_field` (2.17).                                                                                                                                                                                                                                                       |
 | `coreBlocks.enabled`                                      | boolean                                  | `false`                                                                                           | Core Blocks bridge: custom block types registered with `service('core-blocks').register()` pass Strapi's validation of the core Blocks field. The Settings switch overrides it once saved; turns itself off when Strapi supports custom blocks (2.7).                                                                                                                               |
 | `reuse.enabled`                                           | boolean                                  | `true`                                                                                            | "Insert from another entry" in More tools > Write (2.5).                                                                                                                                                                                                                                                                                                                            |
 | `reuse.perMinute`                                         | integer                                  | `60`                                                                                              | Requests of "Insert from another entry" per admin per minute.                                                                                                                                                                                                                                                                                                                       |
@@ -804,7 +806,87 @@ On Strapi 5.61 and later, drag images, videos or audio files onto a field: they 
 
 ### Tools for AI clients (MCP)
 
-With `mcp.enabled: true` and Strapi's own MCP server on (`server.mcp.enabled`), Magic Editor X adds the tools `mex_from_markdown`, `mex_from_html`, `mex_validate` and `mex_render`, one JSON Schema resource per preset and the prompt `mex_content_guide`. They only convert and check content; they read and write no entries. The admin token of the AI client needs the action `plugin::magic-editor-x.mcp.use`.
+Moved to [AI agents and MCP](#ai-agents-and-mcp).
+
+## AI agents and MCP
+
+Magic Editor X adds tools to [Strapi's own MCP server](https://docs.strapi.io/cms/features/strapi-mcp-server), so AI clients (Claude, Cursor, ChatGPT, your own agents) can work with editor content without a separate server and without any extra login: Strapi authenticates every call with an admin token and checks the token's permissions. Everything is off until you turn it on.
+
+| Tool                                 | What it does                                                                                                                                                                 | Changes entries       |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `mex_from_markdown`, `mex_from_html` | Convert Markdown or HTML into Editor.js blocks for a preset                                                                                                                  | No                    |
+| `mex_validate`, `mex_render`         | Check a value against a preset; render it to HTML, Markdown or text                                                                                                          | No                    |
+| `mex_list_fields` (2.17)             | Content types with Magic Editor X fields the token may read, their presets and whether the token may suggest or edit                                                         | No                    |
+| `mex_read_field` (2.17)              | One field of one entry: every block with its id and Markdown, the whole field as Markdown, the [digest](#agent-ready-digest-mexdigest) or the stored JSON, plus a `revision` | No                    |
+| `mex_suggest_edits` (2.17)           | Turns edits into [suggestions](#suggestions) marked "Agent"; editors accept or reject them in the editor                                                                     | No (adds suggestions) |
+| `mex_edit_field` (2.17)              | Replaces, inserts or deletes blocks of the draft, checked against the preset; `dryRun` previews                                                                              | Yes, the draft only   |
+
+Also registered: one JSON Schema resource per preset and the prompt `mex_content_guide`, which explains the workflow to the agent.
+
+### Set it up
+
+1. Turn on Strapi's MCP server and the plugin tools:
+
+   ```js
+   // config/server.js
+   module.exports = ({ env }) => ({
+     // ...
+     mcp: { enabled: true },
+   });
+
+   // config/plugins.js
+   module.exports = {
+     'magic-editor-x': { config: { mcp: { enabled: true } } },
+   };
+   ```
+
+2. Create an admin token in **Settings > Admin Tokens** (an admin token, not a Content API token) and give it:
+   - `plugin::magic-editor-x.mcp.use` (all tools),
+   - Content Manager **read** on the content types the agent may read,
+   - for suggestions: `plugin::magic-editor-x.suggestions.create`,
+   - for direct edits: `plugin::magic-editor-x.mcp.write` plus Content Manager **update** on those types and fields.
+
+   A token can never do more than its owner. No role gets the plugin actions automatically.
+
+3. Connect the client. Claude Code:
+
+   ```sh
+   claude mcp add --transport http strapi https://cms.example.com/mcp \
+     --header "Authorization: Bearer <admin token>"
+   ```
+
+   Clients that read an `mcpServers` file (Cursor, Claude Desktop through a bridge, many agent SDKs):
+
+   ```json
+   {
+     "mcpServers": {
+       "strapi": {
+         "type": "http",
+         "url": "https://cms.example.com/mcp",
+         "headers": { "Authorization": "Bearer ${STRAPI_MCP_TOKEN}" }
+       }
+     }
+   }
+   ```
+
+   Keep the token in a secret store or environment variable, not in a committed file.
+
+### How agents change content
+
+The recommended path is **suggest, then review**: the agent calls `mex_read_field` (format `blocks`), then `mex_suggest_edits` with operations on block ids. Each change shows in the editor as a suggestion with an "Agent" badge, next to suggestions of people; nothing in the entry changes until an editor accepts it.
+
+Direct edits with `mex_edit_field` are for trusted automations. They are safe by construction:
+
+- **Permissions.** The token needs `mcp.write` and Content Manager update on the entry and the field, including conditions (for example "is creator") and the locale. Entries the token cannot read answer `NOT_FOUND`, exactly like entries that do not exist.
+- **No lost work.** Every edit names the `revision` it read; if the field changed since, the call fails with `REVISION_MISMATCH`. While a person has the entry open, the call fails with `ENTRY_OPEN` (use suggestions instead).
+- **Drafts only.** The tool writes the draft of the locale through the Content Manager and never publishes. Before each write it saves a version ("Before agent edit") in [Version history](#version-history), so one click restores the previous content.
+- **Checked content.** Markdown is converted with the field's preset; new blocks that break the preset (block types, heading levels, limits, alt text) are reported as `issues` and nothing is saved. The usual save checks and sanitising run as for every other save.
+- **Limits and traces.** At most 50 operations per call, 200 blocks per operation, 200,000 Markdown characters; `mcp.writesPerMinute` (default 30) per token owner for suggestions and edits. The [audit trail](#audit-trail) records `agent.suggest` and `agent.edit` with the token owner as an "AI agent" actor, block ids and counts, never content.
+- Only top-level fields in v1; fields inside components and dynamic zones are counted by `mex_list_fields` but not read or changed.
+
+Operations (`edits`): `{ "op": "replace", "blockId": "…", "markdown": "…" }`, `{ "op": "insert", "after": "<blockId>" | null, "markdown": "…" }` (`null` = at the start, no `after` = at the end), `{ "op": "delete", "blockId": "…" }`, and for `mex_edit_field` only `{ "op": "replaceAll", "markdown": "…" }`. Instead of `markdown`, an operation can carry `blocks` (Editor.js blocks). Errors answer a fixed code and text (for example `FORBIDDEN`, `NOT_FOUND`, `REVISION_MISMATCH`, `ENTRY_OPEN`, `RATE_LIMITED`, `BLOCK_NOT_FOUND`), never your content.
+
+For publishing sites that agents and crawlers read, see the [agent-ready digest](#agent-ready-digest-mexdigest) (`?mex=digest`).
 
 ## Component blocks, columns and Live Preview (2.6)
 
@@ -1404,10 +1486,11 @@ Both run only when your Strapi plan includes the feature; on a Community Edition
 | `plugin::magic-editor-x.suggestions.review`   | Review block suggestions (accept or reject; needs update access to the entry) | Accepting and rejecting suggestions (with Content Manager update)                                                                                                                                                                                      |
 | `plugin::magic-editor-x.migrate.run`          | Migrate content into Magic Editor X fields (preview, backup, run)             | Settings > Magic Editor X > Migrate content and the `/migration/*` routes (with Content Manager read on the source field and update on the target field) (2.13)                                                                                        |
 | `plugin::magic-editor-x.mcp.use`              | Use the Magic Editor X tools of the MCP server                                | The MCP tools, resources and prompt; the admin token that calls Strapi's `/mcp` needs this action (2.5)                                                                                                                                                |
+| `plugin::magic-editor-x.mcp.write`            | Edit drafts through the MCP server                                            | `mex_edit_field` (with Content Manager update on the entry and field); suggestions need `suggestions.create` instead (2.17)                                                                                                                            |
 
 Uploads also need the Media Library action `plugin::upload.assets.create`. Version history and collaboration also apply the Content Manager permissions of the document: read access (including conditions such as "is creator", locale and field permissions) to list versions and join a room, update access to save versions, restore and type. A document you cannot read answers 404, the same as a document that does not exist.
 
-Super Admins have all actions. The `access` action keeps its 1.x id, so roles that had it keep using the editor. The 2.4 actions (`audit.read`, `suggestions.create`, `suggestions.review`) are not given to any other role automatically.
+Super Admins have all actions. The `access` action keeps its 1.x id, so roles that had it keep using the editor. The 2.4 actions (`audit.read`, `suggestions.create`, `suggestions.review`), `mcp.use` (2.5) and `mcp.write` (2.17) are not given to any other role automatically.
 
 ### Routes
 

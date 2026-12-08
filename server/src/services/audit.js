@@ -65,14 +65,18 @@ module.exports = ({ strapi }) => {
    * Content API caller (no id: API tokens and end users are not admins) or
    * the system (cron jobs, background work).
    * @param {unknown} explicit - `'system'`, an admin user object or `{ id, name }`.
-   * @returns {{ id: number|null, name: string|null, kind: 'admin'|'api'|'system' }} Actor.
+   *
+   * 2.17: requests through Strapi's MCP server (`ctx.state.auditSource === 'mcp'`, set by
+   * `@strapi/core` for every authenticated `/mcp` request) are recorded as `agent`: an AI client
+   * acting with the admin token of the admin `id`. Explicit actors with `via: 'mcp'` too.
+   * @returns {{ id: number|null, name: string|null, kind: 'admin'|'api'|'system'|'agent' }} Actor.
    */
   const resolveActor = (explicit) => {
     if (explicit === 'system') return { id: null, name: null, kind: 'system' };
     if (explicit && typeof explicit === 'object' && Number.isInteger(explicit.id)) {
       const name =
         typeof explicit.name === 'string' ? explicit.name.slice(0, 200) || null : displayName(explicit);
-      return { id: explicit.id, name, kind: 'admin' };
+      return { id: explicit.id, name, kind: explicit.via === 'mcp' ? 'agent' : 'admin' };
     }
     let state;
     try {
@@ -82,6 +86,8 @@ module.exports = ({ strapi }) => {
       state = undefined;
     }
     if (!state) return { id: null, name: null, kind: 'system' };
+    if (state.auditSource === 'mcp' && state.user && Number.isInteger(state.user.id))
+      return { id: state.user.id, name: displayName(state.user), kind: 'agent' };
     const isAdmin =
       (state.route && state.route.info && state.route.info.type === 'admin') ||
       (state.auth && state.auth.strategy && state.auth.strategy.name === 'admin');

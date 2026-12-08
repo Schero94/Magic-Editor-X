@@ -37,7 +37,7 @@ module.exports = {
         entryLocale: { type: 'string' },
         fieldName: { type: 'string', required: true },
         version: { type: 'integer', required: true },
-        /** manual | auto | restore | legacy */
+        /** manual | auto | restore | legacy | agent (2.17) */
         trigger: { type: 'string' },
         contentHash: { type: 'string' },
         /** Optional version name (2.2, plain text, max 120 characters). */

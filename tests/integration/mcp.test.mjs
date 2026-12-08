@@ -11,7 +11,17 @@ import { call, tokenFor, HOST } from './helpers.mjs';
 
 const RUN = Date.now().toString(36);
 const EXPECT_OFF = process.env.MEX_MCP_EXPECT === 'off';
-const MEX_TOOLS = ['mex_from_html', 'mex_from_markdown', 'mex_render', 'mex_validate'];
+// 2.17: the content tools; mex_edit_field is listed only for tokens with mcp.write.
+const MEX_TOOLS = [
+  'mex_from_html',
+  'mex_from_markdown',
+  'mex_list_fields',
+  'mex_read_field',
+  'mex_render',
+  'mex_suggest_edits',
+  'mex_validate',
+];
+const ALL_MEX_TOOLS = [...MEX_TOOLS, 'mex_edit_field'];
 const SECRET = 'Synthetic secret sentence';
 const created = { admin: [], api: [] };
 let rpcId = 0;
@@ -276,7 +286,7 @@ test(
 test('a token without mcp.use sees and runs none of the Magic Editor X capabilities', async () => {
   const tools = (await rpc(keys.other, 'tools/list')).message.result.tools.map((entry) => entry.name);
   assert.ok(tools.length > 0, 'the Content Manager tools of the token are listed');
-  for (const name of MEX_TOOLS) assert.ok(!tools.includes(name), name);
+  for (const name of ALL_MEX_TOOLS) assert.ok(!tools.includes(name), name);
   const called = await rpc(keys.other, 'tools/call', { name: 'mex_validate', arguments: { value: null } });
   assert.ok(called.message.error || called.message.result.isError === true);
   const resources = await rpc(keys.other, 'resources/list');
@@ -293,7 +303,7 @@ test(
   { skip: !EXPECT_OFF },
   async () => {
     const tools = (await rpc(keys.mcp, 'tools/list')).message.result.tools.map((entry) => entry.name);
-    for (const name of MEX_TOOLS) assert.ok(!tools.includes(name), name);
+    for (const name of ALL_MEX_TOOLS) assert.ok(!tools.includes(name), name);
     const called = await rpc(keys.mcp, 'tools/call', { name: 'mex_validate', arguments: { value: null } });
     assert.ok(called.message.error || called.message.result.isError === true);
     const settings = await call('GET', '/magic-editor-x/settings', { token: await tokenFor('admin') });

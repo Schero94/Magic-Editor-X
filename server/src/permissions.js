@@ -27,6 +27,8 @@ const ACTIONS = Object.freeze({
   suggestionsReview: `plugin::${PLUGIN}.suggestions.review`,
   // 2.5: MCP tools for AI clients (admin tokens).
   mcpUse: `plugin::${PLUGIN}.mcp.use`,
+  // 2.17: MCP tool mex_edit_field (direct draft writes by AI agents).
+  mcpWrite: `plugin::${PLUGIN}.mcp.write`,
   // 2.13: admin migration wizard.
   migrate: `plugin::${PLUGIN}.migrate.run`,
 });
@@ -56,7 +58,17 @@ const ACTION_DEFINITIONS = [
     displayName: 'Review block suggestions (accept or reject; needs update access to the entry)',
   },
   // 2.5: give this to an admin token so AI clients can use the Magic Editor X MCP tools.
-  { uid: 'mcp.use', displayName: 'Use the MCP tools (convert, validate and render content; admin tokens)' },
+  {
+    uid: 'mcp.use',
+    displayName:
+      'Use the MCP tools (convert, validate, render and read fields the token can read; suggest changes with suggestions.create; admin tokens)',
+  },
+  // 2.17: direct writes by AI agents; Content Manager update on the entry and field is checked as well.
+  {
+    uid: 'mcp.write',
+    displayName:
+      'Let AI agents change field drafts through MCP (needs update access to the entry; admin tokens)',
+  },
   // 2.13: Settings > Migrate content (Content Manager rights on the type are checked as well).
   {
     uid: 'migrate.run',
