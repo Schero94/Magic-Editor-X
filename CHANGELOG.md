@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.21.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.20.0...v2.21.0) (2026-12-08)
 
-### Summary
+### What's in this release
 
 Magic Agentic Web (MAW 1.0), part 1: an optional, provider-independent layer that turns Magic Editor X content into a document AI agents can understand, present and act on. One semantic model now feeds HTML, Markdown, text, Schema.org JSON-LD and a new agentic JSON document, and front ends get helpers for content negotiation, `Link` headers, `llms.txt`, sitemaps and JSON-LD. MAW is an experimental Magic Editor X convention, not an adopted standard; no assistant is known to read it yet.
 
-### Action
+### Do I need to do anything?
 
 Nothing. Every existing output stays byte for byte the same (golden tests), and the agentic output is off until you set `agentic.enabled: true` in `config/plugins.js`. To try it, turn it on, set `agentic.publicUrl` to your public site, and request `?mex=agent` or the digest key `agentic`; see docs/guides/agentic-web.md.
+
+### Features
+
+* **agentic:** Magic Agentic Web (MAW 1.0) semantic layer, ?mex=agent and discovery helpers ([#82](https://github.com/Schero94/Magic-Editor-X/issues/82)) ([d3070ef](https://github.com/Schero94/Magic-Editor-X/commit/d3070ef469ab6304ce6aee0df411ae645c6dcb82))
 
 ### Added
 
