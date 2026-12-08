@@ -148,6 +148,7 @@ const fakeStrapi = ({
   owner = { id: 7, firstname: 'Ada', lastname: 'Agent', isActive: true },
   writesPerMinute = 30,
   fieldUpdatable = true,
+  readable = ['body'],
 } = {}) => {
   const state = { value, updates: [], suggestions: [], audits: [], versions: [], hits: 0, leases: new Map() };
   const attribute = { type: 'customField', customField: 'plugin::magic-editor-x.richtext', options: {} };
@@ -171,13 +172,14 @@ const fakeStrapi = ({
   };
   const checker = {
     cannot: Object.assign(() => false, {
-      read: (_entity, field) => !canRead || (field !== undefined && field !== 'body' && field !== null),
+      read: (_entity, field) =>
+        !canRead || (field !== undefined && field !== null && !readable.includes(field)),
       update: (_entity, field) => !canUpdate || (field === 'body' && !fieldUpdatable),
     }),
     sanitizeUpdateInput: () => async (data) => (fieldUpdatable ? { ...data } : {}),
   };
   checker.cannot.read = (entity, field) =>
-    !canRead || (field !== undefined && field !== null && field !== 'body');
+    !canRead || (field !== undefined && field !== null && !readable.includes(field));
   checker.cannot.update = (entity, field) => !canUpdate || (field === 'body' && !fieldUpdatable);
   const services = {
     access: {
@@ -288,7 +290,22 @@ test('mex_list_fields lists readable top-level fields with their preset and the 
     result.types[0].fields.map((field) => field.name),
     ['body']
   );
-  assert.equal(result.types[0].componentFields, 1);
+  // The dynamic zone is not readable for this token, so its paths are not listed (2.19).
+  assert.equal(result.types[0].componentFields, 0);
+  assert.deepEqual(result.types[0].componentPaths, []);
+  const zone = fakeStrapi({ readable: ['body', 'sections'] });
+  const zoneTypes = (await zone.call('listFields', {})).structuredContent.types;
+  assert.deepEqual(zoneTypes[0].componentPaths, [
+    {
+      path: 'sections.{index}.body',
+      component: 'blocks.text',
+      repeatable: true,
+      preset: zoneTypes[0].fields[0].preset,
+      canUpdate: true,
+    },
+  ]);
+  assert.equal(zoneTypes[0].componentFields, 1);
+  assert.match((await zone.call('listFields', { documentId: 'doc1' })).content[0].text, /^UID_REQUIRED/);
   assert.equal(result.types[0].fields[0].preset.name, 'full');
   assert.equal(result.canSuggest, true);
   assert.equal(result.canWrite, false);
@@ -321,7 +338,7 @@ test('mex_read_field returns blocks with ids, Markdown, digest or JSON and a rev
   );
 });
 
-test('mex_read_field answers NOT_FOUND for denied or missing entries and COMPONENT_FIELD for nested paths', async () => {
+test('mex_read_field answers NOT_FOUND for denied or missing entries; paths inside components are accepted', async () => {
   const { call } = fakeStrapi({ canRead: false });
   const denied = await call('readField', target);
   assert.equal(denied.isError, true);
@@ -332,7 +349,29 @@ test('mex_read_field answers NOT_FOUND for denied or missing entries and COMPONE
     /^NOT_FOUND/
   );
   assert.match((await other.call('readField', { ...target, field: 'title' })).content[0].text, /^NOT_FOUND/);
-  assert.throws(() => content.INPUT_SCHEMAS.readField.parse({ ...target, field: 'sections.0.body' }));
+  // 2.19: paths inside components and dynamic zones, with an optional fieldKey; bounded and strict.
+  for (const field of ['seo.body', 'sections.0.body', 'zone.12.items.3.text'])
+    assert.doesNotThrow(() => content.INPUT_SCHEMAS.readField.parse({ ...target, field }), field);
+  for (const field of [
+    '0.body',
+    'sections..body',
+    'sections.0.',
+    'a.b-c',
+    `a.${'b'.repeat(200)}`,
+    'a.1.b.2.c.3.d.4.e.5',
+  ])
+    assert.throws(() => content.INPUT_SCHEMAS.readField.parse({ ...target, field }), field);
+  assert.doesNotThrow(() =>
+    content.INPUT_SCHEMAS.editField.parse({
+      ...target,
+      field: 'sections.0.body',
+      fieldKey: 'AbCdEfGhIjKlMnOpQrStUv',
+      revision: 'r00000000000000',
+      edits: [{ op: 'delete', blockId: 'a' }],
+    })
+  );
+  assert.throws(() => content.INPUT_SCHEMAS.readField.parse({ ...target, fieldKey: 'short' }));
+  assert.throws(() => content.INPUT_SCHEMAS.listFields.parse({ documentId: 'x', extra: 1 }));
   assert.throws(() =>
     content.INPUT_SCHEMAS.readField.parse({ ...target, uid: 'plugin::users-permissions.user' })
   );

@@ -23,18 +23,25 @@
  *   edit" (trigger `agent`) is stored first, so editors can restore it.
  * - Bounded input (strict zod), per-admin rate limit for suggest and edit,
  *   fixed error texts (never input or internal details), no content in logs.
- * - Only top-level fields in this version (`COMPONENT_FIELD` for paths inside
- *   components); Markdown is converted in the MCP worker thread with a time limit.
+ * - 2.19: fields inside components and dynamic zones are addressed by their
+ *   path (`seo.body`, `sections.0.body`, `zone.2.body`) and, inside repeatable
+ *   components and dynamic zones, optionally by their `fieldKey` (stable when
+ *   entries move). Writes send only the ids of the component entries along the
+ *   path and the new value (Strapi updates component rows partially), after the
+ *   Content Manager's input sanitiser kept every key of that patch.
+ * - Markdown is converted in the MCP worker thread with a time limit.
  */
 
 const { randomBytes } = require('node:crypto');
 const { z } = require('zod');
 const { setCreatorFields } = require('@strapi/utils');
 const { ACTIONS } = require('../permissions');
-const { isEditorAttribute } = require('./editor-fields');
+const { isEditorAttribute, resolveEditorField } = require('./editor-fields');
+const { pathQuery, collectAt } = require('./field-identity');
 const { recordAudit } = require('./audit-record');
 const { createRateLimiter } = require('./rate-limit');
 const { normalizeEditorDataSafe } = require('../../../shared/editor-data.mjs');
+const { FIELD_KEY_PATTERN, isValidFieldKey } = require('../../../shared/field-identity.mjs');
 const { resolveFieldPreset, PRESET_NAMES } = require('../../../shared/presets.mjs');
 const { describePreset } = require('../../../shared/preset-schema.mjs');
 const { renderMarkdown, renderDigest } = require('../../../shared/render/index.mjs');
@@ -55,6 +62,10 @@ const {
 const AGENT_ORIGIN = 'agent:mcp';
 /** Most content types listed by `mex_list_fields`. */
 const MAX_TYPES = 200;
+/** Most field paths per type and field entries of one document listed by `mex_list_fields`. */
+const MAX_PATHS = 200;
+/** Deepest component nesting walked (Strapi's own limit for components is lower in practice). */
+const MAX_DEPTH = 8;
 /** Presence rows younger than this count as "someone is editing" (entry heartbeats are 15 s). */
 const PRESENCE_FRESH_MS = 30000;
 /** Validation codes about the whole value, reported whatever blocks an edit touched. */
@@ -78,8 +89,18 @@ const DOCUMENT_ID = z
   .describe('documentId of the entry.');
 const FIELD = z
   .string()
-  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,79}$/)
-  .describe('Attribute name of a top-level Magic Editor X field (see mex_list_fields).');
+  .max(200)
+  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,79}(\.(\d{1,4}|[A-Za-z_][A-Za-z0-9_]{0,79})){0,8}$/)
+  .describe(
+    'Path of a Magic Editor X field: "body" (top level), "seo.body" (single component), "sections.0.body" or "zone.2.body" (repeatable component or dynamic zone entry, 0-based). See mex_list_fields.'
+  );
+const FIELD_KEY = z
+  .string()
+  .regex(FIELD_KEY_PATTERN)
+  .optional()
+  .describe(
+    'fieldKey of an entry inside a repeatable component or dynamic zone (from mex_list_fields or mex_read_field). The call fails with FIELD_MOVED when that entry is no longer at the given path.'
+  );
 const LOCALE = z
   .string()
   .regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}$/)
@@ -136,11 +157,15 @@ const operation = (withReplaceAll) => {
   return z.discriminatedUnion('op', ops);
 };
 
-const targetShape = { uid: UID, documentId: DOCUMENT_ID, field: FIELD, locale: LOCALE };
+const targetShape = { uid: UID, documentId: DOCUMENT_ID, field: FIELD, fieldKey: FIELD_KEY, locale: LOCALE };
 
 const INPUT_SCHEMAS = Object.freeze({
   listFields: z.strictObject({
     uid: UID.optional().describe('Only this content type.'),
+    documentId: DOCUMENT_ID.optional().describe(
+      'With uid: also list the fields of this entry (draft) with their exact paths, fieldKey and block count, including every entry of repeatable components and dynamic zones.'
+    ),
+    locale: LOCALE,
   }),
   readField: z.strictObject({
     ...targetShape,
@@ -192,8 +217,33 @@ const OUTPUT_SCHEMAS = Object.freeze({
         draftAndPublish: z.boolean(),
         fields: z.array(z.object({ name: z.string(), preset: presetSummary, canUpdate: z.boolean() })),
         componentFields: z.number(),
+        componentPaths: z.array(
+          z.object({
+            path: z.string(),
+            component: z.string(),
+            repeatable: z.boolean(),
+            preset: presetSummary,
+            canUpdate: z.boolean(),
+          })
+        ),
       })
     ),
+    document: z
+      .object({
+        uid: z.string(),
+        documentId: z.string(),
+        locale: z.string().nullable(),
+        canUpdate: z.boolean(),
+        fields: z.array(
+          z.object({
+            field: z.string(),
+            fieldKey: z.string().nullable(),
+            component: z.string().nullable(),
+            blocks: z.number(),
+          })
+        ),
+      })
+      .optional(),
     canSuggest: z.boolean(),
     canWrite: z.boolean(),
   }),
@@ -201,6 +251,7 @@ const OUTPUT_SCHEMAS = Object.freeze({
     uid: z.string(),
     documentId: z.string(),
     field: z.string(),
+    fieldKey: z.string().nullable(),
     locale: z.string().nullable(),
     status: z.enum(['draft', 'published']),
     revision: z.string(),
@@ -230,7 +281,10 @@ const OUTPUT_SCHEMAS = Object.freeze({
 
 const MESSAGES = Object.freeze({
   NOT_FOUND: 'The entry, locale or field does not exist or this token may not read it.',
-  COMPONENT_FIELD: 'Only top-level fields can be read and changed with these tools.',
+  FIELD_KEY_REQUIRED:
+    'This component entry has no field identity yet. Save the entry once in the admin, then try again.',
+  FIELD_MOVED: 'The entry with this fieldKey is now at another path (see field); read it there.',
+  UID_REQUIRED: 'documentId needs uid.',
   FORBIDDEN: 'This token may not do this (needs the plugin action and Content Manager update on the field).',
   SUGGESTIONS_OFF: 'Suggestions are turned off on this server.',
   REVISION_MISMATCH: 'The field changed since it was read. Read it again and repeat the edit.',
@@ -404,17 +458,18 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
   };
 
   /**
-   * Resolves a top-level field the token may read: type, attribute, access result.
+   * Resolves a field the token may read (2.19: also inside components and dynamic zones):
+   * type, attribute, access result. With `fieldKey`, the entry with that key must be at `field`.
    * @param {object} context - Handler context (`userAbility`).
-   * @param {{ uid: string, documentId: string, field: string, locale?: string }} args - Target.
-   * @returns {Promise<{ contentType: object, attribute: object, checked: object }>} Target.
-   * @throws {ToolError} `NOT_FOUND` or `COMPONENT_FIELD`.
+   * @param {{ uid: string, documentId: string, field: string, fieldKey?: string, locale?: string }} args - Target.
+   * @returns {Promise<{ contentType: object, attribute: object, checked: object, args: object }>} Target.
+   * @throws {ToolError} `NOT_FOUND`, or `FIELD_MOVED` with the entry's current path.
    */
   const resolveTarget = async (context, args) => {
     const contentType = strapi.contentType(args.uid);
     if (!contentType) throw new ToolError('NOT_FOUND');
-    const attribute = contentType.attributes && contentType.attributes[args.field];
-    if (!isEditorAttribute(attribute)) throw new ToolError('NOT_FOUND');
+    const resolved = resolveEditorField(strapi, contentType, args.field);
+    if (!resolved) throw new ToolError('NOT_FOUND');
     let checked;
     try {
       checked = await access().checkField({
@@ -423,32 +478,163 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         documentId: args.documentId,
         locale: args.locale || null,
         field: args.field,
+        ...(args.fieldKey ? { fieldKey: args.fieldKey } : {}),
       });
     } catch {
       throw new ToolError('NOT_FOUND');
     }
-    if (checked.positional || checked.fieldName !== args.field) throw new ToolError('COMPONENT_FIELD');
-    return { contentType, attribute, checked };
+    if (checked.positional) {
+      // Inside a repeatable component or dynamic zone the path must name a stored entry.
+      const entry = args.fieldKey
+        ? checked.entries.find((candidate) => candidate.fieldKey === args.fieldKey)
+        : checked.entries.find((candidate) => candidate.path === args.field);
+      if (!entry) throw new ToolError('NOT_FOUND');
+      if (entry.path !== args.field) throw new ToolError('FIELD_MOVED', { field: entry.path });
+    }
+    return { contentType, attribute: resolved.attribute, checked, args };
   };
 
   /**
-   * Reads the stored value of a field.
-   * @param {object} contentType - Schema.
-   * @param {{ documentId: string, field: string }} args - Target.
-   * @param {string|null} locale - Effective locale.
+   * Reads the stored value of a field, top level or inside components (only along its path).
+   * Inside a repeatable component or dynamic zone the entry is found by its key when it has one
+   * (also in the published version, where entries can sit at other positions), else by position.
+   * @param {{ contentType: object, attribute: object, checked: object, args: object }} target - From resolveTarget.
    * @param {'draft'|'published'} status - Version (ignored without Draft & Publish).
-   * @returns {Promise<object|null>} Normalised value, or null when empty or the version does not exist.
+   * @returns {Promise<{ exists: boolean, value: object|null, raw: unknown, attribute: object, component: string|null }>}
+   *   `exists` is false when the document version or the component entry does not exist; `value` is
+   *   normalised (null when empty); `attribute` is the attribute of the component actually stored there.
    */
-  const readValue = async (contentType, args, locale, status) => {
+  const readValue = async ({ contentType, attribute, checked, args }, status) => {
     const dp = contentType.options?.draftAndPublish === true;
+    const parts = String(checked.basePath || args.field).split('.');
+    const query = pathQuery(strapi, contentType, parts);
+    if (!query) return { exists: false, value: null, raw: null, attribute, component: null };
     const row = await strapi.documents(contentType.uid).findOne({
       documentId: args.documentId,
-      ...(locale ? { locale } : {}),
+      ...(checked.locale ? { locale: checked.locale } : {}),
       ...(dp ? { status } : {}),
-      fields: [args.field],
+      fields: query.fields.length ? query.fields : ['documentId'],
+      ...(Object.keys(query.populate).length ? { populate: query.populate } : {}),
     });
-    if (!row) return { exists: false, value: null };
-    return { exists: true, value: normalizeEditorDataSafe(row[args.field]) };
+    if (!row) return { exists: false, value: null, raw: null, attribute, component: null };
+    const items = collectAt(row, parts);
+    const key = checked.positional && isValidFieldKey(checked.fieldKey) ? checked.fieldKey : null;
+    const byPath = () => items.find((candidate) => candidate.path === args.field);
+    let item = key
+      ? items.find((candidate) => {
+          const raw = candidate.value;
+          return raw && typeof raw === 'object' && raw.fieldKey === key;
+        })
+      : byPath();
+    // An emptied entry (stored null) keeps a remembered key that is not in the value; resolveTarget
+    // already matched the key to this path in the draft. In the published version a missing key
+    // means the entry does not exist there.
+    if (!item && key && status === 'draft') item = byPath();
+    if (!item) return { exists: false, value: null, raw: null, attribute, component: null };
+    // In a dynamic zone, several components can have a field of the same name with other options.
+    const componentUid =
+      item.container && typeof item.container.__component === 'string' ? item.container.__component : null;
+    const own = componentUid && strapi.components ? strapi.components[componentUid] : null;
+    const leaf = parts[parts.length - 1];
+    const stored = own && isEditorAttribute(own.attributes?.[leaf]) ? own.attributes[leaf] : attribute;
+    return {
+      exists: true,
+      value: normalizeEditorDataSafe(item.value),
+      raw: item.value,
+      attribute: stored,
+      component: componentUid,
+    };
+  };
+
+  /**
+   * Populate that loads every entry of the components along a field path (all entries of each
+   * list, not only those with the field), so a write can name every entry it keeps.
+   * @param {object} schema - Content type or component schema.
+   * @param {string[]} parts - Base path segments (no indices).
+   * @param {number} [depth=0] - Recursion depth.
+   * @returns {object|null} Populate object for the first segment's attribute, null at the leaf.
+   */
+  const writePopulate = (schema, parts, depth = 0) => {
+    if (!schema || depth > MAX_DEPTH || parts.length < 2) return null;
+    const [name, ...rest] = parts;
+    const attribute = schema.attributes && schema.attributes[name];
+    if (!attribute) return null;
+    if (attribute.type === 'component') {
+      const inner = writePopulate(strapi.components[attribute.component], rest, depth + 1);
+      return { [name]: inner ? { populate: inner } : true };
+    }
+    if (attribute.type === 'dynamiczone') {
+      const on = {};
+      for (const uid of attribute.components || []) {
+        const inner = writePopulate(strapi.components[uid], rest, depth + 1);
+        on[uid] = inner ? { populate: inner } : true;
+      }
+      return { [name]: { on } };
+    }
+    return null;
+  };
+
+  /**
+   * Builds the smallest update for a field inside components: every entry of each list along the
+   * path by id (and `__component` in dynamic zones), so Strapi keeps them unchanged, and the new
+   * value at the target. Strapi updates component rows by id and only the attributes sent.
+   * @param {object} node - Loaded document or component entry.
+   * @param {object} schema - Its schema.
+   * @param {string[]} segments - Remaining path segments, with indices.
+   * @param {object} next - New field value.
+   * @param {number} [depth=0] - Recursion depth.
+   * @returns {object} Update data for `node`.
+   * @throws {ToolError} `NOT_FOUND` when an entry along the path is missing.
+   */
+  const buildPatch = (node, schema, segments, next, depth = 0) => {
+    if (!node || !schema || depth > MAX_DEPTH) throw new ToolError('NOT_FOUND');
+    const [name, ...rest] = segments;
+    if (rest.length === 0) return { [name]: next };
+    const attribute = schema.attributes && schema.attributes[name];
+    const current = node[name];
+    const idOf = (entry) => {
+      if (!entry || entry.id === undefined || entry.id === null) throw new ToolError('NOT_FOUND');
+      return entry.id;
+    };
+    if (attribute && attribute.type === 'component' && attribute.repeatable !== true) {
+      return {
+        [name]: {
+          id: idOf(current),
+          ...buildPatch(current, strapi.components[attribute.component], rest, next, depth + 1),
+        },
+      };
+    }
+    if (attribute && (attribute.type === 'component' || attribute.type === 'dynamiczone')) {
+      const index = Number(rest[0]);
+      if (!Array.isArray(current) || !Number.isInteger(index) || !current[index])
+        throw new ToolError('NOT_FOUND');
+      const zone = attribute.type === 'dynamiczone';
+      return {
+        [name]: current.map((entry, at) => {
+          const keep = zone ? { __component: entry.__component, id: idOf(entry) } : { id: idOf(entry) };
+          if (at !== index) return keep;
+          const inner = zone ? strapi.components[entry.__component] : strapi.components[attribute.component];
+          return { ...keep, ...buildPatch(entry, inner, rest.slice(1), next, depth + 1) };
+        }),
+      };
+    }
+    throw new ToolError('NOT_FOUND');
+  };
+
+  /**
+   * Whether two JSON-like values are equal (key order ignored).
+   * @param {unknown} a - Value.
+   * @param {unknown} b - Value.
+   * @returns {boolean} Result.
+   */
+  const sameJson = (a, b) => {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    const keysA = Object.keys(a);
+    const keysB = Object.keys(b);
+    if (keysA.length !== keysB.length) return false;
+    return keysA.every((key) => Object.prototype.hasOwnProperty.call(b, key) && sameJson(a[key], b[key]));
   };
 
   /**
@@ -546,14 +732,135 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
     }
   };
 
+  /**
+   * Magic Editor X fields inside components and dynamic zones of a schema (2.19), as path
+   * patterns with `{index}` for list positions.
+   * @param {object} schema - Content type or component schema.
+   * @param {object} [at] - Walk state (path prefix, permission path, zone, repeatable, component uid, depth).
+   * @returns {Array<{ path: string, basePath: string, permissionField: string, component: string, repeatable: boolean, attribute: object }>} Paths.
+   */
+  const editorPaths = (
+    schema,
+    at = { prefix: '', permission: '', inZone: false, repeatable: false, component: null, depth: 0 }
+  ) => {
+    const out = [];
+    if (!schema || at.depth > MAX_DEPTH) return out;
+    for (const [name, attribute] of Object.entries(schema.attributes || {})) {
+      if (!attribute) continue;
+      const path = at.prefix ? `${at.prefix}.${name}` : name;
+      // Field permissions name component fields by path; inside a dynamic zone only the zone counts.
+      const permission = at.inZone ? at.permission : at.permission ? `${at.permission}.${name}` : name;
+      if (isEditorAttribute(attribute)) {
+        if (at.prefix)
+          out.push({
+            path,
+            basePath: path.replace(/\.\{index\}/g, ''),
+            permissionField: permission,
+            component: at.component,
+            repeatable: at.repeatable,
+            attribute,
+          });
+      } else if (attribute.type === 'component') {
+        const repeatable = attribute.repeatable === true;
+        out.push(
+          ...editorPaths(strapi.components && strapi.components[attribute.component], {
+            prefix: repeatable ? `${path}.{index}` : path,
+            permission,
+            inZone: at.inZone,
+            repeatable: at.repeatable || repeatable,
+            component: attribute.component,
+            depth: at.depth + 1,
+          })
+        );
+      } else if (attribute.type === 'dynamiczone') {
+        for (const uid of attribute.components || [])
+          out.push(
+            ...editorPaths(strapi.components && strapi.components[uid], {
+              prefix: `${path}.{index}`,
+              permission,
+              inZone: true,
+              repeatable: true,
+              component: uid,
+              depth: at.depth + 1,
+            })
+          );
+      }
+    }
+    return out;
+  };
+
+  /**
+   * Every Magic Editor X field of one entry's draft the checker may read, with exact paths.
+   * @param {object} contentType - Schema.
+   * @param {{ documentId: string }} args - Target.
+   * @param {{ locale: string|null, checker: object }} checked - From `access.checkDocument`.
+   * @param {Array<{ name: string }>} topLevel - Readable top-level fields.
+   * @returns {Promise<Array<{ field: string, fieldKey: string|null, component: string|null, blocks: number }>>} Fields.
+   */
+  const documentFields = async (contentType, args, checked, topLevel) => {
+    const paths = editorPaths(contentType).filter(
+      (entry) => !checked.checker.cannot.read(null, entry.permissionField)
+    );
+    // Component of each base path; null when several dynamic zone components share it (the
+    // stored entry's `__component` names it then).
+    const componentOf = new Map();
+    for (const entry of paths)
+      componentOf.set(
+        entry.basePath,
+        componentOf.has(entry.basePath) && componentOf.get(entry.basePath) !== entry.component
+          ? null
+          : entry.component
+      );
+    const basePaths = [...new Set([...topLevel.map((field) => field.name), ...paths.map((e) => e.basePath)])];
+    const out = [];
+    for (const basePath of basePaths) {
+      if (out.length >= MAX_PATHS) break;
+      const parts = basePath.split('.');
+      const query = pathQuery(strapi, contentType, parts);
+      if (!query) continue;
+      const row = await strapi.documents(contentType.uid).findOne({
+        documentId: args.documentId,
+        ...(checked.locale ? { locale: checked.locale } : {}),
+        ...(contentType.options?.draftAndPublish === true ? { status: 'draft' } : {}),
+        fields: query.fields.length ? query.fields : ['documentId'],
+        ...(Object.keys(query.populate).length ? { populate: query.populate } : {}),
+      });
+      for (const item of collectAt(row, parts)) {
+        if (out.length >= MAX_PATHS) break;
+        const value = normalizeEditorDataSafe(item.value);
+        const zoneComponent =
+          item.container && typeof item.container.__component === 'string'
+            ? item.container.__component
+            : null;
+        out.push({
+          field: item.path,
+          fieldKey: value && isValidFieldKey(value.fieldKey) ? value.fieldKey : null,
+          component: parts.length === 1 ? null : zoneComponent || componentOf.get(basePath) || null,
+          blocks: value ? value.blocks.length : 0,
+        });
+      }
+    }
+    return out;
+  };
+
+  /**
+   * Whether the field has a storage identity (top level, single components, or a keyed entry).
+   * Suggestions and versions are stored by identity, so they need one.
+   * @param {object} checked - From `access.checkField`.
+   * @returns {boolean} Result.
+   */
+  const hasIdentity = (checked) => !checked.positional || Boolean(checked.fieldName);
+
   return {
     /**
-     * Lists the Magic Editor X fields of the content types the token can read.
-     * @param {{ uid?: string }} args - Filter.
+     * Lists the Magic Editor X fields of the content types the token can read; with `uid` and
+     * `documentId` also the fields of that entry with their exact paths (2.19).
+     * @param {{ uid?: string, documentId?: string, locale?: string }} args - Filter.
      * @param {{ userAbility: object }} context - Handler context.
      * @returns {Promise<object>} Tool result.
      */
     listFields: guard(async (args, context) => {
+      if (args.documentId && !args.uid) throw new ToolError('UID_REQUIRED');
       const checker = (uid) =>
         strapi
           .plugin('content-manager')
@@ -572,26 +879,27 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           continue;
         }
         const fields = [];
-        let componentFields = 0;
         for (const [name, attribute] of Object.entries(contentType.attributes || {})) {
-          if (isEditorAttribute(attribute)) {
-            if (pc.cannot.read(null, name)) continue;
-            fields.push({
-              name,
-              preset: presetOf(attribute.options),
-              canUpdate: !pc.cannot.update() && !pc.cannot.update(null, name),
-            });
-          } else if (attribute && (attribute.type === 'component' || attribute.type === 'dynamiczone')) {
-            const components =
-              attribute.type === 'component' ? [attribute.component] : attribute.components || [];
-            for (const uid of components) {
-              const component = strapi.components && strapi.components[uid];
-              if (component && Object.values(component.attributes || {}).some(isEditorAttribute))
-                componentFields += 1;
-            }
-          }
+          if (!isEditorAttribute(attribute) || pc.cannot.read(null, name)) continue;
+          fields.push({
+            name,
+            preset: presetOf(attribute.options),
+            canUpdate: !pc.cannot.update() && !pc.cannot.update(null, name),
+          });
         }
-        if (!fields.length && !componentFields) continue;
+        const componentPaths = [];
+        for (const entry of editorPaths(contentType)) {
+          if (componentPaths.length >= MAX_PATHS) break;
+          if (pc.cannot.read(null, entry.permissionField)) continue;
+          componentPaths.push({
+            path: entry.path,
+            component: entry.component,
+            repeatable: entry.repeatable,
+            preset: presetOf(entry.attribute.options),
+            canUpdate: !pc.cannot.update() && !pc.cannot.update(null, entry.permissionField),
+          });
+        }
+        if (!fields.length && !componentPaths.length) continue;
         types.push({
           uid: contentType.uid,
           displayName: String(
@@ -601,12 +909,37 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           localized: Boolean(contentType.pluginOptions?.i18n?.localized),
           draftAndPublish: contentType.options?.draftAndPublish === true,
           fields,
-          componentFields,
+          componentFields: componentPaths.length,
+          componentPaths,
         });
       }
       types.sort((a, b) => a.uid.localeCompare(b.uid));
+      let document;
+      if (args.documentId) {
+        const type = types.find((entry) => entry.uid === args.uid);
+        if (!type) throw new ToolError('NOT_FOUND');
+        let checked;
+        try {
+          checked = await access().checkDocument({
+            userAbility: context.userAbility,
+            uid: args.uid,
+            documentId: args.documentId,
+            locale: args.locale || null,
+          });
+        } catch {
+          throw new ToolError('NOT_FOUND');
+        }
+        document = {
+          uid: args.uid,
+          documentId: args.documentId,
+          locale: checked.locale,
+          canUpdate: checked.canUpdate,
+          fields: await documentFields(checked.contentType, args, checked, type.fields),
+        };
+      }
       return ok({
         types,
+        ...(document ? { document } : {}),
         canSuggest:
           conf('suggestions.enabled', true) !== false && can(context.userAbility, ACTIONS.suggestionsCreate),
         canWrite: can(context.userAbility, ACTIONS.mcpWrite),
@@ -614,16 +947,17 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
     }),
 
     /**
-     * Reads one field of one entry.
+     * Reads one field of one entry (top level or inside components, 2.19).
      * @param {object} args - Target, status and format.
      * @param {{ userAbility: object }} context - Handler context.
      * @returns {Promise<object>} Tool result.
      */
     readField: guard(async (args, context) => {
-      const { contentType, attribute, checked } = await resolveTarget(context, args);
+      const target = await resolveTarget(context, args);
+      const { checked } = target;
       const status = args.status || 'draft';
       const format = args.format || 'blocks';
-      const { exists, value } = await readValue(contentType, args, checked.locale, status);
+      const { exists, value, attribute } = await readValue(target, status);
       if (!exists) throw new ToolError('NOT_FOUND');
       let content;
       if (format === 'json') content = value;
@@ -639,6 +973,7 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         uid: args.uid,
         documentId: args.documentId,
         field: args.field,
+        fieldKey: checked.positional ? checked.fieldKey || null : null,
         locale: checked.locale,
         status,
         revision: revisionOf(value),
@@ -646,8 +981,10 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         content,
         preset: presetOf(attribute.options),
         canSuggest:
-          conf('suggestions.enabled', true) !== false && can(context.userAbility, ACTIONS.suggestionsCreate),
-        canEdit: checked.canUpdate && can(context.userAbility, ACTIONS.mcpWrite),
+          hasIdentity(checked) &&
+          conf('suggestions.enabled', true) !== false &&
+          can(context.userAbility, ACTIONS.suggestionsCreate),
+        canEdit: hasIdentity(checked) && checked.canUpdate && can(context.userAbility, ACTIONS.mcpWrite),
       });
     }),
 
@@ -662,9 +999,11 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
       if (!can(context.userAbility, ACTIONS.suggestionsCreate)) throw new ToolError('FORBIDDEN');
       const owner = await ownerOf(context.user);
       if (!owner) throw new ToolError('FORBIDDEN');
-      const { contentType, attribute, checked } = await resolveTarget(context, args);
+      const target = await resolveTarget(context, args);
+      const { checked } = target;
+      if (!hasIdentity(checked)) throw new ToolError('FIELD_KEY_REQUIRED');
       await limit(owner.id);
-      const { exists, value } = await readValue(contentType, args, checked.locale, 'draft');
+      const { exists, value, attribute } = await readValue(target, 'draft');
       if (!exists) throw new ToolError('NOT_FOUND');
       if (args.revision && args.revision !== revisionOf(value)) throw new ToolError('REVISION_MISMATCH');
       const { edits, notes } = await convertEdits(args.edits, attribute);
@@ -681,7 +1020,7 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         },
         { suggestions: items, note: args.note || null },
         owner,
-        { origin: AGENT_ORIGIN }
+        { origin: AGENT_ORIGIN, attribute }
       );
       const counts = { suggestions: items.length, created: stored.created, updated: stored.updated };
       for (const op of ['update', 'insert', 'delete'])
@@ -708,7 +1047,7 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
     }),
 
     /**
-     * Changes a field's draft directly.
+     * Changes a field's draft directly (top level or inside components, 2.19).
      * @param {object} args - Target, revision, operations, dryRun.
      * @param {{ userAbility: object, user: { id: number } }} context - Handler context.
      * @returns {Promise<object>} Tool result.
@@ -717,24 +1056,24 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
       if (!can(context.userAbility, ACTIONS.mcpWrite)) throw new ToolError('FORBIDDEN');
       const owner = await ownerOf(context.user);
       if (!owner) throw new ToolError('FORBIDDEN');
-      const { contentType, attribute, checked } = await resolveTarget(context, args);
+      const resolvedTarget = await resolveTarget(context, args);
+      const { contentType, checked } = resolvedTarget;
       if (!checked.canUpdate) throw new ToolError('FORBIDDEN');
+      if (!hasIdentity(checked)) throw new ToolError('FIELD_KEY_REQUIRED');
       await limit(owner.id);
       const target = {
         uid: args.uid,
         documentId: args.documentId,
         locale: checked.locale,
-        field: args.field,
+        field: checked.fieldName,
       };
-      const lease = `mcpedit:${args.uid}|${args.documentId}|${checked.locale || '-'}|${args.field}`.slice(
-        0,
-        255
-      );
+      const lease =
+        `mcpedit:${args.uid}|${args.documentId}|${checked.locale || '-'}|${checked.fieldName}`.slice(0, 255);
       const store = plugin().service('store');
       const holder = `mcp-${newBlockId()}`;
       if (!(await store.acquire(lease, holder, 15000))) throw new ToolError('BUSY');
       try {
-        const { exists, value } = await readValue(contentType, args, checked.locale, 'draft');
+        const { exists, value, attribute } = await readValue(resolvedTarget, 'draft');
         if (!exists) throw new ToolError('NOT_FOUND');
         if (args.revision !== revisionOf(value)) throw new ToolError('REVISION_MISMATCH');
         const { edits, notes } = await convertEdits(args.edits, attribute);
@@ -743,6 +1082,8 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           time: Date.now(),
           blocks: applied.blocks,
           version: (value && value.version) || '2.31.7',
+          // Entries of repeatable components and dynamic zones keep their identity.
+          ...(checked.positional && isValidFieldKey(checked.fieldKey) ? { fieldKey: checked.fieldKey } : {}),
         };
         // The save path's checks (normalise, content policy, JSON Schema, preset) on the whole value.
         const check = await runner.run(
@@ -788,16 +1129,25 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           .plugin('content-manager')
           .service('permission-checker')
           .create({ userAbility: context.userAbility, model: args.uid });
+        const parts = String(checked.basePath || args.field).split('.');
+        const populate = parts.length > 1 ? writePopulate(contentType, parts) : null;
         const draft = await documentManager.findOne(args.documentId, args.uid, {
           ...(checked.locale ? { locale: checked.locale } : {}),
           status: 'draft',
-          populate: {},
+          populate: populate || {},
         });
         if (!draft || pc.cannot.update(draft)) throw new ToolError('FORBIDDEN');
-        const data = setCreatorFields({ user: owner, isEdition: true })(
-          await pc.sanitizeUpdateInput(draft)({ [args.field]: next })
-        );
-        if (!Object.prototype.hasOwnProperty.call(data, args.field)) throw new ToolError('FORBIDDEN');
+        // Top level: the field. Inside components: the ids of every entry along the path and the value.
+        const patch = parts.length > 1 ? buildPatch(draft, contentType, args.field.split('.'), next) : null;
+        const input = patch || { [args.field]: next };
+        const sanitized = await pc.sanitizeUpdateInput(draft)(input);
+        // The sanitiser drops what the token may not update. Inside components a partial drop would
+        // change other entries (a list without an entry deletes it), so the patch must survive whole.
+        if (
+          patch ? !sameJson(sanitized, patch) : !Object.prototype.hasOwnProperty.call(sanitized, args.field)
+        )
+          throw new ToolError('FORBIDDEN');
+        const data = setCreatorFields({ user: owner, isEdition: true })(sanitized);
         // A restorable version of what the agent replaces (after every check, right before the write).
         let version = null;
         if (value && value.blocks.length) {
@@ -811,7 +1161,7 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           ...(checked.locale ? { locale: checked.locale } : {}),
           populate: {},
         });
-        const saved = await readValue(contentType, args, checked.locale, 'draft');
+        const saved = await readValue(resolvedTarget, 'draft');
         await recordAudit(strapi, {
           event: 'agent.edit',
           target,
