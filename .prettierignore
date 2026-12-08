@@ -8,3 +8,4 @@ docs/site
 pics
 tests/fixtures/paste/*.html
 tests/fixtures/paste/*.md
+tests/fixtures/golden
