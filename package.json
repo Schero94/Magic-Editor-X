@@ -253,6 +253,8 @@
     },
     "@strapi/content-manager": {
       "dompurify": "^3.5.0"
-    }
+    },
+    "@apollo/server": "^5.5.2",
+    "@graphql-tools/utils": "^12.1.0"
   }
 }
