@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### Added
+
+* MCP content tools work on Magic Editor X fields inside components and dynamic zones. `mex_read_field`, `mex_suggest_edits` and `mex_edit_field` take a field path (`seo.body`, `sections.0.body`, `zone.2.body`) and an optional `fieldKey`, which makes the call fail with `FIELD_MOVED` (naming the new path) when editors reordered the entries. `mex_list_fields` lists `componentPaths` (path patterns per type) and, with `uid` and `documentId`, the exact field paths of that entry with their `fieldKey`. Same security model as for top-level fields: Content Manager permissions including field permissions inside components, `NOT_FOUND` for denied and missing targets, revision check, refused while someone edits the entry, a version before every write, drafts only, bounded input. A write changes only its target value: other entries, their ids and fields stay unchanged.
+* Error codes `FIELD_MOVED`, `FIELD_KEY_REQUIRED` (entries saved before 2.4 without a field identity are read-only for agents until the entry is saved once) and `UID_REQUIRED`.
+
+### Changed
+
+* `mex_list_fields`: `componentFields` now counts the readable field paths inside components and dynamic zones (listed in `componentPaths`) instead of the components with editor fields.
+
+### Fixed
+
+* Agent suggestions for a field in a dynamic zone whose components share a field name are checked with the rules of the component stored at that position.
+
 ### Tests
 
 * `npm run test:mcp-host` and the CI job `mcp-host`: the MCP content tools end to end on a Strapi booted in the test process (SQLite, loopback only), called with the official MCP client (`@modelcontextprotocol/client`, new development dependency) against `/mcp` with admin tokens of different permissions, on the locked Strapi and the newest 5.x. No change to the published package.

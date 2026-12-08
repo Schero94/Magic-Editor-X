@@ -269,11 +269,13 @@ module.exports = ({ strapi }) => {
      *   identity (`field`) and the field path (`path`, for the attribute and its preset).
      * @param {{ suggestions: Array<{ op: string, blockId: string, afterBlockId?: string|null, proposed?: object|null, baseHash?: string|null }>, note?: string|null }} input - Validated input.
      * @param {{ id: number }} user - Author.
-     * @param {{ origin?: string|null, skipIdentical?: boolean, dropInvalid?: boolean }} [options] - 2.9: `origin`
+     * @param {{ origin?: string|null, skipIdentical?: boolean, dropInvalid?: boolean, attribute?: object }} [options] - 2.9: `origin`
      *   `ai:<action key>` for AI review suggestions, 2.17 `agent:mcp` for MCP agents (own suggestions of
      *   another origin are not replaced);
      *   `skipIdentical` leaves out proposals an open suggestion already holds; `dropInvalid` drops proposals the
-     *   field refuses instead of failing.
+     *   field refuses instead of failing; 2.19 `attribute`: the editor attribute of the component actually
+     *   stored at the path (server callers only; in a dynamic zone several components can have a field of
+     *   the same name with other options, and the path alone resolves to the first of them).
      * @returns {Promise<{ suggestions: object[], created: number, updated: number, duplicates: number, invalid: number }>} Stored suggestions.
      * @throws {errors.ValidationError} Invalid block, preset violation or too many open suggestions.
      * @sideeffect Inserts or updates rows.
@@ -282,6 +284,10 @@ module.exports = ({ strapi }) => {
       const contentType = strapi.contentType(target.uid);
       const resolved = contentType ? resolveEditorField(strapi, contentType, target.path) : null;
       if (!resolved) throw notFound();
+      const attribute =
+        options.attribute && options.attribute.customField === resolved.attribute.customField
+          ? options.attribute
+          : resolved.attribute;
       const origin = isKnownOrigin(options.origin) ? options.origin : null;
       const note = normalizeSuggestionNote(input.note);
       const seen = new Set();
@@ -297,7 +303,7 @@ module.exports = ({ strapi }) => {
             throw invalid('A proposed block is missing', 'INVALID_BLOCK', { blockIds: [item.blockId] });
           let proposed;
           try {
-            proposed = cleanProposed(item.proposed, item.blockId, resolved.attribute);
+            proposed = cleanProposed(item.proposed, item.blockId, attribute);
           } catch (error) {
             // 2.9: an AI review drops a proposal the field does not accept instead of failing the run.
             if (options.dropInvalid && error instanceof errors.ValidationError) {

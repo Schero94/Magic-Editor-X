@@ -70,7 +70,7 @@ const CONTENT_TOOLS = Object.freeze([
     auth: AUTH,
     title: 'List Magic Editor X fields',
     description:
-      'Lists the content types with Magic Editor X fields this token can read: field names, field preset rules (allowed blocks, heading levels, limits), whether the token can update them, and whether it may suggest or write. Start here.',
+      'Lists the content types with Magic Editor X fields this token can read: top-level fields and fields inside components and dynamic zones (path patterns such as sections.{index}.body), their preset rules (allowed blocks, heading levels, limits), whether the token can update them, and whether it may suggest or write. With uid and documentId it also lists the exact field paths of that entry (with fieldKey). Start here.',
   },
   {
     name: 'mex_read_field',
@@ -78,7 +78,7 @@ const CONTENT_TOOLS = Object.freeze([
     auth: AUTH,
     title: 'Read a Magic Editor X field',
     description:
-      'Reads one top-level Magic Editor X field of an entry (draft by default) as blocks with ids and Markdown (default), as one Markdown document, as a digest (outline, stats, links, media) or as stored JSON. Returns a revision to pass to mex_suggest_edits or mex_edit_field. Needs Content Manager read access.',
+      'Reads one Magic Editor X field of an entry (top level, or by path inside a component or dynamic zone such as sections.0.body; draft by default) as blocks with ids and Markdown (default), as one Markdown document, as a digest (outline, stats, links, media) or as stored JSON. Returns a revision to pass to mex_suggest_edits or mex_edit_field. Needs Content Manager read access.',
   },
   {
     name: 'mex_suggest_edits',
@@ -94,7 +94,7 @@ const CONTENT_TOOLS = Object.freeze([
     auth: WRITE_AUTH,
     title: 'Edit a Magic Editor X field draft',
     description:
-      'Changes the draft of one top-level Magic Editor X field directly (replace, insert, delete, replaceAll; Markdown or Editor.js blocks). Needs the revision from mex_read_field, refuses while someone edits the entry, stores a restorable version first and never publishes. Use dryRun to preview. Needs mcp.write and Content Manager update access.',
+      'Changes the draft of one Magic Editor X field directly, at the top level or by path inside a component or dynamic zone (replace, insert, delete, replaceAll; Markdown or Editor.js blocks). Needs the revision from mex_read_field, refuses while someone edits the entry, stores a restorable version first and never publishes. Use dryRun to preview. Needs mcp.write and Content Manager update access.',
   },
 ]);
 
