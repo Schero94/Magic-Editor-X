@@ -339,5 +339,8 @@
   "tools.code.markup": "HTML y XML",
   "tools.common.captionPlaceholder": "Escriba un pie de foto",
   "tools.attaches.titlePlaceholder": "Título del archivo",
-  "tools.tunes.indent": "Sangría"
+  "tools.tunes.indent": "Sangría",
+  "tools.names.paywall": "Corte de muro de pago",
+  "tools.paywall.label": "Aquí termina la vista previa gratuita",
+  "tools.paywall.hint": "Los lectores sin acceso ven el contenido de arriba, luego «…» y un enlace al artículo completo."
 }

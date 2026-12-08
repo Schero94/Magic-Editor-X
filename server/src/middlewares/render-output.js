@@ -2,7 +2,7 @@
 
 const { errors } = require('@strapi/utils');
 const { OUTPUT_FORMATS } = require('../../../shared/resolve-references.mjs');
-const { walkOutput, routeContentType } = require('../utils/output-walk');
+const { walkOutput, routeContentType, pluginRouteContentType } = require('../utils/output-walk');
 const { createLogger } = require('../utils/logger');
 
 /**
@@ -12,7 +12,14 @@ const { createLogger } = require('../utils/logger');
  * empty) for `@strapi/blocks-react-renderer`; `&mexExtensions=true` keeps blocks without a
  * Blocks form as `magic-editor-x/<type>` nodes instead of their fallback.
  *
- * Opt-in per request: without `mex` the response is not touched. With it,
+ * 2.20 paywall: every response of such a route (also without `mex`, also
+ * writes) runs through the paywall service. A gated value is replaced by its
+ * teaser (stored JSON: `{ ...blocks before the cut, paywall: { gated: true,
+ * marker, preview, continueUrl? } }`; with `mex`: the rendered teaser). The
+ * response then varies by `Authorization` and `Cookie` and is `private`.
+ * Without a break or a field fallback in the response nothing changes.
+ *
+ * Opt-in per request: without `mex` the response is not rendered. With it,
  * every Magic Editor X value in a GET response of a Content API route of an
  * `api::` content type (find/findOne of collection and single types,
  * including components, dynamic zones and populated relations) is replaced:
@@ -56,82 +63,210 @@ const restPrefix = (strapi) =>
  */
 const middleware = (_config, { strapi }) => {
   const logger = createLogger(strapi);
+
+  /**
+   * Answers 500 with Strapi's generic body (never the stored values).
+   * @param {object} ctx - Koa context.
+   */
+  const fail = (ctx) => {
+    ctx.status = 500;
+    ctx.body = {
+      data: null,
+      error: { status: 500, name: 'InternalServerError', message: 'Internal Server Error', details: {} },
+    };
+  };
+
+  /**
+   * Gates the values of a plugin route's response (users, files): raw output only.
+   * @param {object} ctx - Koa context.
+   * @param {object} pluginSchema - Content type the route returns.
+   * @returns {Promise<void>}
+   */
+  const gatePluginResponse = async (ctx, pluginSchema) => {
+    if (ctx.status < 200 || ctx.status >= 300 || !ctx.body || typeof ctx.body !== 'object') return;
+    const roots = [];
+    if (Object.prototype.hasOwnProperty.call(ctx.body, 'data')) roots.push(ctx.body.data);
+    else if (Object.prototype.hasOwnProperty.call(ctx.body, 'user')) roots.push(ctx.body.user);
+    else roots.push(ctx.body);
+    const targets = [];
+    try {
+      for (const root of roots)
+        walkOutput(strapi, pluginSchema, root, (holder, key, attribute, locale, where) => {
+          targets.push({ holder, key, value: holder[key], options: attribute && attribute.options, where });
+        });
+      if (!targets.length) return;
+      const service = strapi.plugin('magic-editor-x').service('paywall');
+      const gate = service.createGate({ ctx, auth: ctx.state.auth });
+      for (const target of targets) {
+        const teaser = await gate.teaserFor({
+          value: target.value,
+          options: target.options,
+          entry: {
+            uid: target.where.entry.model,
+            documentId: target.where.entry.documentId,
+            locale: target.where.entry.locale,
+            attributes: target.where.node || null,
+          },
+          field: target.where.path,
+        });
+        if (teaser) target.holder[target.key] = service.teaser(target.value, teaser);
+      }
+      if (gate.touched()) {
+        ctx.vary('Authorization');
+        ctx.vary('Cookie');
+        ctx.set('Cache-Control', 'private, no-cache');
+      }
+    } catch (error) {
+      logger.error('Content API paywall check failed', error);
+      fail(ctx);
+    }
+  };
+
   return async (ctx, next) => {
     const query = ctx.query || {};
-    if (ctx.method !== 'GET' || !Object.prototype.hasOwnProperty.call(query, PARAM)) return next();
     const prefix = restPrefix(strapi);
     const path = ctx.path || '';
     if (path !== prefix && !path.startsWith(`${prefix}/`)) return next();
+    const wantsOutput = ctx.method === 'GET' && Object.prototype.hasOwnProperty.call(query, PARAM);
     await next();
 
     // Only Content API routes of `api::` content types; other plugins' routes stay untouched.
-    const uid = routeContentType(ctx.state && ctx.state.route);
+    const route = ctx.state && ctx.state.route;
+    const uid = routeContentType(route);
     const schema = uid ? strapi.contentType(uid) : null;
-    if (!schema) return;
+    if (!schema) {
+      // 2.20: the users-permissions and upload routes can populate entries: paywall only.
+      const pluginUid = pluginRouteContentType(route);
+      const pluginSchema = pluginUid ? strapi.contentType(pluginUid) : null;
+      if (pluginSchema) await gatePluginResponse(ctx, pluginSchema);
+      return;
+    }
     const format = query[PARAM];
-    if (typeof format !== 'string' || !OUTPUT_FORMATS.includes(format)) {
-      throw new errors.ValidationError('Invalid query param mex', {
-        key: PARAM,
-        path: null,
-        source: 'query',
-        param: PARAM,
-      });
+    if (wantsOutput) {
+      if (typeof format !== 'string' || !OUTPUT_FORMATS.includes(format)) {
+        throw new errors.ValidationError('Invalid query param mex', {
+          key: PARAM,
+          path: null,
+          source: 'query',
+          param: PARAM,
+        });
+      }
+      const ids = query[IDS_PARAM];
+      if (ids !== undefined && (typeof ids !== 'string' || !IDS_VALUES.includes(ids))) {
+        throw new errors.ValidationError(`Invalid query param ${IDS_PARAM}`, {
+          key: IDS_PARAM,
+          path: null,
+          source: 'query',
+          param: IDS_PARAM,
+        });
+      }
+      const extensionsValue = query[EXTENSIONS_PARAM];
+      if (
+        extensionsValue !== undefined &&
+        (typeof extensionsValue !== 'string' || !IDS_VALUES.includes(extensionsValue))
+      ) {
+        throw new errors.ValidationError(`Invalid query param ${EXTENSIONS_PARAM}`, {
+          key: EXTENSIONS_PARAM,
+          path: null,
+          source: 'query',
+          param: EXTENSIONS_PARAM,
+        });
+      }
     }
-    const ids = query[IDS_PARAM];
-    if (ids !== undefined && (typeof ids !== 'string' || !IDS_VALUES.includes(ids))) {
-      throw new errors.ValidationError(`Invalid query param ${IDS_PARAM}`, {
-        key: IDS_PARAM,
-        path: null,
-        source: 'query',
-        param: IDS_PARAM,
-      });
-    }
-    const extensionsValue = query[EXTENSIONS_PARAM];
-    if (
-      extensionsValue !== undefined &&
-      (typeof extensionsValue !== 'string' || !IDS_VALUES.includes(extensionsValue))
-    ) {
-      throw new errors.ValidationError(`Invalid query param ${EXTENSIONS_PARAM}`, {
-        key: EXTENSIONS_PARAM,
-        path: null,
-        source: 'query',
-        param: EXTENSIONS_PARAM,
-      });
-    }
-    const withExtensions = extensionsValue === 'true' && format === 'blocks';
-    const withIds = ids === 'true' && format === 'html';
-    const withSource = withIds && Boolean(ctx.headers) && ctx.headers['strapi-encode-source-maps'] === 'true';
-    if (ctx.status !== 200 || !ctx.body || typeof ctx.body !== 'object' || !('data' in ctx.body)) return;
-    const service = strapi.plugin('magic-editor-x').service('references');
+    // 2.20: the paywall applies to every Content API response that returns entries (also writes).
+    const ok = wantsOutput ? ctx.status === 200 : ctx.status === 200 || ctx.status === 201;
+    if (!ok || !ctx.body || typeof ctx.body !== 'object' || !('data' in ctx.body)) return;
+    if (!wantsOutput && !/json/i.test(String(ctx.type || 'json'))) return;
 
     const targets = [];
-    walkOutput(strapi, schema, ctx.body.data, (holder, key, attribute, locale, where) => {
-      const target = { holder, key, value: holder[key], locale, options: attribute && attribute.options };
+    let gate;
+    try {
+      walkOutput(strapi, schema, ctx.body.data, (holder, key, attribute, locale, where) => {
+        targets.push({
+          holder,
+          key,
+          value: holder[key],
+          locale,
+          options: attribute && attribute.options,
+          where,
+        });
+      });
+      if (!targets.length) return;
+      gate = strapi.plugin('magic-editor-x').service('paywall').createGate({ ctx, auth: ctx.state.auth });
+      for (const target of targets) {
+        const { where } = target;
+        target.teaser = await gate.teaserFor({
+          value: target.value,
+          options: target.options,
+          entry: {
+            uid: where.entry.model,
+            documentId: where.entry.documentId,
+            locale: where.entry.locale,
+            attributes: where.node || null,
+          },
+          field: where.path,
+        });
+      }
+    } catch (error) {
+      // Never fall back to the stored values: they may hold the gated part.
+      logger.error('Content API paywall check failed', error);
+      fail(ctx);
+      return;
+    }
+    if (gate.touched()) {
+      // Entitled and not entitled callers get different bodies for the same URL.
+      ctx.vary('Authorization');
+      ctx.vary('Cookie');
+      ctx.set('Cache-Control', 'private, no-cache');
+    }
+
+    if (!wantsOutput) {
+      // Stored JSON as before, gated values replaced by their teaser (`paywall: { gated: true, ... }`).
+      const service = strapi.plugin('magic-editor-x').service('paywall');
+      try {
+        for (const target of targets)
+          if (target.teaser) target.holder[target.key] = service.teaser(target.value, target.teaser);
+      } catch (error) {
+        logger.error('Content API paywall teaser failed', error);
+        fail(ctx);
+      }
+      return;
+    }
+
+    const ids = query[IDS_PARAM];
+    const withExtensions = query[EXTENSIONS_PARAM] === 'true' && format === 'blocks';
+    const withIds = ids === 'true' && format === 'html';
+    const withSource = withIds && Boolean(ctx.headers) && ctx.headers['strapi-encode-source-maps'] === 'true';
+    for (const target of targets) {
       if (withIds)
         target.render = {
-          blockIds: { field: where.path, ...(withSource ? { strapiSource: where.entry } : {}) },
+          blockIds: { field: target.where.path, ...(withSource ? { strapiSource: target.where.entry } : {}) },
         };
       if (withExtensions) target.render = { extensions: true };
-      targets.push(target);
-    });
-    if (!targets.length) return;
+    }
+    const service = strapi.plugin('magic-editor-x').service('references');
     try {
-      const output = await service.transform(targets, {
-        format,
-        auth: ctx.state.auth,
-        status: query.status === 'draft' ? 'draft' : 'published',
-      });
+      const output = await service.transform(
+        targets.map(({ value, locale, options, render, teaser }) => ({
+          value,
+          locale,
+          options,
+          ...(render ? { render } : {}),
+          teaser,
+        })),
+        {
+          format,
+          auth: ctx.state.auth,
+          status: query.status === 'draft' ? 'draft' : 'published',
+        }
+      );
       targets.forEach((target, index) => {
         target.holder[target.key] = output[index];
       });
     } catch (error) {
       // Never fall back to the stored values (they may carry hrefs the caller may not resolve).
       logger.error('Content API output could not be rendered', error);
-      ctx.status = 500;
-      ctx.body = {
-        data: null,
-        error: { status: 500, name: 'InternalServerError', message: 'Internal Server Error', details: {} },
-      };
+      fail(ctx);
     }
   };
 };

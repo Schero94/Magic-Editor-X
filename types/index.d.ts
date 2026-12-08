@@ -263,6 +263,10 @@ export interface ButtonData {
   openInNewTab: boolean;
 }
 export type DelimiterData = Record<string, never>;
+/** Paywall break (2.20): the free preview ends here. No settings; the built-in marker only. */
+export interface PaywallData {
+  _mex: number;
+}
 /** Table of contents: entries are built from the headings when the content is rendered. */
 export interface TocData {
   /** Plain-text title ('' for none). */
@@ -387,6 +391,7 @@ export interface BlockDataMap {
   personality: PersonalityData;
   button: ButtonData;
   delimiter: DelimiterData;
+  paywall: PaywallData;
   toc: TocData;
   synced: SyncedData;
   math: MathData;

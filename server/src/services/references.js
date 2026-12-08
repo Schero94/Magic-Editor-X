@@ -16,6 +16,7 @@ const {
   entryKey,
 } = require('../../../shared/resolve-references.mjs');
 const { createLogger } = require('../utils/logger');
+const { teaserValue } = require('../../../shared/paywall.mjs');
 const { createComponentOutput } = require('../utils/component-blocks');
 const { signForOutput } = require('../utils/media-signing');
 const { inlineStrings } = require('../../../shared/quality.mjs');
@@ -579,12 +580,22 @@ module.exports = ({ strapi }) => {
   /**
    * Transforms values for output: expands synced blocks, resolves references
    * once for all values, then renders each.
-   * @param {Array<{ value: unknown, locale?: string|null, format?: 'html'|'text'|'markdown'|'json'|'blocks', options?: object, render?: { blockIds?: object, extensions?: boolean } }>} items - Values (an item's `format` wins over `options.format`; `options` are the field options, for the preset of synced content; `render.blockIds` (2.6) is passed to the HTML renderer; 2.13 `render.extensions` to the Blocks converter).
+   * @param {Array<{ value: unknown, locale?: string|null, format?: 'html'|'text'|'markdown'|'json'|'blocks', options?: object, render?: { blockIds?: object, extensions?: boolean }, teaser?: object|null }>} items - Values (an item's `format` wins over `options.format`; `options` are the field options, for the preset of synced content; `render.blockIds` (2.6) is passed to the HTML renderer; 2.13 `render.extensions` to the Blocks converter; 2.20 `teaser`: the paywall service's teaser settings, the value is cut to its free preview before anything is resolved).
    * @param {{ format?: 'html'|'text'|'markdown'|'json'|'blocks', auth?: object, status?: 'draft'|'published', limits?: object }} options - Output options.
    * @returns {Promise<Array<object|string|null>>} Output per item.
    */
   const transform = async (items, { format = 'json', auth, status, limits } = {}) => {
-    const expanded = await expandAll(items.map(cleanForOutput));
+    const expandedAll = await expandAll(items.map(cleanForOutput));
+    // 2.20: gated values are cut to their free preview after synced blocks are expanded and before
+    // references are collected, so nothing after the cut is resolved, rendered or returned.
+    const teasers = items.map(() => null);
+    const expanded = expandedAll.map((entry, index) => {
+      const settings = items[index].teaser;
+      if (!settings) return entry;
+      const cut = teaserValue(entry.value, settings);
+      teasers[index] = cut.info;
+      return cut.info ? { ...entry, value: cut.value } : entry;
+    });
     const { prepared, refs } = collect(
       expanded.map((entry, index) => ({ value: componentOutput(entry.value), locale: items[index].locale }))
     );
@@ -610,6 +621,8 @@ module.exports = ({ strapi }) => {
     return prepared.map(({ locale }, index) => {
       const outputFormat = formats[index];
       const applied = appliedAll[index];
+      // The teaser key survives reference resolution: the renderers end the output with the marker.
+      if (teasers[index] && applied && typeof applied === 'object') applied.paywall = teasers[index];
       const { origins } = expanded[index];
       // JSON output marks copied blocks with the source they come from.
       if (outputFormat === 'json' && applied && origins.size)

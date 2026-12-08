@@ -10,7 +10,9 @@
 # runs the Core Blocks bridge tests on the peer floor and the newest 5.x; a sixth runs the
 # browser benchmark and touch checks on a packed build (2.12.1).
 # The job mcp-host calls the MCP tools with the official MCP client on a Strapi
-# booted in the test process, on the locked Strapi and the newest 5.x.
+# booted in the test process, on the locked Strapi and the newest 5.x. The job paywall-host
+# proves on such a Strapi (with users-permissions, GraphQL and i18n) that paywalled content
+# never leaks to callers without access (2.20).
 # The integration and multi-process suites need a Strapi host; CONTRIBUTING.md
 # describes how to run them.
 name: CI
@@ -350,6 +352,53 @@ jobs:
         env:
           STRAPI_TELEMETRY_DISABLED: 'true'
         run: npm run test:mcp-host
+
+  paywall-host:
+    # Paywall (2.20) end to end: boots Strapi programmatically with the built plugin (SQLite,
+    # loopback only, random secrets, users-permissions, GraphQL, i18n), seeds synthetic entries with
+    # a Paywall break and checks for anonymous, signed-in and API token callers with and without
+    # access that no gated text leaks through REST (raw and every ?mex= format, relations, drafts,
+    # locales, /users/me, filters and sort) or GraphQL, and that the Content Manager sees everything.
+    name: Paywall on Strapi ${{ matrix.strapi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        strapi: ['locked', 'newest-5']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - name: Install the newest Strapi 5.x (no lifecycle scripts)
+        if: matrix.strapi == 'newest-5'
+        run: |
+          version="$(npm view '@strapi/strapi@>=5 <6' version --json | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const v=JSON.parse(s);console.log(Array.isArray(v)?v[v.length-1]:v)})')"
+          echo "Strapi under test: $version"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@strapi/strapi@$version" "@strapi/utils@$version" "@strapi/plugin-users-permissions@$version" "@strapi/plugin-graphql@$version"
+          node -e '
+            const want = process.argv[1];
+            for (const name of ["@strapi/strapi", "@strapi/core", "@strapi/utils", "@strapi/plugin-users-permissions", "@strapi/plugin-graphql"]) {
+              const installed = require(name + "/package.json").version;
+              console.log(name, installed);
+              if (installed !== want) throw new Error(name + " is " + installed + ", expected " + want);
+            }' "$version"
+      - name: Build the SQLite driver for the host
+        run: npm rebuild better-sqlite3
+      - name: Build (includes verify:runtime)
+        run: npm run build
+      - name: Paywall leak tests (REST and GraphQL)
+        env:
+          STRAPI_TELEMETRY_DISABLED: 'true'
+        run: npm run test:paywall-host
 
   peer-floor:
     runs-on: ubuntu-latest

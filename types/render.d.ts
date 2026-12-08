@@ -149,6 +149,16 @@ export interface RenderOptions {
   /** Table of contents: accessible name of a `toc` block without a title (1 to 80 characters, default 'Table of contents'). */
   toc?: { label?: string };
   /**
+   * 2.20: render only the free preview of a value with a `paywall` block (or the
+   * fallback cut of `paywall`), then the marker and the continue link. A value
+   * that already is a teaser (`paywall.gated`, from the Content API) is always
+   * rendered as a teaser. Without it, the full value is rendered and the part
+   * after the break is wrapped in `<div class="mex-paywalled">`.
+   */
+  teaser?: true | MagicEditorXTeaserOptions;
+  /** 2.20: the field's fallback cut when the value has no `paywall` block (the field option `paywall`). */
+  paywall?: { blocks: number } | { words: number };
+  /**
    * Code-registered block definitions (`defineBlock` from `magic-editor-x/blocks`):
    * blocks of these types are cleaned by their schema and rendered with their
    * `render`/`text`/`markdown`. Without them such blocks get the neutral
@@ -333,6 +343,14 @@ export interface MagicEditorXDigest {
     article: {
       wordCount?: number;
       timeRequired?: string;
+      /** 2.20: `false` when the value has a paywall. */
+      isAccessibleForFree?: false;
+      /** 2.20: full output of a paywalled value: the gated part. */
+      hasPart?: Array<{
+        '@type': 'WebPageElement';
+        isAccessibleForFree: false;
+        cssSelector: '.mex-paywalled';
+      }>;
       image?: Array<{
         '@type': 'ImageObject';
         contentUrl: string;
@@ -344,6 +362,30 @@ export interface MagicEditorXDigest {
     /** A complete FAQPage node, or null without question toggles. */
     faqPage: Record<string, unknown> | null;
   };
+  /**
+   * 2.20: `null` without a paywall; `{ gated: true, ... }` for a teaser;
+   * `{ gated: false }` for full output of a paywalled value.
+   */
+  paywall: MagicEditorXPaywallInfo | { gated: false } | null;
+}
+
+/** 2.20: options of the `teaser` render option. */
+export interface MagicEditorXTeaserOptions {
+  /** Text after the preview (1 to 20 characters, default '…'). */
+  marker?: string;
+  /** Link to the full article (http(s) or site-relative). */
+  continueUrl?: string;
+  /** Text of the link (1 to 100 characters, default 'Continue reading'). */
+  continueLabel?: string;
+}
+
+/** 2.20: the `paywall` key of a teaser value and of a teaser digest. */
+export interface MagicEditorXPaywallInfo {
+  gated: true;
+  marker?: string;
+  preview: { blocks: number; words: number };
+  continueUrl?: string;
+  continueLabel?: string;
 }
 
 /** 2.16: agent-ready digest: Markdown, text, outline, stats, links, media, FAQ and schema.org hints. */
@@ -426,7 +468,14 @@ export type StrapiBlocksNode =
  * form get the documented fallback (`BLOCKS_FALLBACKS`), or extension nodes with
  * `extensions: true`. Invalid input gives `[]`.
  */
-export function renderStrapiBlocks(value: unknown, options?: { extensions?: boolean }): StrapiBlocksNode[];
+export function renderStrapiBlocks(
+  value: unknown,
+  options?: {
+    extensions?: boolean;
+    teaser?: true | MagicEditorXTeaserOptions;
+    paywall?: { blocks: number } | { words: number };
+  }
+): StrapiBlocksNode[];
 /** 2.13: the fallback of each block type without a Strapi Blocks form (documentation strings). */
 export const BLOCKS_FALLBACKS: Readonly<Record<string, string>>;
 /** 2.13: `'magic-editor-x/'`, the type prefix of extension nodes. */

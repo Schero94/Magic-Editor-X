@@ -27,6 +27,15 @@ import { isPlainObject, normalizeEditorDataSafe } from '../editor-data.mjs';
 import { parseInline, isMathNode, isFootnoteNode } from '../render/inline.mjs';
 import { renderText } from '../render/text.mjs';
 import { isBuiltInBlock } from '../sanitize-policy.mjs';
+import {
+  CONTINUE_LABEL,
+  cleanPaywallFallback,
+  cleanTeaserOption,
+  isPaywallBlock,
+  planPaywall,
+  teaserBlocks,
+  teaserMetaOf,
+} from '../paywall.mjs';
 
 /** Prefix of extension node types. */
 export const EXTENSION_PREFIX = 'magic-editor-x/';
@@ -62,6 +71,7 @@ export const BLOCKS_FALLBACKS = Object.freeze({
   toggle: 'paragraph (the toggle title; the blocks inside follow as usual)',
   delimiter: 'left out',
   toc: 'left out',
+  paywall: 'left out (a teaser ends with the marker and the continue link)',
   embed: 'paragraph with a link to the source (caption as link text)',
   linkTool: 'paragraph with a link (title as link text)',
   button: 'paragraph with a link',
@@ -510,6 +520,8 @@ const convertBlock = (block, document, lossy) => {
     case 'toc':
       lossy.add(block.type);
       return [];
+    case 'paywall':
+      return [];
     case 'raw':
     case 'component':
     case 'synced':
@@ -550,14 +562,24 @@ export const LOSSLESS_BLOCKS = Object.freeze([
 /**
  * Converts a Magic Editor X value into Strapi Blocks JSON.
  * @param {object|null} value - Normalised, cleaned (and for API output resolved) editor value.
- * @param {{ extensions?: boolean }} [options] - `extensions`: blocks without a Blocks form become `magic-editor-x/<type>` nodes instead of their fallback.
+ * @param {{ extensions?: boolean, teaser?: unknown, paywall?: unknown, teaserOf?: unknown }} [options] - `extensions`: blocks without a Blocks form become `magic-editor-x/<type>` nodes instead of their fallback; 2.20 `teaser` and `paywall` as for the renderers (`teaserOf`: the value before normalising, for its `paywall` key).
  * @returns {{ blocks: Array<object>, report: { lossy: Array<{ blockId: string, type: string, notes: string[] }> } }} Root nodes and what could not be kept.
  */
 export const editorToStrapiBlocks = (value, options = {}) => {
   const extensions = options.extensions === true;
   const blocks = [];
   const lossy = [];
-  const list = value && Array.isArray(value.blocks) ? value.blocks : [];
+  let list = value && Array.isArray(value.blocks) ? value.blocks : [];
+  // 2.20: a teaser value (or the option `teaser`) ends at the cut with the marker and the link.
+  let teaser = teaserMetaOf(options.teaserOf || value);
+  if (teaser) {
+    const index = list.findIndex(isPaywallBlock);
+    if (index !== -1) list = list.slice(0, index);
+  } else {
+    const plan = planPaywall(list, cleanPaywallFallback(options.paywall));
+    teaser = plan ? cleanTeaserOption(options.teaser) : null;
+    if (teaser) list = teaserBlocks(list, /** @type {NonNullable<typeof plan>} */ (plan));
+  }
   for (const block of list) {
     if (!isPlainObject(block) || typeof block.type !== 'string') continue;
     const notes = new Set();
@@ -589,6 +611,13 @@ export const editorToStrapiBlocks = (value, options = {}) => {
         notes: [...notes].sort(),
       });
   }
+  if (teaser) {
+    blocks.push(paragraph([{ type: 'text', text: teaser.marker }]));
+    if (teaser.continueUrl) {
+      const link = linkParagraph(teaser.continueLabel || CONTINUE_LABEL, teaser.continueUrl);
+      if (link) blocks.push(link);
+    }
+  }
   return { blocks, report: { lossy } };
 };
 
@@ -611,10 +640,11 @@ const blockPlainText = (node) => {
  * JSON, for sites that already hold Magic Editor X JSON and render with
  * `@strapi/blocks-react-renderer`. Invalid input gives `[]`.
  * @param {unknown} value - Field value.
- * @param {{ extensions?: boolean }} [options] - See `editorToStrapiBlocks`.
+ * @param {{ extensions?: boolean, teaser?: unknown, paywall?: unknown }} [options] - See `editorToStrapiBlocks`.
  * @returns {Array<object>} Root nodes.
  */
 export const renderStrapiBlocks = (value, options = {}) => {
   const data = normalizeEditorDataSafe(value);
-  return data ? editorToStrapiBlocks(data, options).blocks : [];
+  // The `paywall` key of a teaser value does not survive normalising: pass the value along.
+  return data ? editorToStrapiBlocks(data, { ...options, teaserOf: value }).blocks : [];
 };

@@ -607,6 +607,8 @@ export const BLOCK_POLICIES = {
     openInNewTab: bool(d.openInNewTab),
   }),
   delimiter: () => ({}),
+  // Paywall break (2.20): no settings; the field options hold the fallback preview.
+  paywall: () => ({ _mex: BUILT_IN_MARKER_VERSION }),
   // Synced block (2.3): only the reference to its source is stored; an invalid reference becomes ''.
   synced: (d) => ({
     ref: typeof d.ref === 'string' && /^[a-z0-9]{1,64}$/.test(d.ref) ? d.ref : '',

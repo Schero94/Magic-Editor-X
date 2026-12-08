@@ -13,6 +13,7 @@ Editorial agents that write content (drafts, suggestions) do not go through your
 | Deep links to sections                  | rendered HTML   | `headingIds: true` + `outline[].anchor`                 |
 | Which bots may crawl                    | `robots.txt`    | your own rules (the plugin does not change them)        |
 | Agents that edit content                | Strapi `/mcp`   | `mex_read_field`, `mex_suggest_edits`, `mex_edit_field` |
+| Paywalled articles                      | Strapi config   | `paywall.*`, teaser output, `isAccessibleForFree`       |
 
 ## 1. Read the digest on the server
 
@@ -156,6 +157,146 @@ Render the HTML with `headingIds: true` (`renderHtml(value, { headingIds: true }
 
 Allowing or blocking AI crawlers is a decision for your `robots.txt` and your CDN, not for the CMS. Magic Editor X does not add or change any crawler rule, and the digest is only available to callers your API token permissions allow.
 
+## 7. Paywalled content
+
+2.20: with a **Paywall break** block in the field (or a field whose **Paywall and free preview** setting is "First blocks" or "First words"), Strapi itself decides who reads the full text. Callers without access get a teaser in every format: the free preview, then `…` and a link to the full article. The hidden part never leaves Strapi for them, so a front end bug, a crawler that ignores CSS or an agent that calls the API directly cannot leak it. Setup: [Paywall and crawler teasers](../../README.md#paywall-and-crawler-teasers).
+
+What an agent or crawler without access gets from `?mex=markdown` (synthetic content):
+
+```md
+## Why the harbour moved
+
+The old harbour silted up in the 1890s. The council looked at three sites.
+
+…
+
+[Continue reading](/en/articles/harbour-history)
+```
+
+and from `?mex=digest` (shortened):
+
+```json
+{
+  "markdown": "## Why the harbour moved\n\nThe old harbour silted up in the 1890s. The council looked at three sites.\n\n…\n\n[Continue reading](/en/articles/harbour-history)",
+  "stats": { "blocks": 2, "words": 18, "readingMinutes": 1 },
+  "paywall": {
+    "gated": true,
+    "preview": { "blocks": 2, "words": 18 },
+    "continueUrl": "/en/articles/harbour-history"
+  },
+  "structuredData": { "article": { "wordCount": 18, "timeRequired": "PT1M", "isAccessibleForFree": false } }
+}
+```
+
+A reader with access gets the full output instead. The HTML wraps the gated part in `<div class="mex-paywalled">`, and the digest says where it is:
+
+```json
+{
+  "paywall": { "gated": false },
+  "structuredData": {
+    "article": {
+      "wordCount": 24,
+      "isAccessibleForFree": false,
+      "hasPart": [
+        { "@type": "WebPageElement", "isAccessibleForFree": false, "cssSelector": ".mex-paywalled" }
+      ]
+    }
+  }
+}
+```
+
+`paywall` is `null` for values without a paywall, and then `isAccessibleForFree` is not set.
+
+### Which token to use
+
+- Fetch public pages with an API token whose type is **not** in `paywall.apiTokens` (for example a read-only token while `apiTokens` lists only `full-access`). Every visitor, crawler and agent then gets the teaser, and your page cannot leak the rest by accident.
+- For a signed-in reader, send their own users-permissions JWT instead. Strapi checks their role against `paywall.roles` (and your `paywall.isEntitled` hook) and returns the full text only when they may read it.
+- Never pass a token that reads everything to the browser, and never render the full text and hide it with CSS: that leaks it to every crawler and to view-source.
+
+### Next.js (App Router)
+
+```jsx
+// app/articles/[slug]/page.jsx (Server Component)
+import { cookies } from 'next/headers';
+import { notFound } from 'next/navigation';
+
+const STRAPI_URL = process.env.STRAPI_URL;
+
+/**
+ * Loads an article with the digest of its body, as the signed-in reader or as the public.
+ * @param {string} slug - Article slug.
+ * @param {string|undefined} jwt - users-permissions JWT of the reader, if signed in.
+ * @returns {Promise<object|null>} Entry or null.
+ */
+async function loadArticle(slug, jwt) {
+  const params = new URLSearchParams({ 'filters[slug][$eq]': slug, mex: 'digest' });
+  const response = await fetch(`${STRAPI_URL}/api/articles?${params}`, {
+    headers: { authorization: `Bearer ${jwt || process.env.STRAPI_PUBLIC_TOKEN}` },
+    cache: 'no-store', // the answer depends on the reader
+  });
+  if (!response.ok) return null;
+  const { data } = await response.json();
+  return data[0] ?? null;
+}
+
+/** Escapes JSON for a script element. */
+const jsonForScript = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
+
+export default async function ArticlePage({ params }) {
+  const { slug } = await params;
+  const jwt = (await cookies()).get('jwt')?.value; // httpOnly cookie your sign-in sets
+  const entry = await loadArticle(slug, jwt);
+  if (!entry) notFound();
+  const html = await renderBody(entry.body); // see below
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: entry.title,
+    datePublished: entry.publishedAt,
+    ...entry.body.structuredData.article,
+  };
+  return (
+    <article>
+      <h1>{entry.title}</h1>
+      <div dangerouslySetInnerHTML={{ __html: html }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonForScript(jsonLd) }} />
+    </article>
+  );
+}
+```
+
+`renderBody` is your own helper: either request `?mex=html` in the same way (the teaser HTML comes with the `mex-teaser` link block), or ask for the raw field (no `mex`) and call `renderHtml(entry.body)` from `magic-editor-x/render`, which renders a teaser value the same way. Style `.mex-teaser` and `.mex-paywalled` in your CSS; add your subscribe box after `.mex-teaser`.
+
+### Nuxt (server route)
+
+```js
+// server/routes/articles/[slug].md.get.js: Markdown for agents, gated like the page
+export default defineEventHandler(async (event) => {
+  const slug = getRouterParam(event, 'slug');
+  const jwt = getCookie(event, 'jwt');
+  const { strapiUrl, strapiPublicToken } = useRuntimeConfig(event);
+  const { data } = await $fetch(`${strapiUrl}/api/articles`, {
+    query: { 'filters[slug][$eq]': slug, mex: 'digest' },
+    headers: { authorization: `Bearer ${jwt || strapiPublicToken}` },
+  });
+  const entry = data[0];
+  if (!entry) throw createError({ statusCode: 404 });
+  setResponseHeader(event, 'content-type', 'text/markdown; charset=utf-8');
+  setResponseHeader(event, 'vary', 'Accept, Authorization, Cookie');
+  setResponseHeader(event, 'cache-control', entry.body.paywall ? 'private, no-cache' : 'public, max-age=300');
+  return `# ${entry.title}\n\n${entry.body.markdown}\n`;
+});
+```
+
+In a page, `useFetch` a server route like this one (or `useRequestFetch` so the reader's cookie is forwarded during server rendering), render `?mex=html` or `<MagicEditorXContent :value="entry.body" />` from `magic-editor-x/vue`, and add the JSON-LD with `useHead`.
+
+### Google and other search engines
+
+- Google asks paywalled pages to mark the gated part with `isAccessibleForFree: false` and `hasPart` (a `WebPageElement` with a `cssSelector` that names a class, never nested sections). The digest gives you exactly that for full output; the teaser output only has `isAccessibleForFree: false` because there is no gated part on that page.
+- **Cloaking:** showing Googlebot something different from what people see is against Google's spam policies. It is not cloaking when Google sees the same as anyone with access to the gated material. Two safe setups: serve Googlebot the same teaser everyone else gets (it indexes the preview), or verify Googlebot by reverse DNS on your server and treat it like a reader with access (Flexible Sampling: it indexes the whole article and shows people the teaser). A user agent string alone is no proof; never grant access on it.
+- Pages whose full text must not appear in search snippets can add `data-nosnippet` to `.mex-paywalled` or a `max-snippet` robots meta tag.
+- Shared caches: Strapi sends `Vary: Authorization, Cookie` and `Cache-Control: private, no-cache` on answers that contained gated content. Do the same in your front end (or key the cache on the reader's access level), so a CDN never serves a subscriber's page to the public.
+
 ## Checklist
 
 - [ ] Server-side fetch with a read-only API token; nothing forwarded from the visitor's request.
@@ -165,3 +306,4 @@ Allowing or blocking AI crawlers is a decision for your `robots.txt` and your CD
 - [ ] JSON-LD merged from `structuredData`, `<` escaped.
 - [ ] `headingIds: true` in the HTML renderer.
 - [ ] `robots.txt` reflects your crawler policy.
+- [ ] Paywalled articles: public pages fetched with a token that gets the teaser, readers' own JWTs for full text, `isAccessibleForFree` / `hasPart` in the JSON-LD, no CSS-only hiding.

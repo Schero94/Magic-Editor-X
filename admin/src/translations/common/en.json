@@ -61,5 +61,14 @@
   "field.options.aiActions.label": "AI actions in this field",
   "field.options.aiActions.description": "Comma-separated action keys, for example: improve, shorten, ask, proofread, clarity, style-guide or the key of your own action. Empty offers every action. Checked again on the server.",
   "field.options.preset.simple": "Simple: like Strapi Blocks, plus tables (recommended)",
-  "field.options.preset.standard": "Standard: every block and tool except raw HTML"
+  "field.options.preset.standard": "Standard: every block and tool except raw HTML",
+  "field.options.paywall.section": "Paywall and free preview",
+  "field.options.paywall.label": "Paywall",
+  "field.options.paywall.description": "Readers without access get the free preview, then \"…\" and a link. Editors place the \"Paywall break\" block where the preview ends; entries without a break can show the first blocks or words.",
+  "field.options.paywall.off": "Off",
+  "field.options.paywall.break": "Only where editors place a break",
+  "field.options.paywall.blocks": "Break, else the first blocks",
+  "field.options.paywall.words": "Break, else the first words",
+  "field.options.paywallPreview.label": "Free preview without a break",
+  "field.options.paywallPreview.description": "How many blocks or words entries without a break show. Empty: 3 blocks or 150 words."
 }

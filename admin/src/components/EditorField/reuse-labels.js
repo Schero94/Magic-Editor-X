@@ -16,6 +16,7 @@ const NAMES = {
   codeFlask: ['tools.names.codeHighlighted', 'Code (highlighted)'],
   delimiter: ['tools.names.delimiter', 'Delimiter'],
   toc: ['tools.names.toc', 'Table of contents'],
+  paywall: ['tools.names.paywall', 'Paywall break'],
   table: ['tools.names.table', 'Table'],
   raw: ['tools.names.raw', 'Raw HTML'],
   image: ['tools.names.image', 'Image'],

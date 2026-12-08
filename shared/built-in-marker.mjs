@@ -70,6 +70,9 @@ export const MARKED_BLOCKS = Object.freeze({
     keys: Object.freeze(['columns', 'layout', 'gap', 'valign']),
     anchor: Object.freeze(['columns', 'array']),
   }),
+  // 2.20: paywall break. A Settings custom block named `paywall` could exist before 2.20. No
+  // keys: only `{}` or data with the marker is a break (custom block data always has keys).
+  paywall: Object.freeze({ keys: Object.freeze([]), anchor: null }),
 });
 
 /**

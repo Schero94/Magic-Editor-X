@@ -37,6 +37,7 @@ import {
   annotateHeadings,
 } from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
+import { PAYWALL_TYPE, PAYWALLED_CLASS, TEASER_CLASS, CONTINUE_LABEL } from '../paywall.mjs';
 import { annotateBlockSources, blockIdOptions } from './source.mjs';
 import { tableLayout, isBlankInlineHtml } from '../table.mjs';
 import { groupColumnItems } from '../columns.mjs';
@@ -681,6 +682,22 @@ const RENDERERS = {
     return el('p', { class: classes(['mex-button-block'], b.tunes) }, inner);
   },
   delimiter: (b) => el('hr', { class: classes(['mex-delimiter'], b.tunes) }),
+  // 2.20: the paywall break writes nothing (the tree builder wraps the gated part); the block that
+  // ends a teaser writes the marker and, when there is one, the continue link.
+  paywall: (b) => {
+    if (!b.teaser) return null;
+    const href = b.teaser.continueUrl
+      ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
+      : '';
+    return el('div', { class: TEASER_CLASS }, [
+      el('p', { class: 'mex-teaser-marker' }, b.teaser.marker),
+      href
+        ? el('p', { class: 'mex-teaser-continue' }, [
+            el('a', { href }, b.teaser.continueLabel || CONTINUE_LABEL),
+          ])
+        : null,
+    ]);
+  },
   // Math block (2.4): MathML from `options.math`, else the delimited TeX source.
   math: (b, o) =>
     b.data.tex.trim()
@@ -969,6 +986,8 @@ export const createTreeBuilder = (value, options, mode = {}) => {
       tunes: block.tunes,
       children: block.children.map(toPublic),
     };
+    // 2.20: the block that ends a teaser carries its marker and continue link (for overrides).
+    if (block.teaser) pub.teaser = { ...block.teaser };
     publicOf.set(block, pub);
     preparedOf.set(pub, block);
     return pub;
@@ -1068,10 +1087,19 @@ export const createTreeBuilder = (value, options, mode = {}) => {
   };
 
   // 2.6: opt-in block source attributes on the top-level block elements.
-  const nodes = annotateBlockSources(
-    renderList(annotateHeadings(prepareBlocks(value, opts), opts)),
-    blockIdOptions(base.blockIds)
-  );
+  const prepared = annotateHeadings(prepareBlocks(value, opts), opts);
+  const sources = blockIdOptions(base.blockIds);
+  // 2.20: in full output the blocks after the first top-level paywall break are wrapped in
+  // `<div class="mex-paywalled">` (Google's paywalled-content markup points at that class).
+  const cut = prepared.findIndex((block) => block.known && block.type === PAYWALL_TYPE && !block.teaser);
+  const nodes = annotateBlockSources(renderList(cut === -1 ? prepared : prepared.slice(0, cut)), sources);
+  if (cut !== -1) {
+    const gated = annotateBlockSources(renderList(prepared.slice(cut + 1)), sources);
+    if (gated.length) {
+      if (nodes.length) nodes.push(textNode('\n'));
+      nodes.push(el('div', { class: PAYWALLED_CLASS }, gated));
+    }
+  }
   // Footnotes (2.4): the list follows the content.
   const section = footnotes.section();
   if (section) nodes.push(textNode('\n'), section);

@@ -10,6 +10,12 @@ import {
   isEmbeddedEntryBlock,
 } from '../shared/resolve-references.mjs';
 
+/** 2.20: the paywall service of the fakes: nothing is gated (the paywall has its own tests). */
+const NO_PAYWALL = {
+  createGate: () => ({ teaserFor: async () => null, touched: () => false }),
+  teaser: (value) => value,
+};
+
 const require = createRequire(import.meta.url);
 const createReferences = require('../server/src/services/references.js');
 const { walkOutput, routeContentType } = require('../server/src/utils/output-walk.js');
@@ -453,6 +459,7 @@ const middlewareStrapi = (transformed) => ({
   getModel: walkStrapi.getModel,
   plugin: () => ({
     service: () => ({
+      ...NO_PAYWALL,
       settings: () => ({ enabled: true }),
       transform: async (items, options) => {
         transformed.push({ count: items.length, options });
@@ -545,6 +552,7 @@ test('GraphQL fields are planned for registered types only and batched per reque
   const loader = createLoader({
     plugin: () => ({
       service: () => ({
+        ...NO_PAYWALL,
         transform: async (items, options) => {
           batches.push({ count: items.length, status: options.status });
           return items.map((item) => item.format);
@@ -606,6 +614,7 @@ test('2.6: ?mex=html&mexBlockIds=true passes block id options; the preview heade
   const strapi = middlewareStrapi([]);
   strapi.plugin = () => ({
     service: () => ({
+      ...NO_PAYWALL,
       transform: async (items, options) => {
         calls.push({ items, options });
         return items.map(() => '<p>x</p>');
@@ -674,6 +683,7 @@ test('2.13: ?mex=blocks returns Strapi Blocks nodes; mexExtensions=true asks for
   const strapi = middlewareStrapi([]);
   strapi.plugin = () => ({
     service: () => ({
+      ...NO_PAYWALL,
       transform: async (items, options) => {
         calls.push({ items, options });
         return items.map(() => [{ type: 'paragraph', children: [{ type: 'text', text: 'x' }] }]);
@@ -764,6 +774,7 @@ test('2.16: ?mex=digest is accepted and transform returns the digest with resolv
   const mwStrapi = middlewareStrapi([]);
   mwStrapi.plugin = () => ({
     service: () => ({
+      ...NO_PAYWALL,
       transform: async (items, options) => {
         calls.push(options.format);
         return items.map(() => ({ version: 1 }));

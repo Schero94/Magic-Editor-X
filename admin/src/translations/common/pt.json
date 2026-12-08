@@ -61,5 +61,14 @@
   "field.options.aiActions.label": "Ações de IA neste campo",
   "field.options.aiActions.description": "Chaves de ação separadas por vírgulas, por exemplo: improve, shorten, ask, proofread, clarity, style-guide ou a chave da sua própria ação. Vazio oferece todas as ações. O servidor verifica-o de novo.",
   "field.options.preset.simple": "Simples: como Strapi Blocks, mais tabelas (recomendado)",
-  "field.options.preset.standard": "Padrão: todos os blocos e ferramentas, exceto HTML bruto"
+  "field.options.preset.standard": "Padrão: todos os blocos e ferramentas, exceto HTML bruto",
+  "field.options.paywall.section": "Paywall e pré-visualização gratuita",
+  "field.options.paywall.label": "Paywall",
+  "field.options.paywall.description": "Leitores sem acesso recebem a pré-visualização gratuita, depois \"…\" e um link. Os editores colocam o bloco \"Quebra de paywall\" onde a pré-visualização termina; entradas sem quebra podem mostrar os primeiros blocos ou palavras.",
+  "field.options.paywall.off": "Desativado",
+  "field.options.paywall.break": "Só onde os editores colocam uma quebra",
+  "field.options.paywall.blocks": "Quebra, senão os primeiros blocos",
+  "field.options.paywall.words": "Quebra, senão as primeiras palavras",
+  "field.options.paywallPreview.label": "Pré-visualização gratuita sem quebra",
+  "field.options.paywallPreview.description": "Quantos blocos ou palavras mostram as entradas sem quebra. Vazio: 3 blocos ou 150 palavras."
 }

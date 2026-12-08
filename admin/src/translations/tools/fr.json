@@ -339,5 +339,8 @@
   "tools.code.markup": "HTML et XML",
   "tools.common.captionPlaceholder": "Saisir une légende",
   "tools.attaches.titlePlaceholder": "Titre du fichier",
-  "tools.tunes.indent": "Retrait"
+  "tools.tunes.indent": "Retrait",
+  "tools.names.paywall": "Limite du paywall",
+  "tools.paywall.label": "Fin de l’aperçu gratuit",
+  "tools.paywall.hint": "Les lecteurs sans accès voient le contenu ci-dessus, puis « … » et un lien vers l’article complet."
 }

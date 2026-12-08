@@ -70,6 +70,7 @@ const plannedFields = (strapi, typeRegistry) => {
       const digest = attributes[`${name}Digest`] ? null : `${name}Digest`;
       out.push({
         typeName,
+        uid: schema.uid,
         attribute: name,
         rendered,
         resolved,
@@ -87,11 +88,11 @@ const plannedFields = (strapi, typeRegistry) => {
  * Their resolvers tag the returned component objects with the entry's scope.
  * @param {object} strapi - Strapi instance.
  * @param {{ has: (name: string) => boolean }} typeRegistry - GraphQL type registry.
- * @returns {Set<string>} `TypeName.attribute` keys.
+ * @returns {Map<string, string>} `TypeName.attribute` keys and the uid of the schema that holds them.
  */
 const plannedContainers = (strapi, typeRegistry) => {
   const { naming } = strapi.plugin('graphql').service('utils');
-  const out = new Set();
+  const out = new Map();
   const schemas = [
     ...Object.values(strapi.contentTypes || {})
       .filter((schema) => typeof schema.uid === 'string' && schema.uid.startsWith('api::'))
@@ -109,7 +110,7 @@ const plannedContainers = (strapi, typeRegistry) => {
         (attribute.type === 'component' || attribute.type === 'dynamiczone') &&
         NAME.test(name)
       )
-        out.add(`${typeName}.${name}`);
+        out.set(`${typeName}.${name}`, schema.uid);
     }
   }
   return out;
@@ -120,42 +121,54 @@ const plannedContainers = (strapi, typeRegistry) => {
  * object -> scope of the entry that holds it. Component rows carry neither
  * (Strapi loads them with `db.query().load(parent, attribute)`), so the
  * component and dynamic zone resolvers tag what they return.
- * @type {WeakMap<object, WeakMap<object, { locale: string|null, status: 'draft'|'published' }>>}
+ * 2.20: the scope also names the entry (uid, documentId, locale, the entry object) for the paywall.
+ * @type {WeakMap<object, WeakMap<object, { locale: string|null, status: 'draft'|'published', entry: object|null }>>}
  */
 const SCOPES = new WeakMap();
 
 /**
  * Scope of an entry: its locale, and `draft` when it was read as a draft
- * (`publishedAt: null`, Strapi 5 status DRAFT).
+ * (`publishedAt: null`, Strapi 5 status DRAFT); 2.20: and the entry for the paywall.
  * @param {object} entry - Entry object.
- * @returns {{ locale: string|null, status: 'draft'|'published' }} Scope.
+ * @param {string|null} [uid] - Content type of the entry, when known.
+ * @returns {{ locale: string|null, status: 'draft'|'published', entry: { uid: string|null, documentId: string|null, locale: string|null, attributes: object } }} Scope.
  */
-const entryScope = (entry) => ({
-  locale: typeof entry.locale === 'string' ? entry.locale : null,
-  status: entry.publishedAt === null ? 'draft' : 'published',
-});
+const entryScope = (entry, uid = null) => {
+  const locale = typeof entry.locale === 'string' ? entry.locale : null;
+  return {
+    locale,
+    status: entry.publishedAt === null ? 'draft' : 'published',
+    entry: {
+      uid: typeof uid === 'string' && uid.startsWith('api::') ? uid : null,
+      documentId: typeof entry.documentId === 'string' ? entry.documentId : null,
+      locale,
+      attributes: entry,
+    },
+  };
+};
 
 /**
  * Scope of a GraphQL parent object: an entry (it has a `documentId`) has its
  * own; a component inherits the one its resolver was tagged with.
  * @param {unknown} parent - Parent object.
  * @param {object} context - GraphQL context of the request.
- * @returns {{ locale: string|null, status: 'draft'|'published' }} Scope.
+ * @param {string|null} [uid] - Content type of `parent` when it is an entry.
+ * @returns {{ locale: string|null, status: 'draft'|'published', entry: object|null }} Scope.
  */
-const scopeOf = (parent, context) => {
-  if (!parent || typeof parent !== 'object') return { locale: null, status: 'published' };
+const scopeOf = (parent, context, uid = null) => {
+  if (!parent || typeof parent !== 'object') return { locale: null, status: 'published', entry: null };
   if (typeof parent.documentId !== 'string') {
     const tagged = context && typeof context === 'object' ? SCOPES.get(context) : null;
     const scope = tagged && tagged.get(parent);
     if (scope) return scope;
   }
-  return entryScope(parent);
+  return entryScope(parent, uid);
 };
 
 /**
  * Tags component objects returned by a component or dynamic zone field.
  * @param {unknown} value - Resolver result (object, array or null).
- * @param {{ locale: string|null, status: string }} scope - Scope of the parent.
+ * @param {{ locale: string|null, status: string, entry: object|null }} scope - Scope of the parent.
  * @param {object} context - GraphQL context.
  */
 const tagScope = (value, scope, context) => {
@@ -226,6 +239,28 @@ const registerGraphql = (strapi) => {
   const load = createLoader(strapi);
   const { createLogger } = require('./utils/logger');
   const logger = createLogger(strapi);
+  // 2.20: one paywall gate per request (entitlement decisions are cached in it).
+  const gates = new WeakMap();
+  const teaserFor = async (context, input) => {
+    if (!context || typeof context !== 'object') return null;
+    let gate = gates.get(context);
+    if (!gate) {
+      gate = strapi
+        .plugin('magic-editor-x')
+        .service('paywall')
+        .createGate({ ctx: context.koaContext, auth: context.state && context.state.auth });
+      gates.set(context, gate);
+    }
+    const teaser = await gate.teaserFor(input);
+    const koa = context.koaContext;
+    if (gate.touched() && koa && typeof koa.vary === 'function' && !koa.state.mexPaywallVary) {
+      koa.state.mexPaywallVary = true;
+      koa.vary('Authorization');
+      koa.vary('Cookie');
+      koa.set('Cache-Control', 'private, no-cache');
+    }
+    return teaser;
+  };
 
   extension.use(({ typeRegistry, nexus }) => {
     const fields = plannedFields(strapi, typeRegistry);
@@ -233,19 +268,47 @@ const registerGraphql = (strapi) => {
     // Component and dynamic zone resolvers pass the entry's locale and status down (nexus plugin
     // middleware: wraps Strapi's resolver without replacing it or its resolversConfig).
     const containers = plannedContainers(strapi, typeRegistry);
+    // 2.20: the stored value fields (`body: JSON`) answer with the teaser for callers that are not entitled.
+    const rawFields = new Map(fields.map((field) => [`${field.typeName}.${field.attribute}`, field]));
     const plugins =
-      nexus && typeof nexus.plugin === 'function' && containers.size
+      nexus && typeof nexus.plugin === 'function'
         ? [
             nexus.plugin({
               name: 'MagicEditorXEntryScope',
               onCreateFieldResolver(config) {
                 const typeName = config && config.parentTypeConfig && config.parentTypeConfig.name;
                 const fieldName = config && config.fieldConfig && config.fieldConfig.name;
-                if (!containers.has(`${typeName}.${fieldName}`)) return undefined;
+                const key = `${typeName}.${fieldName}`;
+                if (containers.has(key)) {
+                  const owner = containers.get(key);
+                  return async (root, args, context, info, next) => {
+                    const value = await next(root, args, context, info);
+                    tagScope(value, scopeOf(root, context, owner), context);
+                    return value;
+                  };
+                }
+                const raw = rawFields.get(key);
+                if (!raw) return undefined;
                 return async (root, args, context, info, next) => {
                   const value = await next(root, args, context, info);
-                  tagScope(value, scopeOf(root, context), context);
-                  return value;
+                  if (value === null || value === undefined) return value;
+                  const scope = scopeOf(root, context, raw.uid);
+                  return teaserFor(context, {
+                    value,
+                    options: raw.options,
+                    entry: scope.entry || { uid: null, documentId: null, locale: null, attributes: null },
+                    field: raw.attribute,
+                  })
+                    .then((teaser) =>
+                      teaser
+                        ? strapi.plugin('magic-editor-x').service('paywall').teaser(value, teaser)
+                        : value
+                    )
+                    .catch((error) => {
+                      // Never the stored value when the check fails.
+                      logger.error('GraphQL paywall check failed', error);
+                      throw new Error('Magic Editor X output failed');
+                    });
                 };
               },
             }),
@@ -274,19 +337,32 @@ const registerGraphql = (strapi) => {
         const run = (parent, format, context, render) => {
           const value = parent ? parent[field.attribute] : null;
           if (value === null || value === undefined) return null;
-          return load(context, {
+          // Locale and status of the entry; for components and dynamic zones the entry that holds them
+          // (a draft entry, publishedAt null, was requested with status DRAFT: resolve drafts too).
+          const scope = scopeOf(parent, context, field.uid);
+          // 2.20: gated values are cut to their teaser before anything is resolved.
+          return teaserFor(context, {
             value,
-            format,
-            // Locale and status of the entry; for components and dynamic zones the entry that holds them
-            // (a draft entry, publishedAt null, was requested with status DRAFT: resolve drafts too).
-            ...scopeOf(parent, context),
-            // Field options: synced content is filtered by the field preset.
             options: field.options,
-            ...(render ? { render } : {}),
-          }).catch((error) => {
-            logger.error('GraphQL output could not be rendered', error);
-            throw new Error('Magic Editor X output failed');
-          });
+            entry: scope.entry || { uid: null, documentId: null, locale: null, attributes: null },
+            field: field.attribute,
+          })
+            .then((teaser) =>
+              load(context, {
+                value,
+                format,
+                locale: scope.locale,
+                status: scope.status,
+                // Field options: synced content is filtered by the field preset.
+                options: field.options,
+                ...(render ? { render } : {}),
+                teaser,
+              })
+            )
+            .catch((error) => {
+              logger.error('GraphQL output could not be rendered', error);
+              throw new Error('Magic Editor X output failed');
+            });
         };
         resolvers[typeName][field.rendered] = {
           resolve: (parent, args, context) =>

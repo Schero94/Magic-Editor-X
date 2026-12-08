@@ -339,5 +339,8 @@
   "tools.code.markup": "HTML and XML",
   "tools.common.captionPlaceholder": "Enter a caption",
   "tools.attaches.titlePlaceholder": "File title",
-  "tools.tunes.indent": "Indent"
+  "tools.tunes.indent": "Indent",
+  "tools.names.paywall": "Paywall break",
+  "tools.paywall.label": "Free preview ends here",
+  "tools.paywall.hint": "Readers without access see the content above, then \"…\" and a link to the full article."
 }

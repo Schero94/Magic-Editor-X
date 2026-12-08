@@ -266,6 +266,36 @@ const defaults = {
      */
     enabled: false,
   },
+  paywall: {
+    /**
+     * 2.20 paywall. Values with a "Paywall break" block (or fields whose option `paywall` is
+     * `blocks`/`words`) are gated in every Content API and GraphQL output: callers that are not
+     * entitled get the free preview, the marker and the continue link, never the rest. Admin
+     * routes (Content Manager, MCP with admin tokens) are not affected.
+     *
+     * Entitlement: a users-permissions user whose role type is in `roles`, or an API token whose
+     * type is in `apiTokens` ('full-access', 'read-only', 'custom'). Both empty by default: no
+     * Content API caller reads gated content until you say who may.
+     */
+    roles: [],
+    apiTokens: [],
+    /**
+     * Optional hook `({ ctx, auth, user, entry, field, entitled }) => boolean | Promise<boolean>`.
+     * `entitled` is the result of `roles`/`apiTokens`; `entry` is `{ uid, documentId, locale,
+     * attributes }` (the response object); `field` the field path (`body`, `sections.0.body`).
+     * A boolean replaces the default; anything else keeps it; an error means not entitled.
+     */
+    isEntitled: undefined,
+    /** End-of-teaser marker (plain text, 1 to 20 characters). */
+    marker: '…',
+    /**
+     * Continue link of a teaser. Placeholders as `links.urlPattern` ({documentId}, {locale},
+     * {slug}, {collection}, {singular}); empty uses `links.urlPattern` when that is set, else no link.
+     */
+    continueUrl: '',
+    /** Text of the continue link in Markdown, text and HTML output. */
+    continueLabel: 'Continue reading',
+  },
   reuse: {
     /**
      * 2.5 "Insert from another entry" in the field's More tools (needs Content Manager read on
@@ -478,6 +508,24 @@ const configSchema = z.looseObject({
   coreBlocks: z.looseObject({ enabled: z.boolean() }).optional(),
   reuse: z
     .looseObject({ enabled: z.boolean().optional(), perMinute: positiveInt(1000).optional() })
+    .optional(),
+  // 2.20: optional so a 2.19 configuration validated without the defaults merged stays valid.
+  paywall: z
+    .looseObject({
+      roles: z.array(z.string().min(1).max(100)).max(100).optional(),
+      apiTokens: z
+        .array(z.enum(['full-access', 'read-only', 'custom']))
+        .max(3)
+        .optional(),
+      isEntitled: z.custom((value) => value === undefined || typeof value === 'function').optional(),
+      marker: z.string().min(1).max(20).optional(),
+      continueUrl: z
+        .string()
+        .max(MAX_LINK_PATTERN_LENGTH)
+        .refine((value) => !value || isValidLinkPattern(value))
+        .optional(),
+      continueLabel: z.string().min(1).max(100).optional(),
+    })
     .optional(),
 });
 

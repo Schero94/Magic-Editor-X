@@ -9,6 +9,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
+/** 2.20: the paywall service of the fakes: nothing is gated (the paywall has its own tests). */
+const NO_PAYWALL = {
+  createGate: () => ({ teaserFor: async () => null, touched: () => false }),
+  teaser: (value) => value,
+};
+
 const require = createRequire(import.meta.url);
 const { registerGraphql } = require('../server/src/graphql.js');
 
@@ -67,6 +73,7 @@ const setup = () => {
         };
       return {
         service: () => ({
+          ...NO_PAYWALL,
           transform: async (items, options) => {
             calls.push(...items.map((item) => ({ locale: item.locale, status: options.status })));
             return items.map(() => 'out');

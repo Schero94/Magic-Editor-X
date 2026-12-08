@@ -17,6 +17,16 @@ import { compileBlockList } from '../blocks/define.mjs';
 import { inlineToHtml, inlineToText } from './inline.mjs';
 import { createAnchorAllocator, createSlugAllocator } from '../toc.mjs';
 import { containsSynced, expandSynced, syncedLookup } from '../synced.mjs';
+import {
+  PAYWALL_TYPE,
+  planPaywall,
+  teaserBlocks,
+  teaserMetaOf,
+  cleanTeaserOption,
+  cleanPaywallFallback,
+  paywallBlockData,
+  isPaywallBlock,
+} from '../paywall.mjs';
 
 /**
  * @typedef {object} PreparedBlock
@@ -31,7 +41,43 @@ import { containsSynced, expandSynced, syncedLookup } from '../synced.mjs';
  * @property {string} [anchor] - Heading anchor (`header` blocks, when heading ids are on; see `annotateHeadings`).
  * @property {Array<{ id: string|null, slug: string, level: number, text: string }>} [headings] - Document headings (`toc` blocks; `slug` is the GitHub-style slug for Markdown).
  * @property {boolean} [linkHeadings] - Whether toc entries link to the anchors (`toc` blocks).
+ * @property {{ marker: string, continueUrl?: string, continueLabel?: string }} [teaser] - 2.20: set on the
+ *   `paywall` block that ends a teaser (the renderers write the marker and the continue link for it).
  */
+
+/**
+ * Paywall step of `prepareBlocks` (2.20). A teaser value (`paywall.gated`, from the server) and
+ * the option `teaser` end the blocks at the cut and add a `paywall` block that carries the
+ * marker; full output keeps every block and has a break at the cut (the field fallback inserts
+ * one), so the HTML renderers can wrap the gated part.
+ * @param {Array<object>} blocks - Normalised blocks after synced expansion.
+ * @param {unknown} value - The value as passed (for its `paywall` key).
+ * @param {object} options - Render options (`teaser`, `paywall`).
+ * @returns {{ blocks: Array<object>, teaser: object|null }} Blocks and the teaser settings.
+ */
+const applyPaywall = (blocks, value, options) => {
+  const meta = teaserMetaOf(value);
+  if (meta) {
+    // Already a teaser: never render anything after a break that is still in it.
+    const index = blocks.findIndex(isPaywallBlock);
+    return { blocks: index === -1 ? blocks : blocks.slice(0, index), teaser: meta };
+  }
+  const plan = planPaywall(blocks, cleanPaywallFallback(options.paywall));
+  if (!plan) return { blocks, teaser: null };
+  const teaser = cleanTeaserOption(options.teaser);
+  if (teaser) return { blocks: teaserBlocks(blocks, plan), teaser };
+  // A break at the top level is the split point; a break inside a toggle moves it before the toggle.
+  if (isPaywallBlock(blocks[plan.cut])) return { blocks, teaser: null };
+  const out = blocks.slice();
+  out.splice(plan.cut, 0, { id: 'mex-paywall', type: PAYWALL_TYPE, data: paywallBlockData() });
+  return { blocks: out, teaser: null };
+};
+
+/**
+ * Internal render option (2.20): leaves the teaser end out (the digest counts words without the
+ * marker and the continue link). A symbol, so it cannot come from JSON options.
+ */
+export const HIDE_TEASER_END = Symbol('magic-editor-x.hideTeaserEnd');
 
 /** Policy-pass inline cleaner: keeps the stored attributes (links are resolved later). */
 const keepInline = (html) => inlineToHtml(html, { storage: true });
@@ -46,9 +92,12 @@ export const prepareBlocks = (value, options = {}) => {
   const normalized = normalizeEditorDataSafe(value);
   if (!normalized) return [];
   // Synced blocks (2.3): replaced by their source from `options.synced`, else by nothing.
-  const data = containsSynced(normalized.blocks)
+  const expanded = containsSynced(normalized.blocks)
     ? expandSynced(normalized, syncedLookup(options.synced)).data
     : normalized;
+  // 2.20: free preview and gated part.
+  const paywall = applyPaywall(expanded.blocks, value, options);
+  const data = { ...expanded, blocks: paywall.blocks };
   const rawPolicy =
     options.rawHtml === 'allow' && typeof options.sanitizeRaw === 'function' ? 'allow' : 'disable';
   const ctx = { rawHtml: rawPolicy, rawSanitizer: () => '' };
@@ -97,7 +146,22 @@ export const prepareBlocks = (value, options = {}) => {
     }
     return out;
   };
-  return group(0, flat.length, 0);
+  const tree = group(0, flat.length, 0);
+  if (paywall.teaser && !options[HIDE_TEASER_END]) {
+    const policy = BLOCK_POLICIES[PAYWALL_TYPE];
+    tree.push({
+      id: 'mex-teaser',
+      type: PAYWALL_TYPE,
+      data: policy({}, keepInline, ctx),
+      raw: {},
+      tunes: undefined,
+      known: true,
+      definition: null,
+      children: [],
+      teaser: paywall.teaser,
+    });
+  }
+  return tree;
 };
 
 /** Strapi Media Library format names, smallest first (used for stable ordering). */

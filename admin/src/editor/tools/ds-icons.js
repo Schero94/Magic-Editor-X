@@ -11,6 +11,7 @@ import {
   Images,
   Link,
   List,
+  Lock,
   Minus,
   MusicNotes,
   Palette,
@@ -73,6 +74,8 @@ export const DS_ICONS = Object.freeze({
   upload: dsIcon(Upload),
   trash: dsIcon(Trash),
   toc: dsIcon(List),
+  // 2.20: paywall break.
+  paywall: dsIcon(Lock),
   copy: dsIcon(Duplicate),
   component: dsIcon(PuzzlePiece),
   table: dsIcon(GridNine),

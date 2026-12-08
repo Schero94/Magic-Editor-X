@@ -162,6 +162,7 @@ const KITCHEN_SINK = {
   },
   button: { text: 'b', link: '/x', style: 'outline', openInNewTab: true },
   delimiter: {},
+  paywall: {},
   toc: { title: 'Contents', minLevel: 2, maxLevel: 3, style: 'ordered' },
   synced: { ref: 'abc123def456' },
   math: { tex: '\\frac{a}{b}', display: false },

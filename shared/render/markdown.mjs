@@ -14,6 +14,8 @@ import {
 } from './inline.mjs';
 import { prepareBlocks, resolveMedia, overrideFor, scalarFields, annotateHeadings } from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
+import { sanitizeUrl } from '../sanitize-policy.mjs';
+import { CONTINUE_LABEL } from '../paywall.mjs';
 import { groupColumnItems } from '../columns.mjs';
 import { MATH_BLOCK_START, createFootnoteNumbers, footnoteOptions } from './math-notes.mjs';
 
@@ -649,6 +651,16 @@ const RENDERERS = {
       : escapeMarkdown(b.data.text);
   },
   delimiter: () => '---',
+  // 2.20: a break writes nothing; the end of a teaser writes the marker and the continue link.
+  paywall: (b) => {
+    if (!b.teaser) return '';
+    const href = b.teaser.continueUrl
+      ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
+      : '';
+    const marker = escapeMarkdown(b.teaser.marker);
+    if (!href) return marker;
+    return `${marker}\n\n[${escapeMarkdown(oneLine(b.teaser.continueLabel || CONTINUE_LABEL))}](${linkUrl(href)})`;
+  },
   math: (b) => (b.data.display === false ? inlineMath(b.data.tex) : displayMath(b.data.tex)),
   // Component blocks (2.5): site-specific; nothing unless `overrides.component` returns Markdown.
   component: () => '',
