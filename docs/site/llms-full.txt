@@ -1826,10 +1826,13 @@ npm run bench             # performance benchmark (500 to 5000 blocks) against f
 npm run bench:browser     # browser benchmark and touch checks on a throw-away Strapi host (needs npm run build)
 npm run build             # admin and server bundles, then a runtime check
 npm run verify
+npm run test:mcp-host     # MCP tools end to end on a throw-away Strapi (needs npm run build)
 MEX_HOST_URL=http://127.0.0.1:1421 MEX_CREDS=/path/to/creds.json npm run test:integration
 ```
 
 `npm run test:admin` renders every admin entry point inside `React.StrictMode` with the providers of the Strapi admin, in jsdom with a fake network: the editor field (the real Editor.js, live collaboration against a fake socket, lazy start, signed-out state, version history, comments, templates, synced blocks), the entry side panel, the four settings pages, the three homepage widgets, the Content-Type Builder input and the Redux middlewares. It fails on a request sent twice, an Editor.js instance, Yjs document, socket, interval, listener or observer left after unmount, and any console error or warning. CI runs it on React 18 and, in a separate required job, on React 19.
+
+`npm run test:mcp-host` boots Strapi in the test process (SQLite under `.tmp/`, loopback only, random secrets, Strapi's MCP server on), creates admin tokens with different permissions and calls the MCP tools with the official MCP client against `/mcp`, as an AI client does: permission-denied paths, the write guards and draft-only writes. CI runs it on the locked Strapi version and the newest 5.x. `MEX_PLUGIN_DIR=<unpacked npm pack tarball under .tmp/>` runs it against a packed build.
 
 [docs/engine-decision.md](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/engine-decision.md) records why the plugin stays on Editor.js for 2.x. [CONTRIBUTING.md](https://github.com/Schero94/Magic-Editor-X/blob/main/CONTRIBUTING.md) explains the isolated acceptance host, the integration suite on SQLite and PostgreSQL and the multi-process acceptance run. [AGENTS.md](https://github.com/Schero94/Magic-Editor-X/blob/main/AGENTS.md) is the contract for coding agents.
 
@@ -2610,7 +2613,7 @@ Tools that read and change Editor X fields of entries. Code: `server/src/utils/m
 - Rate limit: `mcp.writesPerMinute` per token owner (`store.hit('mcp-write:<ownerId>')`, in-memory fallback), shared by suggest and edit (dry runs count).
 - Errors: `ToolError(code)` with fixed `MESSAGES`; Strapi wraps handler errors as "Tool execution failed", so handlers return `{ isError: true, content: [{ text: 'CODE: message' }] }` themselves. `AgentEditError` details carry only the operation index. Logs: code and name only.
 - Audit: `agent.suggest` (counts suggestions/created/updated/updates/inserts/deletes) and `agent.edit` (counts replaced/inserted/deleted/blocks), actor `{ ...owner, via: 'mcp' }`.
-- Tests: `tests/mcp-content.test.mjs` (pure helpers, every handler with fakes, deny cases), `tests/mcp.test.mjs` (registration, auth policies), `tests/audit.test.mjs` (agent actor kind).
+- Tests: `tests/mcp-content.test.mjs` (pure helpers, every handler with fakes, deny cases), `tests/mcp.test.mjs` (registration, auth policies), `tests/audit.test.mjs` (agent actor kind), `tests/mcp-host/content-tools.test.mjs` (programmatic Strapi boot from `tests/mcp-host/host.mjs`, admin tokens created through the admin API, every tool called with `@modelcontextprotocol/client` against `/mcp`: listing by permission, 401 for missing, invalid and Content API tokens, `NOT_FOUND` for denied and missing entries and hidden fields, `FORBIDDEN`, `REVISION_MISMATCH`, `ENTRY_OPEN`, `RATE_LIMITED`, preset issues, draft-only writes with a version first; `npm run test:mcp-host`, CI job `mcp-host` on the locked Strapi and the newest 5.x; `MEX_PLUGIN_DIR` for a packed build).
 
 ## 2.5 fixes (2.5)
 
