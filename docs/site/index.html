@@ -539,6 +539,21 @@
                 <code>?mex=html|text|markdown|json</code> and GraphQL <code>&lt;field&gt;Rendered</code> /
                 <code>&lt;field&gt;Resolved</code> return rendered or resolved content. Links, mentions, embedded
                 entries, media and synced blocks are resolved with the caller's permissions.
+                <code>?mex=digest</code> (2.16) adds one object for crawlers and AI agents: Markdown, text, heading
+                outline with stable anchors, word count and reading time, links, media with alt texts, FAQ pairs and
+                schema.org hints.
+              </p>
+            </article>
+            <article class="card">
+              <h3>AI agents (MCP)</h3>
+              <p>
+                With Strapi's own MCP server, agents such as Claude or Cursor read fields of entries as Markdown,
+                propose changes as suggestions your editors accept or reject (marked "AI agent"), and, with a
+                separate permission, edit drafts: checked against the field preset, never while someone has the
+                entry open, a restorable version first, never published. Every call uses the admin token's
+                Content Manager permissions. Off until you turn it on.
+                <a href="https://github.com/Schero94/Magic-Editor-X#ai-agents-and-mcp">Set it up</a> ·
+                <a href="https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-ready.md">Agent-ready sites</a>
               </p>
             </article>
             <article class="card">
@@ -1533,6 +1548,8 @@
                 <tr><td><code>plugin::magic-editor-x.audit.read</code></td><td>Audit trail: a field's Activity tab (with Content Manager read), Settings &gt; Audit trail (with settings.read)</td></tr>
                 <tr><td><code>plugin::magic-editor-x.suggestions.create</code></td><td>Suggesting block changes (Content Manager read is enough), withdrawing your own</td></tr>
                 <tr><td><code>plugin::magic-editor-x.suggestions.review</code></td><td>Accepting and rejecting suggestions (with Content Manager update)</td></tr>
+                <tr><td><code>plugin::magic-editor-x.mcp.use</code></td><td>The Magic Editor X tools of Strapi's MCP server (admin tokens of AI clients)</td></tr>
+                <tr><td><code>plugin::magic-editor-x.mcp.write</code></td><td>Editing drafts through MCP with <code>mex_edit_field</code> (with Content Manager update)</td></tr>
               </tbody>
             </table>
           </div>
