@@ -61,5 +61,14 @@
   "field.options.aiActions.label": "Acciones de IA en este campo",
   "field.options.aiActions.description": "Claves de acción separadas por comas, por ejemplo: improve, shorten, ask, proofread, clarity, style-guide o la clave de su propia acción. Vacío ofrece todas las acciones. El servidor lo comprueba de nuevo.",
   "field.options.preset.simple": "Simple: como Strapi Blocks, más tablas (recomendado)",
-  "field.options.preset.standard": "Estándar: todos los bloques y herramientas excepto HTML sin procesar"
+  "field.options.preset.standard": "Estándar: todos los bloques y herramientas excepto HTML sin procesar",
+  "field.options.paywall.section": "Muro de pago y vista previa gratuita",
+  "field.options.paywall.label": "Muro de pago",
+  "field.options.paywall.description": "Los lectores sin acceso reciben la vista previa gratuita, luego «…» y un enlace. Los editores colocan el bloque «Corte de muro de pago» donde termina la vista previa; las entradas sin corte pueden mostrar los primeros bloques o palabras.",
+  "field.options.paywall.off": "Desactivado",
+  "field.options.paywall.break": "Solo en el corte de pago",
+  "field.options.paywall.blocks": "Corte o, si no, los primeros bloques",
+  "field.options.paywall.words": "Corte o, si no, las primeras palabras",
+  "field.options.paywallPreview.label": "Vista previa gratuita sin corte",
+  "field.options.paywallPreview.description": "Cuántos bloques o palabras muestran las entradas sin corte. Vacío: 3 bloques o 150 palabras."
 }

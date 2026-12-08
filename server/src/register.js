@@ -13,6 +13,7 @@ const { registerCommentRetention } = require('./utils/comment-retention');
 const { registerAuditTrail } = require('./utils/audit-trail');
 const { OUTPUT_FORMATS } = require('../../shared/resolve-references.mjs');
 const { registerGraphql } = require('./graphql');
+const { createPaywallFilterGuard } = require('./utils/paywall-filters');
 const { createComponentChecker } = require('./utils/component-blocks');
 const { isBuiltInBlock } = require('../../shared/sanitize-policy.mjs');
 const { registerMcp } = require('./mcp');
@@ -308,6 +309,8 @@ module.exports = ({ strapi }) => {
   // (no-op for every other write), then cleaned and checked like any write.
   const repairAiLocalization = createRepairMiddleware(strapi, logger);
   strapi.documents.use((ctx, next) => repairAiLocalization(ctx, () => saveMiddleware(ctx, next)));
+  // 2.20: no filters or sorts by paywalled fields for callers that may not read them.
+  strapi.documents.use(createPaywallFilterGuard(strapi));
   registerPublishGuard(strapi);
   registerReleaseReadiness(strapi);
   registerOutputParam(strapi);

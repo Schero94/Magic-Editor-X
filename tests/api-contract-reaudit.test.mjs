@@ -32,6 +32,8 @@ const middlewareStrapi = (transformed) => ({
   log: { error() {}, warn() {}, info() {} },
   plugin: () => ({
     service: () => ({
+      createGate: () => ({ teaserFor: async () => null, touched: () => false }),
+      teaser: (value) => value,
       transform: async (items, options) => {
         transformed.push(options);
         return items.map(() => `<p>${options.format}</p>`);

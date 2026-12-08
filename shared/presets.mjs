@@ -32,6 +32,7 @@ import { columnsTextFields } from './columns.mjs';
 import { activeAnnotations, ANNOTATION_NAME } from './blocks/annotations.mjs';
 import { parseComponentList } from './components.mjs';
 import { parseAiActionList } from './ai-actions.mjs';
+import { PAYWALL_TYPE, paywallOffered } from './paywall.mjs';
 
 /** Built-in block types (stored names). `mediaLib` only inserts `image` blocks. */
 export const BUILTIN_BLOCKS = Object.freeze([
@@ -243,6 +244,7 @@ const limitOf = (value) => {
  * @property {string[]|null} toolbox - 2.13: blocks offered for new content, null for every allowed block.
  * @property {boolean} simple - 2.13: the `simple` preset (calm toolbar, short More tools list).
  * @property {Record<string, boolean>} tools - 2.13: advanced editor tools (`ADVANCED_TOOLS`) the field offers.
+ * @property {boolean} paywall - 2.20: the toolbox offers the paywall break (field option `paywall` is not `off`; not part of `restricted`).
  */
 
 /**
@@ -309,6 +311,8 @@ export const resolveFieldPreset = (options) => {
   preset.colors = source.inlineColors === true;
   preset.script = source.inlineScript === true;
   preset.annotations = parseAnnotationList(source.inlineAnnotations);
+  // 2.20: the paywall break is offered only where the field turns the paywall on.
+  preset.paywall = paywallOffered(source);
   return preset;
 };
 
@@ -334,9 +338,12 @@ export const parseAnnotationList = (value) => {
  * @returns {boolean} Allowed.
  */
 export const isBlockAllowed = (preset, type) =>
-  type === 'paragraph' ||
-  ((!preset.blocks || preset.blocks.includes(type)) &&
-    !(Array.isArray(preset.excludedBlocks) && preset.excludedBlocks.includes(type)));
+  // 2.20: the paywall break belongs only to fields whose option "Paywall" is on, whatever the preset.
+  type === PAYWALL_TYPE
+    ? preset.paywall === true
+    : type === 'paragraph' ||
+      ((!preset.blocks || preset.blocks.includes(type)) &&
+        !(Array.isArray(preset.excludedBlocks) && preset.excludedBlocks.includes(type)));
 
 /**
  * 2.13: true when the editor offers a block type for new content (toolbox, paste). A preset's
@@ -346,7 +353,8 @@ export const isBlockAllowed = (preset, type) =>
  * @returns {boolean} Offered.
  */
 export const isBlockOffered = (preset, type) =>
-  isBlockAllowed(preset, type) && (!Array.isArray(preset.toolbox) || preset.toolbox.includes(type));
+  isBlockAllowed(preset, type) &&
+  (type === PAYWALL_TYPE || !Array.isArray(preset.toolbox) || preset.toolbox.includes(type));
 
 /**
  * Inline tags a preset allows (for the sanitiser). `null` = every inline tag.

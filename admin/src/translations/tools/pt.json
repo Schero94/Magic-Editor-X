@@ -339,5 +339,8 @@
   "tools.code.markup": "HTML e XML",
   "tools.common.captionPlaceholder": "Digite uma legenda",
   "tools.attaches.titlePlaceholder": "Título do arquivo",
-  "tools.tunes.indent": "Recuo"
+  "tools.tunes.indent": "Recuo",
+  "tools.names.paywall": "Quebra de paywall",
+  "tools.paywall.label": "A pré-visualização gratuita termina aqui",
+  "tools.paywall.hint": "Leitores sem acesso veem o conteúdo acima, depois \"…\" e um link para o artigo completo."
 }

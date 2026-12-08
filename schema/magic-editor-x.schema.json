@@ -775,6 +775,42 @@
           "if": {
             "properties": {
               "type": {
+                "const": "paywall"
+              },
+              "data": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "required": ["_mex"],
+                    "properties": {
+                      "_mex": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Built-in block marker (2.3: 1). Tells the built-in block apart from a custom block created before 2.3 under the same name."
+                      }
+                    }
+                  },
+                  {
+                    "properties": {},
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "required": ["type", "data"]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_paywall"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "toc"
               },
               "data": {
@@ -1645,6 +1681,19 @@
     "data_delimiter": {
       "type": "object",
       "properties": {},
+      "additionalProperties": false
+    },
+    "data_paywall": {
+      "type": "object",
+      "description": "Paywall break (2.20): the free preview ends here. Callers that are not entitled get the blocks before it.",
+      "properties": {
+        "_mex": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Built-in block marker (2.3: 1). Tells the built-in block apart from a custom block created before 2.3 under the same name."
+        }
+      },
+      "required": ["_mex"],
       "additionalProperties": false
     },
     "data_toc": {

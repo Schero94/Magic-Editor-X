@@ -7,6 +7,8 @@
 import { inlineToText as plainText, nodesToText } from './inline.mjs';
 import { prepareBlocks, overrideFor, scalarFields, annotateHeadings } from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
+import { sanitizeUrl } from '../sanitize-policy.mjs';
+import { CONTINUE_LABEL } from '../paywall.mjs';
 import { groupColumnItems } from '../columns.mjs';
 import { footnoteOptions, createFootnoteNumbers } from './math-notes.mjs';
 
@@ -155,6 +157,16 @@ const RENDERERS = {
   personality: (b) => [b.data.name, b.data.description, b.data.link].filter(Boolean).join('\n'),
   button: (b) => (b.data.link ? `${b.data.text} (${b.data.link})` : b.data.text),
   delimiter: () => '---',
+  // 2.20: a break writes nothing; the end of a teaser writes the marker and the continue link.
+  paywall: (b) => {
+    if (!b.teaser) return '';
+    const href = b.teaser.continueUrl
+      ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
+      : '';
+    return href
+      ? `${b.teaser.marker}\n\n${b.teaser.continueLabel || CONTINUE_LABEL}: ${href}`
+      : b.teaser.marker;
+  },
   math: (b) => b.data.tex.trim(),
   // Component blocks (2.5): site-specific; nothing unless `overrides.component` returns text.
   component: () => '',

@@ -339,5 +339,8 @@
   "tools.code.markup": "HTML und XML",
   "tools.common.captionPlaceholder": "Bildunterschrift eingeben",
   "tools.attaches.titlePlaceholder": "Dateititel",
-  "tools.tunes.indent": "Einrücken"
+  "tools.tunes.indent": "Einrücken",
+  "tools.names.paywall": "Paywall-Grenze",
+  "tools.paywall.label": "Hier endet die kostenlose Vorschau",
+  "tools.paywall.hint": "Leser ohne Zugang sehen den Inhalt darüber, dann „…“ und einen Link zum vollständigen Artikel."
 }

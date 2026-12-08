@@ -17,7 +17,7 @@ export const FIELD_TYPES = Object.freeze([
 export const TUNES = Object.freeze(['alignmentTune', 'textVariant', 'indentTune']);
 export const BLOCK_TYPES = Object.freeze(['simple', 'embedded-entry']);
 
-/** Names that became built-in tools in 2.3, 2.4 and 2.6; an existing custom block keeps its name (same list as the server). */
+/** Names that became built-in tools in 2.3, 2.4, 2.6 and 2.20; an existing custom block keeps its name (same list as the server). */
 export const LEGACY_NAMES = Object.freeze([
   'toc',
   'gallery',
@@ -28,6 +28,7 @@ export const LEGACY_NAMES = Object.freeze([
   'math',
   'component',
   'columns',
+  'paywall',
 ]);
 
 /** Built-in tool names (lower case), same list as the server. */
@@ -55,6 +56,7 @@ export const RESERVED_NAMES = Object.freeze(
     'math',
     'component',
     'columns',
+    'paywall',
     'linkTool',
     'attaches',
     'personality',

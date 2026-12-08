@@ -79,6 +79,14 @@ const PRESET_OPTIONS = [
   },
 ];
 
+/** 2.20: field option `paywall` (`shared/paywall.mjs` PAYWALL_MODES). */
+const PAYWALL_OPTIONS = [
+  { value: 'off', label: ['field.options.paywall.off', 'Off'] },
+  { value: 'break', label: ['field.options.paywall.break', 'Only at a paywall break'] },
+  { value: 'blocks', label: ['field.options.paywall.blocks', 'Break, else the first blocks'] },
+  { value: 'words', label: ['field.options.paywall.words', 'Break, else the first words'] },
+];
+
 /** Allowed link targets offered in the Content-Type Builder. */
 const LINK_OPTIONS = [
   { value: 'all', label: ['field.options.linkTargets.all', 'Entries and web addresses'] },
@@ -300,6 +308,46 @@ export default {
                   defaultMessage: 'Visible text, counted like the editor toolbar. Empty or 0 means no limit.',
                 },
                 name: 'options.maxCharacters',
+                type: 'number',
+              },
+            ],
+          },
+          // 2.20: paywall. Off by default; the server enforces it for every Content API output.
+          {
+            sectionTitle: {
+              id: getTranslation('field.options.paywall.section'),
+              defaultMessage: 'Paywall and free preview',
+            },
+            items: [
+              {
+                intlLabel: {
+                  id: getTranslation('field.options.paywall.label'),
+                  defaultMessage: 'Paywall',
+                },
+                description: {
+                  id: getTranslation('field.options.paywall.description'),
+                  defaultMessage:
+                    'Readers without access get the free preview, then "…" and a link. Editors place the "Paywall break" block where the preview ends; entries without a break can show the first blocks or words.',
+                },
+                name: 'options.paywall',
+                type: 'select',
+                options: PAYWALL_OPTIONS.map(({ value, label: [id, defaultMessage] }) => ({
+                  key: value,
+                  value,
+                  metadatas: { intlLabel: { id: getTranslation(id), defaultMessage } },
+                })),
+              },
+              {
+                intlLabel: {
+                  id: getTranslation('field.options.paywallPreview.label'),
+                  defaultMessage: 'Free preview without a break',
+                },
+                description: {
+                  id: getTranslation('field.options.paywallPreview.description'),
+                  defaultMessage:
+                    'How many blocks or words entries without a break show. Empty: 3 blocks or 150 words.',
+                },
+                name: 'options.paywallPreview',
                 type: 'number',
               },
             ],

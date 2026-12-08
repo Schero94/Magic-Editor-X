@@ -1,5 +1,41 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* Paywall and crawler teasers. A new **Paywall break** block (`paywall`, shown in the editor as a "Free preview ends here" divider) marks where the free preview of an article ends, and the new field setting **Advanced settings > Paywall and free preview** (`options.paywall`: `off`, `break`, `blocks`, `words`; `options.paywallPreview`: the number of blocks or words, defaults 3 and 150) turns it on per field, with a fallback cut for values without a break. The block is offered only in fields with the setting on.
+* Every public output is gated on the server: the raw field and every `?mex=` format (`json`, `html`, `text`, `markdown`, `blocks`, `digest`) of Content API responses, populated relations, components and dynamic zones, drafts, every locale, the users-permissions `/users/me` and upload routes, and GraphQL (the raw field and `<field>Rendered`, `Resolved`, `Blocks`, `Digest`). Callers without access get the free preview, then `…` and a link to the full article, and metadata `paywall: { gated: true, marker, preview: { blocks, words }, continueUrl, continueLabel }`; they never get the rest.
+* Config `paywall.roles` (users-permissions role types), `paywall.apiTokens` (API token types) and `paywall.isEntitled({ ctx, auth, user, entry, field, entitled })` decide who reads the full text; `paywall.marker`, `paywall.continueUrl` (link pattern, default `links.urlPattern`) and `paywall.continueLabel` shape the teaser. Admin routes (Content Manager, history, MCP with admin tokens) always see everything.
+* Renderers: option `teaser` (`true` or `{ marker, continueUrl, continueLabel }`) and `paywall` (fallback cut) in `renderHtml`, `renderText`, `renderMarkdown`, `renderDigest`, `renderStrapiBlocks` and the React and Vue components. Teaser HTML ends with `<div class="mex-teaser">`; full HTML wraps the gated part in `<div class="mex-paywalled">`.
+* Digest: key `paywall` and Google's paywalled-content markup in `structuredData.article`: `isAccessibleForFree: false`, plus `hasPart` (`WebPageElement` with `cssSelector: ".mex-paywalled"`) in full output.
+
+### Changed
+
+* Content API responses that contained a paywalled value carry `Vary: Authorization, Cookie` and `Cache-Control: private, no-cache`.
+* `filters`, `sort` and nested `populate` filters on a field with the paywall setting on answer 400 (`Invalid key <field>`) for callers without access, so hidden text cannot be found by searching.
+* `paywall` is a reserved block name: custom blocks cannot use it.
+
+### Fixed
+
+* `?mex=` now also renders Magic Editor X fields of populated relations when the parent content type has no Magic Editor X field itself.
+
+### Migration
+
+* Nothing changes until a field turns the paywall setting on or an editor inserts a Paywall break block. Existing values, responses and caches stay as they are.
+* To use it: turn on **Paywall and free preview** for the field, then set who reads the full text, for example `paywall: { roles: ['subscriber'], apiTokens: ['full-access'] }` in `config/plugins.js`. Both lists are empty by default, so no Content API caller reads gated text until you configure it (fail closed). An `isEntitled` hook that throws means "no access".
+* Front ends: fetch public pages with a token type that is not in `paywall.apiTokens` and send a signed-in reader's own JWT for full text; never hide gated text with CSS. Cache answers per access level (Strapi now sends `Vary: Authorization, Cookie`).
+* Turning the setting off later makes the full value public again and allows filters on the field again.
+
+### Tests
+
+* Unit tests for the cut plan, teaser values, every renderer, React and Vue parity, the digest markup, Strapi Blocks, presets, the config validator, the entitlement service and the filter guard.
+* `npm run test:paywall-host` and the CI job `paywall-host`: a Strapi booted in the test process (SQLite, loopback only, users-permissions, GraphQL, i18n) proves for anonymous, signed-in-without-access, API-token-without-access and entitled callers that no hidden text leaks through REST raw, all six `mex` formats, relations, drafts, locales, `/users/me`, filters, sort and GraphQL, and that the Content Manager still sees everything.
+
+### Documentation
+
+* README section "Paywall and crawler teasers" and the new config keys; guide `docs/guides/ai-ready.md` section "Paywalled content" with Next.js and Nuxt examples, the JSON-LD and the cloaking rules; Pages site and `llms.txt`.
+
 ## [2.19.1](https://github.com/Schero94/Magic-Editor-X/compare/v2.19.0...v2.19.1) (2026-12-08)
 
 

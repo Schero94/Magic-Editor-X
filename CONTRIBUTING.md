@@ -22,6 +22,8 @@ npm run verify
 
 `npm run test:mcp-host` (after `npm run build` and `npm rebuild better-sqlite3`) boots Strapi programmatically from `tests/mcp-host/host.mjs` (an app under `.tmp/mcp-host-<id>/` with SQLite, random secrets, `admin.autoOpen: false`, `server.mcp.enabled` and the plugin option `mcp.enabled`, listening on 127.0.0.1 with a free port, deleted afterwards) and runs `tests/mcp-host/*.test.mjs`: admin tokens with different permissions call the MCP tools through `@modelcontextprotocol/client` against `/mcp`. It needs no separate host and runs in CI (job `mcp-host`, locked Strapi and newest 5.x). To check a packed build, unpack the tarball under `.tmp/` (so its dependencies resolve from this repository) and set `MEX_PLUGIN_DIR` to that folder; add `NODE_OPTIONS="--require <path>/scripts/bench-browser/block-egress.cjs"` to block every outbound connection.
 
+`npm run test:paywall-host` (same preparation) boots Strapi the same way from `tests/paywall-host/host.mjs` (an app under `.tmp/paywall-host-<id>/` with users-permissions, GraphQL and i18n, synthetic articles with a Paywall break, users with a `subscriber`-like role and without, read-only and full-access API tokens, deleted afterwards) and checks that callers without access never get the text after the break through REST (raw, every `?mex=` format, relations, drafts, locales, `/users/me`, filters and sort) or GraphQL. CI job `paywall-host`, locked Strapi and newest 5.x. `MEX_PLUGIN_DIR` works as above.
+
 ## Isolated acceptance host
 
 Integration and browser tests run against a separate Strapi 5 app that installs the packed plugin. Keep it outside this repository.

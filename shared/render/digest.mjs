@@ -28,6 +28,8 @@ import { createTreeBuilder } from './tree.mjs';
 import { renderMarkdown } from './markdown.mjs';
 import { renderText } from './text.mjs';
 import { createSlugAllocator, HEADING_ID_PREFIX } from '../toc.mjs';
+import { PAYWALL_TYPE, PAYWALLED_CLASS } from '../paywall.mjs';
+import { HIDE_TEASER_END } from './common.mjs';
 
 /** Shape version of the digest object; raised only for incompatible changes. */
 export const DIGEST_VERSION = 1;
@@ -82,7 +84,7 @@ const isInlineElement = (node) =>
  * @returns {boolean} True to skip the element and its children.
  */
 const isGenerated = (node) =>
-  /\bmex-(toc|footnotes|footnote-ref)\b/.test(String((node.attrs && node.attrs.class) || ''));
+  /\bmex-(toc|footnotes|footnote-ref|teaser)\b/.test(String((node.attrs && node.attrs.class) || ''));
 
 /** A toggle title that asks a question (`?`, Greek `;`, Arabic `؟`, full-width `？`) is a FAQ question. */
 const QUESTION_END = /[?？؟;]$/;
@@ -165,6 +167,12 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
       : WORDS_PER_MINUTE;
   const markdown = renderMarkdown(value, { ...renderOptions, ...(perFormat.markdown || {}) });
   const text = renderText(value, { ...renderOptions, ...(perFormat.text || {}) });
+  // 2.20: counts leave out the teaser end (marker and continue link).
+  const countedText = renderText(value, {
+    ...renderOptions,
+    ...(perFormat.text || {}),
+    [HIDE_TEASER_END]: true,
+  });
   // Heading ids always on, so the outline anchors match `renderHtml(value, { headingIds: true })`.
   const { nodes } = createTreeBuilder(value, {
     ...renderOptions,
@@ -178,6 +186,8 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
   const faq = [];
   const slugOf = createSlugAllocator();
   let blocks = 0;
+  let teaser = null;
+  let paywalled = false;
 
   const addMedia = (type, url, extra, blockId) => {
     if (typeof url !== 'string' || !url || media.has(url) || media.size >= MAX_DIGEST_ITEMS) return;
@@ -196,6 +206,11 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
     for (const node of list || []) {
       if (!node || typeof node !== 'object') continue;
       if (node.type === 'block') {
+        // 2.20: the block that ends a teaser is not content.
+        if (node.block && node.block.type === PAYWALL_TYPE) {
+          if (topLevel && node.block.teaser) teaser = node.block.teaser;
+          continue;
+        }
         if (topLevel) blocks += 1;
         const id =
           node.block && typeof node.block.id === 'string' && BLOCK_ID.test(node.block.id)
@@ -206,6 +221,12 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
       }
       if (node.type !== 'element' || isGenerated(node)) continue;
       const attrs = node.attrs || {};
+      if (topLevel && node.tag === 'div' && attrs.class === PAYWALLED_CLASS) {
+        // The gated part of full output: its blocks count like top-level blocks.
+        paywalled = true;
+        walk(node.children, blockId, depth + 1, true);
+        continue;
+      }
       const level = HEADING_TAGS[node.tag];
       if (level && outline.length < MAX_DIGEST_ITEMS) {
         const headingText = clip(textOf(node.children), MAX_ITEM_TEXT);
@@ -256,8 +277,8 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
   };
   walk(nodes, null, 0, true);
 
-  const words = (text.match(WORD) || []).length;
-  const characters = text.replace(/\s+/g, ' ').trim().length;
+  const words = (countedText.match(WORD) || []).length;
+  const characters = countedText.replace(/\s+/g, ' ').trim().length;
   const readingMinutes = words ? Math.max(1, Math.round(words / wpm)) : 0;
   const mediaList = [...media.values()];
   const images = mediaList.filter((item) => item.type === 'image' && !item.decorative);
@@ -276,6 +297,23 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
       ...(item.height ? { height: item.height } : {}),
     }));
 
+  // 2.20: Google's paywalled-content properties. A teaser has no gated part in the page, so only
+  // `isAccessibleForFree`; full output with a gated part also names it (`hasPart`, `.mex-paywalled`).
+  if (teaser || paywalled) article.isAccessibleForFree = false;
+  if (paywalled)
+    article.hasPart = [
+      { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: `.${PAYWALLED_CLASS}` },
+    ];
+  const paywall = teaser
+    ? {
+        gated: true,
+        preview: { blocks, words },
+        ...(teaser.continueUrl ? { continueUrl: teaser.continueUrl } : {}),
+      }
+    : paywalled
+      ? { gated: false }
+      : null;
+
   return {
     version: DIGEST_VERSION,
     markdown,
@@ -291,6 +329,7 @@ export const renderDigest = (value, options = {}, perFormat = {}) => {
     links: [...links.values()],
     media: mediaList,
     faq,
+    paywall,
     structuredData: {
       article,
       faqPage: faq.length

@@ -344,6 +344,11 @@ export const BLOCK_DATA_SCHEMAS = Object.freeze({
     ['text', 'link', 'style', 'openInNewTab']
   ),
   delimiter: obj({}),
+  paywall: obj(
+    { _mex: marker },
+    ['_mex'],
+    'Paywall break (2.20): the free preview ends here. Callers that are not entitled get the blocks before it.'
+  ),
   toc: obj(
     {
       title: { ...str(200), description: 'Plain-text title; empty for none.' },

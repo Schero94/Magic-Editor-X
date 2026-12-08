@@ -36,4 +36,6 @@ module.exports = {
   'core-blocks': require('./core-blocks'),
   // 2.8: TypeScript types per field (`magic-editor-x types`)
   types: require('./types'),
+  // 2.20: paywall enforcement for Content API and GraphQL output
+  paywall: require('./paywall'),
 };

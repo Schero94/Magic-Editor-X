@@ -61,5 +61,14 @@
   "field.options.aiActions.label": "KI-Aktionen in diesem Feld",
   "field.options.aiActions.description": "Aktionsschlüssel durch Kommas getrennt, zum Beispiel: improve, shorten, ask, proofread, clarity, style-guide oder der Schlüssel Ihrer eigenen Aktion. Leer bietet alle Aktionen an. Der Server prüft es erneut.",
   "field.options.preset.simple": "Einfach: wie Strapi Blocks, plus Tabellen (empfohlen)",
-  "field.options.preset.standard": "Standard: alle Blöcke und Werkzeuge außer rohem HTML"
+  "field.options.preset.standard": "Standard: alle Blöcke und Werkzeuge außer rohem HTML",
+  "field.options.paywall.section": "Paywall und kostenlose Vorschau",
+  "field.options.paywall.label": "Paywall",
+  "field.options.paywall.description": "Leser ohne Zugang erhalten die kostenlose Vorschau, dann „…“ und einen Link. Redakteure setzen den Block „Paywall-Grenze“ dort, wo die Vorschau endet; Einträge ohne Grenze können die ersten Blöcke oder Wörter zeigen.",
+  "field.options.paywall.off": "Aus",
+  "field.options.paywall.break": "Nur an einer Paywall-Grenze",
+  "field.options.paywall.blocks": "Grenze, sonst die ersten Blöcke",
+  "field.options.paywall.words": "Grenze, sonst die ersten Wörter",
+  "field.options.paywallPreview.label": "Kostenlose Vorschau ohne Grenze",
+  "field.options.paywallPreview.description": "Wie viele Blöcke oder Wörter Einträge ohne Grenze zeigen. Leer: 3 Blöcke oder 150 Wörter."
 }

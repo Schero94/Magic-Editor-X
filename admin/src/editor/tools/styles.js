@@ -1361,6 +1361,58 @@ export const editorStyles = css`
       margin: ${s(5)} ${s(8)};
     }
 
+    /* Paywall break (2.20): a dashed line with a lock and the label, a hint below */
+    .mex-paywall {
+      margin: ${s(4)} 0;
+      text-align: center;
+    }
+
+    .mex-paywall__line {
+      display: flex;
+      align-items: center;
+      gap: ${s(2)};
+      min-width: 0;
+
+      &::before,
+      &::after {
+        content: '';
+        flex: 1 1 ${s(4)};
+        min-width: ${s(4)};
+        border-top: 1px dashed ${c('primary600')};
+      }
+    }
+
+    .mex-paywall__icon {
+      display: inline-flex;
+      flex: none;
+      color: ${c('primary600')};
+
+      svg {
+        width: 1.6rem;
+        height: 1.6rem;
+      }
+    }
+
+    .mex-paywall__label {
+      flex: 0 1 auto;
+      min-width: 0;
+      padding: ${s(1)} ${s(3)};
+      border-radius: ${radius};
+      background: ${c('primary100')};
+      color: ${c('primary700')};
+      font-size: ${f(1)};
+      font-weight: 600;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .mex-paywall__hint {
+      margin: ${s(2)} 0 0;
+      color: ${c('neutral600')};
+      font-size: ${f(1)};
+      overflow-wrap: anywhere;
+    }
+
     /* Table of contents (settings + live preview of the headings) */
     .mex-toc {
       border: 1px solid ${c('neutral200')};
