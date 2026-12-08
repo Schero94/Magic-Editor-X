@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+### Security
+
+- Development dependencies only; the published package is unchanged. `@strapi/plugin-graphql` (added for the paywall integration tests) pins `@apollo/server` 4.13.0, which is end-of-life. Two overrides move the GraphQL test host to `@apollo/server` ^5.5.2 and `@graphql-tools/utils` ^12.1.0. This fixes the Apollo Server XS-Search CSRF-prevention bypass ([GHSA-9q82-xgwf-vj6h](https://github.com/advisories/GHSA-9q82-xgwf-vj6h)), prototype pollution in `mergeDeep` and `mergeIncrementalResult` ([GHSA-7mx3-vvmw-hjmv](https://github.com/advisories/GHSA-7mx3-vvmw-hjmv), [GHSA-c4qx-w738-7hr3](https://github.com/advisories/GHSA-c4qx-w738-7hr3)), and removes `uuid` 9 ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq)), which only Apollo Server 4 used. The overrides are global because npm 10 does not apply them consistently when they are scoped under `@strapi/plugin-graphql`; only the GraphQL plugin depends on these packages.
+- tar [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r) and [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) (development only, through the Strapi CLI) are dismissed as tolerable risk. The fix needs tar 8, and tar 8.1.5 still breaks the backup import of `@strapi/data-transfer` 5.65.0. The vulnerable code is the asynchronous extractor; the plugin never reads tar archives.
+
 # [2.20.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.19.1...v2.20.0) (2026-12-08)
 
 
