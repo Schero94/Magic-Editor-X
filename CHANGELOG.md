@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+# [2.17.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.16.0...v2.17.0) (2026-12-08)
+
+
+### Features
+
+* **mcp:** tools for agents to read fields, suggest changes and edit drafts ([#73](https://github.com/Schero94/Magic-Editor-X/issues/73)) ([562bbba](https://github.com/Schero94/Magic-Editor-X/commit/562bbba742fe0da9640129a8e02a3d1fafa8f218))
+
 
 ### Added
 
