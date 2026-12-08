@@ -782,14 +782,6 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         }
         if (await someoneEditing(args.uid, args.documentId, checked.locale))
           throw new ToolError('ENTRY_OPEN');
-        // A restorable version of what the agent replaces.
-        let version = null;
-        if (value && value.blocks.length) {
-          const snapshot = await plugin()
-            .service('history')
-            .create(target, value, { trigger: 'agent', userId: owner.id });
-          version = snapshot && snapshot.snapshot ? snapshot.snapshot.version : null;
-        }
         // The Content Manager's own write path: field-level input sanitising, updatedBy, draft only.
         const documentManager = strapi.plugin('content-manager').service('document-manager');
         const pc = strapi
@@ -806,6 +798,14 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
           await pc.sanitizeUpdateInput(draft)({ [args.field]: next })
         );
         if (!Object.prototype.hasOwnProperty.call(data, args.field)) throw new ToolError('FORBIDDEN');
+        // A restorable version of what the agent replaces (after every check, right before the write).
+        let version = null;
+        if (value && value.blocks.length) {
+          const snapshot = await plugin()
+            .service('history')
+            .create(target, value, { trigger: 'agent', userId: owner.id });
+          version = snapshot && snapshot.snapshot ? snapshot.snapshot.version : null;
+        }
         await documentManager.update(args.documentId, args.uid, {
           data,
           ...(checked.locale ? { locale: checked.locale } : {}),

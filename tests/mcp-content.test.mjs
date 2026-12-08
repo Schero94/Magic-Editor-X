@@ -504,3 +504,16 @@ test('error texts never contain input', async () => {
   });
   assert.ok(!result.content[0].text.includes(SECRET));
 });
+
+test('mex_edit_field saves no version when the Content Manager refuses the write', async () => {
+  const fake = fakeStrapi({ actions: WRITER, fieldUpdatable: false });
+  const revision = revisionOf(fake.state.value);
+  const result = await fake.call('editField', {
+    ...target,
+    revision,
+    edits: [{ op: 'delete', blockId: 'b' }],
+  });
+  assert.match(result.content[0].text, /^FORBIDDEN/);
+  assert.equal(fake.state.versions.length, 0);
+  assert.equal(fake.state.updates.length, 0);
+});
