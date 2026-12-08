@@ -79,8 +79,15 @@
       "require": "./dist/blocks/index.js",
       "default": "./dist/blocks/index.js"
     },
+    "./agentic": {
+      "source": "./shared/agentic/index.mjs",
+      "import": "./dist/agentic/index.mjs",
+      "require": "./dist/agentic/index.js",
+      "default": "./dist/agentic/index.js"
+    },
     "./schema": "./schema/magic-editor-x.schema.json",
-    "./types": "./types/index.d.ts"
+    "./types": "./types/index.d.ts",
+    "./schema/maw": "./schema/maw-1.0.schema.json"
   },
   "bin": {
     "magic-editor-x": "bin/magic-editor-x.mjs"

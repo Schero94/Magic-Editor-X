@@ -12,7 +12,10 @@ export { serializeNodes } from './nodes.mjs';
 export { renderText } from './text.mjs';
 export { renderMarkdown, escapeMarkdown } from './markdown.mjs';
 // 2.16: agent-ready digest (Markdown, text, outline, stats, links, media, FAQ, schema.org hints).
-export { renderDigest, DIGEST_VERSION, WORDS_PER_MINUTE } from './digest.mjs';
+export { DIGEST_VERSION, WORDS_PER_MINUTE } from './digest.mjs';
+// 2.21: Magic Agentic Web (MAW 1.0): `renderDigest(value, { agentic })` adds the `agentic` key.
+export { renderDigest } from '../agentic/digest.mjs';
+export { renderAgentic } from '../agentic/document.mjs';
 export { escapeHtml, inlineToHtml, inlineToText } from './inline.mjs';
 export { DEFAULT_EMBED_HOSTS } from './common.mjs';
 export { enhanceCodeBlocks, copyText } from './dom.mjs';

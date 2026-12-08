@@ -11,7 +11,8 @@ const { registerReleaseReadiness } = require('./utils/release-readiness');
 const { formErrorDetails } = require('./utils/form-errors');
 const { registerCommentRetention } = require('./utils/comment-retention');
 const { registerAuditTrail } = require('./utils/audit-trail');
-const { OUTPUT_FORMATS } = require('../../shared/resolve-references.mjs');
+const { OUTPUT_FORMATS, AGENT_FORMAT } = require('../../shared/resolve-references.mjs');
+const { agenticEnabled } = require('./utils/agentic-config');
 const { registerGraphql } = require('./graphql');
 const { createPaywallFilterGuard } = require('./utils/paywall-filters');
 const { createComponentChecker } = require('./utils/component-blocks');
@@ -151,8 +152,10 @@ const registerOutputParam = (strapi) => {
   if (!contentAPI || typeof contentAPI.addQueryParams !== 'function') return;
   const matchRoute = (route) =>
     Boolean(route) && route.method === 'GET' && Boolean(route.info) && typeof route.info.apiName === 'string';
+  // 2.21: `agent` only while the Magic Agentic Web output is on (read once, at startup).
+  const formats = agenticEnabled(strapi) ? [...OUTPUT_FORMATS, AGENT_FORMAT] : [...OUTPUT_FORMATS];
   contentAPI.addQueryParams({
-    mex: { schema: (z) => z.enum(OUTPUT_FORMATS).optional(), matchRoute },
+    mex: { schema: (z) => z.enum(formats).optional(), matchRoute },
     // 2.6: block source attributes in `?mex=html` output.
     mexBlockIds: { schema: (z) => z.enum(['true', 'false']).optional(), matchRoute },
     // 2.13: extension nodes in `?mex=blocks` output.

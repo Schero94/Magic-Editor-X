@@ -2,6 +2,8 @@
 
 AI agents and crawlers read pages differently from people: they prefer Markdown over HTML, want a short index of what a site has, and use structured data to understand a page. Magic Editor X gives your front end everything for that in one request (the [digest](../../README.md#agent-ready-digest-mexdigest), `?mex=digest`). The parts that live on your public site (URLs, headers, `llms.txt`, robots rules) belong in the front end, not in Strapi, because only the front end knows its routes and domain.
 
+For typed blocks with presentation hints, actions that need a user click and ready-made helpers for negotiation, `Link` headers, `llms.txt`, sitemaps and JSON-LD, turn on the optional [Magic Agentic Web (MAW 1.0)](agentic-web.md) layer (`agentic.enabled`). Everything on this page works without it.
+
 Editorial agents that write content (drafts, suggestions) do not go through your site at all: they connect to Strapi's MCP server. See [AI agents and MCP](../../README.md#ai-agents-and-mcp).
 
 | Goal                                    | Where           | What to use                                             |

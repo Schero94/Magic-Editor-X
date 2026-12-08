@@ -16,6 +16,30 @@ export interface MagicEditorXTunes {
   alignmentTune?: { alignment: 'left' | 'center' | 'right' | 'justify' };
   textVariant?: '' | 'call-out' | 'citation' | 'details';
   indentTune?: { indentLevel: number };
+  /** 2.21: Magic Agentic Web hints (descriptive; the receiving assistant decides). */
+  agenticTune?: {
+    presentation?:
+      | 'table'
+      | 'comparison'
+      | 'chart'
+      | 'pricing_table'
+      | 'timeline'
+      | 'list'
+      | 'gallery'
+      | 'card'
+      | 'action_link'
+      | 'text';
+    action?:
+      | 'learn_more'
+      | 'visit_website'
+      | 'buy'
+      | 'book'
+      | 'download'
+      | 'contact'
+      | 'use_tool'
+      | 'subscribe'
+      | 'register';
+  };
 }
 
 export type ListCounterType = 'numeric' | 'lower-roman' | 'upper-roman' | 'lower-alpha' | 'upper-alpha';

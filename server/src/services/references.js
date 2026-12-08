@@ -580,7 +580,7 @@ module.exports = ({ strapi }) => {
   /**
    * Transforms values for output: expands synced blocks, resolves references
    * once for all values, then renders each.
-   * @param {Array<{ value: unknown, locale?: string|null, format?: 'html'|'text'|'markdown'|'json'|'blocks', options?: object, render?: { blockIds?: object, extensions?: boolean }, teaser?: object|null }>} items - Values (an item's `format` wins over `options.format`; `options` are the field options, for the preset of synced content; `render.blockIds` (2.6) is passed to the HTML renderer; 2.13 `render.extensions` to the Blocks converter; 2.20 `teaser`: the paywall service's teaser settings, the value is cut to its free preview before anything is resolved).
+   * @param {Array<{ value: unknown, locale?: string|null, format?: 'html'|'text'|'markdown'|'json'|'blocks', options?: object, render?: { blockIds?: object, extensions?: boolean, agentic?: object|false }, teaser?: object|null }>} items - Values (an item's `format` wins over `options.format`; `options` are the field options, for the preset of synced content; `render.blockIds` (2.6) is passed to the HTML renderer; 2.13 `render.extensions` to the Blocks converter; 2.20 `teaser`: the paywall service's teaser settings, the value is cut to its free preview before anything is resolved).
    * @param {{ format?: 'html'|'text'|'markdown'|'json'|'blocks', auth?: object, status?: 'draft'|'published', limits?: object }} options - Output options.
    * @returns {Promise<Array<object|string|null>>} Output per item.
    */
@@ -635,6 +635,9 @@ module.exports = ({ strapi }) => {
       if (outputFormat === 'html' && render && render.blockIds) extras.blockIds = render.blockIds;
       // 2.13: `?mex=blocks&mexExtensions=true` / GraphQL `<field>Blocks(extensions: true)`.
       if (outputFormat === 'blocks' && render && render.extensions === true) extras.extensions = true;
+      // 2.21: Magic Agentic Web options (`?mex=agent`, the `agentic` key of `?mex=digest`); false = field opted out.
+      if ((outputFormat === 'digest' || outputFormat === 'agent') && render && render.agentic !== undefined)
+        extras.agentic = render.agentic;
       if (annotationValues.size)
         extras.resolveAnnotation = ({ name, attrs }) =>
           annotationValues.get(annotationKey(name, attrs, locale));

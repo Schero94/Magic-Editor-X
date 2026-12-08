@@ -19,6 +19,8 @@ export const DEFAULT_TUNES = Object.freeze({
   alignmentTune: stableStringify({ alignment: 'left' }),
   textVariant: stableStringify(''),
   indentTune: stableStringify({ indentLevel: 0 }),
+  // 2.21: the agentic tune writes `{}` while nothing is chosen.
+  agenticTune: stableStringify({}),
 });
 
 /**

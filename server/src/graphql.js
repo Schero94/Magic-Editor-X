@@ -1,6 +1,7 @@
 'use strict';
 
 const { isEditorAttribute } = require('./utils/editor-fields');
+const { agenticEnabled } = require('./utils/agentic-config');
 
 /**
  * GraphQL fields for Magic Editor X attributes (only when
@@ -13,6 +14,8 @@ const { isEditorAttribute } = require('./utils/editor-fields');
  * - 2.16: `bodyDigest: JSON` (the agent-ready digest, the `?mex=digest` output),
  * - 2.13: `bodyBlocks(extensions: Boolean = false): JSON` (Strapi Blocks JSON, the `?mex=blocks`
  *   output; a separate field because `bodyRendered` returns a String).
+ * - 2.21: `bodyAgent: JSON` (the Magic Agentic Web document, the `?mex=agent` output), only while
+ *   `agentic.enabled` is on; the digest then has the `agentic` key.
  *
  * They use the same permission-safe resolution as the Content API `?mex=`
  * parameter (services/references.js) with the locale and publication status
@@ -39,6 +42,7 @@ const plannedFields = (strapi, typeRegistry) => {
   const graphql = strapi.plugin('graphql');
   const { naming } = graphql.service('utils');
   const extension = graphql.service('extension');
+  const agenticOn = agenticEnabled(strapi);
   const out = [];
   const schemas = [
     ...Object.values(strapi.contentTypes || {})
@@ -68,6 +72,8 @@ const plannedFields = (strapi, typeRegistry) => {
       const blocks = attributes[`${name}Blocks`] ? null : `${name}Blocks`;
       // 2.16: the digest field is left out alone when its name is taken.
       const digest = attributes[`${name}Digest`] ? null : `${name}Digest`;
+      // 2.21: the Magic Agentic Web field exists only while `agentic.enabled` is on (and its name is free).
+      const agent = agenticOn && !attributes[`${name}Agent`] ? `${name}Agent` : null;
       out.push({
         typeName,
         uid: schema.uid,
@@ -76,6 +82,7 @@ const plannedFields = (strapi, typeRegistry) => {
         resolved,
         blocks,
         digest,
+        agent,
         options: attribute.options || {},
       });
     }
@@ -264,6 +271,7 @@ const registerGraphql = (strapi) => {
 
   extension.use(({ typeRegistry, nexus }) => {
     const fields = plannedFields(strapi, typeRegistry);
+    const agenticOn = agenticEnabled(strapi);
     if (!fields.length) return {};
     // Component and dynamic zone resolvers pass the entry's locale and status down (nexus plugin
     // middleware: wraps Strapi's resolver without replacing it or its resolversConfig).
@@ -328,7 +336,8 @@ const registerGraphql = (strapi) => {
             (field) =>
               `  ${field.rendered}(format: ${ENUM} = HTML): String\n  ${field.resolved}: JSON` +
               (field.blocks ? `\n  ${field.blocks}(extensions: Boolean = false): JSON` : '') +
-              (field.digest ? `\n  ${field.digest}: JSON` : '')
+              (field.digest ? `\n  ${field.digest}: JSON` : '') +
+              (field.agent ? `\n  ${field.agent}: JSON` : '')
           )
           .join('\n')}\n}`
       );
@@ -376,9 +385,26 @@ const registerGraphql = (strapi) => {
             resolve: (parent, args, context) =>
               run(parent, 'blocks', context, { extensions: Boolean(args && args.extensions === true) }),
           };
+        // 2.21: the digest carries the `agentic` key while the agentic output is on.
+        const agenticOf = (parent, context) => {
+          const scope = scopeOf(parent, context, field.uid);
+          return strapi
+            .plugin('magic-editor-x')
+            .service('agentic')
+            .renderOptions({
+              entry: scope.entry || { uid: null, documentId: null, locale: null, attributes: null },
+              options: field.options,
+            });
+        };
         if (field.digest)
           resolvers[typeName][field.digest] = {
-            resolve: (parent, _args, context) => run(parent, 'digest', context),
+            resolve: (parent, _args, context) =>
+              run(parent, 'digest', context, agenticOn ? { agentic: agenticOf(parent, context) } : undefined),
+          };
+        if (field.agent)
+          resolvers[typeName][field.agent] = {
+            resolve: (parent, _args, context) =>
+              run(parent, 'agent', context, { agentic: agenticOf(parent, context) }),
           };
       }
     }

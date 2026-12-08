@@ -7,7 +7,8 @@
  * `schema/magic-editor-x.schema.json` from `buildEditorSchema()`.
  */
 
-import { BUILT_IN_MARKER, MARKED_BLOCKS } from './sanitize-policy.mjs';
+import { BUILT_IN_MARKER, MARKED_BLOCKS, AGENTIC_TUNE_PRESENTATIONS } from './sanitize-policy.mjs';
+import { BUTTON_ACTIONS } from './agentic/constants.mjs';
 import { FIELD_KEY_PATTERN } from './field-identity.mjs';
 import { TABLE_ALIGNS, TABLE_LIMITS } from './table.mjs';
 import { COMPONENT_ATTRIBUTE, COMPONENT_LIMITS, COMPONENT_UID } from './components.mjs';
@@ -582,6 +583,11 @@ export const buildEditorSchema = () => ({
       alignmentTune: obj({ alignment: enumOf('left', 'center', 'right', 'justify') }, ['alignment']),
       textVariant: enumOf('', 'call-out', 'citation', 'details'),
       indentTune: obj({ indentLevel: int(0, 10) }, ['indentLevel']),
+      // 2.21: Magic Agentic Web hints (descriptive only; see docs/guides/agentic-web.md).
+      agenticTune: obj({
+        presentation: enumOf(...AGENTIC_TUNE_PRESENTATIONS),
+        action: enumOf(...BUTTON_ACTIONS),
+      }),
     }),
     block: {
       type: 'object',

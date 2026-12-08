@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { randomBytes } from 'node:crypto';
 import { startHost, apiClient } from './host.mjs';
+import { validateAgentic } from '../../shared/agentic/index.mjs';
 
 const require = createRequire(import.meta.url);
 const strapiVersion = require('@strapi/strapi/package.json').version;
@@ -209,7 +210,7 @@ test('REST stored JSON: entitled callers get everything', async () => {
 });
 
 test('REST ?mex= formats never carry the gated part', async () => {
-  for (const format of ['json', 'html', 'text', 'markdown', 'blocks', 'digest']) {
+  for (const format of ['json', 'html', 'text', 'markdown', 'blocks', 'digest', 'agent']) {
     for (const who of CALLERS) {
       const response = await as(who, `/api/articles/${ids.gated}?populate=*&mex=${format}`);
       assert.equal(response.status, 200, `${who} ${format}`);
@@ -236,6 +237,21 @@ test('REST ?mex= formats never carry the gated part', async () => {
   assert.equal(digest.body.data.body.structuredData.article.isAccessibleForFree, false);
   assert.equal(digest.body.data.body.outline.length, 1);
   assert.equal(digest.body.data.body.links.length, 0);
+  // MAW 1.0 (agentic.enabled in this host): the agent document and the digest key `agentic`.
+  for (const url of [`/api/articles/${ids.gated}?mex=agent`, `/api/articles/${ids.gated}?mex=digest`]) {
+    const answer = await as('anonymous', url);
+    const doc = url.endsWith('agent') ? answer.body.data.body : answer.body.data.body.agentic;
+    assert.deepEqual(validateAgentic(doc), [], url);
+    assert.equal(doc.type, 'premiumContent');
+    assert.equal(doc.access.status, 'locked');
+    assert.equal(doc.canonicalUrl, 'https://www.example.test/articles/gated');
+    assert.equal(doc.actions[0].url, 'https://www.example.test/articles/gated');
+    assert.equal(doc.title, 'Gated');
+    assert.match(answer.headers.get('cache-control') || '', /private/);
+  }
+  const unlocked = await as('premium user', `/api/articles/${ids.gated}?mex=agent`);
+  assert.equal(unlocked.body.data.body.access.status, 'unlocked');
+  assert.equal(unlocked.body.data.notes.access.status, 'open');
   const fullDigest = await as('full-access token', `/api/articles/${ids.gated}?mex=digest`);
   assert.deepEqual(fullDigest.body.data.body.structuredData.article.hasPart, [
     { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.mex-paywalled' },
@@ -283,7 +299,7 @@ test('filters and sorts by a paywalled field are refused for callers that are no
 
 test('GraphQL: stored, rendered, resolved, blocks and digest fields are gated', async () => {
   const query = `{ articles { documentId body summary bodyRendered(format: HTML) md: bodyRendered(format: MARKDOWN)
-    txt: bodyRendered(format: TEXT) bodyResolved bodyBlocks bodyDigest
+    txt: bodyRendered(format: TEXT) bodyResolved bodyBlocks bodyDigest bodyAgent
     sections { text textRendered textDigest } zone { ... on ComponentBlocksNote { body bodyRendered } } } }`;
   for (const who of CALLERS) {
     const response = await gql(who, query);
@@ -293,6 +309,8 @@ test('GraphQL: stored, rendered, resolved, blocks and digest fields are gated', 
     const gated = response.body.data.articles.find((article) => article.documentId === ids.gated);
     assert.equal(gated.body.paywall.gated, true);
     assert.match(gated.bodyRendered, /mex-teaser/);
+    assert.equal(gated.bodyAgent.access.status, 'locked');
+    assert.equal(gated.bodyDigest.agentic.access.status, 'locked');
   }
   for (const who of ENTITLED) hasAll(await gql(who, query), `${who} graphql`);
   const draft = await gql('anonymous', '{ articles(status: DRAFT) { body bodyRendered } }');

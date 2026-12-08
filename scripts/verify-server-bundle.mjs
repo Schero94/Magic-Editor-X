@@ -39,6 +39,21 @@ for (const [format, render] of [
 
 console.log('Magic Editor X CJS and ESM render bundles load and render');
 
+// 2.21 Magic Agentic Web (`magic-editor-x/agentic`): both formats build a valid MAW document.
+const cjsAgentic = require('../dist/agentic/index.js');
+const esmAgentic = await import('../dist/agentic/index.mjs');
+for (const [format, agentic] of [
+  ['CJS', cjsAgentic],
+  ['ESM', esmAgentic],
+]) {
+  for (const name of ['renderAgentic', 'validateAgentic', 'negotiateRepresentation', 'buildManifest'])
+    if (typeof agentic[name] !== 'function') throw new Error(`${format} agentic bundle must export ${name}`);
+  const doc = agentic.renderAgentic(smoke, { document: { title: 'Smoke' } });
+  if (doc.schemaVersion !== '1.0' || agentic.validateAgentic(doc).length)
+    throw new Error(`${format} agentic bundle produced an invalid MAW document`);
+}
+console.log('Magic Editor X CJS and ESM agentic bundles load and build MAW 1.0');
+
 // Custom block SDK (`magic-editor-x/blocks`): both formats define a block that
 // the render bundle (a separate bundle) accepts through the `blocks` option.
 const cjsBlocks = require('../dist/blocks/index.js');

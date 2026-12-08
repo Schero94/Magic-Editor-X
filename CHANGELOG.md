@@ -2,10 +2,40 @@
 
 ## [Unreleased]
 
+### Summary
+
+Magic Agentic Web (MAW 1.0), part 1: an optional, provider-independent layer that turns Magic Editor X content into a document AI agents can understand, present and act on. One semantic model now feeds HTML, Markdown, text, Schema.org JSON-LD and a new agentic JSON document, and front ends get helpers for content negotiation, `Link` headers, `llms.txt`, sitemaps and JSON-LD. MAW is an experimental Magic Editor X convention, not an adopted standard; no assistant is known to read it yet.
+
+### Action
+
+Nothing. Every existing output stays byte for byte the same (golden tests), and the agentic output is off until you set `agentic.enabled: true` in `config/plugins.js`. To try it, turn it on, set `agentic.publicUrl` to your public site, and request `?mex=agent` or the digest key `agentic`; see docs/guides/agentic-web.md.
+
+### Added
+
+* `?mex=agent` (REST) and `<field>Agent: JSON` (GraphQL), only while `agentic.enabled` is on: the MAW 1.0 document of a field with `schemaVersion`, `type` (`document` or `premiumContent`), canonical URL, title and description from the entry's plain string attributes, publisher, dates, `access` (`open`, `locked`, `unlocked`), typed `blocks` with presentation hints and a plain-text fallback each, `actions` (links that need a user click, `GET` only), `structuredData` and a Markdown/text `fallback`.
+* `?mex=digest` and `<field>Digest` carry the same document under the new key `agentic` while the switch is on.
+* Config `agentic.enabled`, `agentic.publicUrl`, `agentic.allowHttpLocalhost`, `agentic.actionHosts`, `agentic.publisher` and `agentic.schemaType`; field options `agentic: 'off'` (no agentic output for the field) and `agenticActions: false` (no actions).
+* Block tune `agenticTune` (`presentation`, `action`) for tables (comparison, chart, pricing table, timeline), lists, galleries, links, buttons and downloads.
+* `magic-editor-x/agentic`: `renderAgentic`, `validateAgentic`, `registerAgenticMapping` for custom blocks, `negotiateRepresentation`, `alternateLinks`, `jsonLdScript`, `serializeJsonLd`, `buildLlmsTxt`, `buildSitemap`, `agenticHeaders`, `buildManifest`, `cleanActionUrl`, price helpers in integer minor units (`parseAmount`, `formatPrice`, `currencyDigits`). `renderAgentic` is also exported from `magic-editor-x/render`; `renderDigest` accepts the option `agentic`.
+* JSON Schema `schema/maw-1.0.schema.json` (`magic-editor-x/schema/maw`) and types in `types/agentic.d.ts`.
+* Reference front end `examples/agentic-site` with synthetic fixtures, and the guides docs/guides/agentic-web.md and docs/guides/agentic-benchmark.md.
+
 ### Security
 
+* The agentic document is built after the paywall cut: callers without access get the preview, a locked `access` and a link to the article, never the rest. Gated answers keep `Vary: Authorization, Cookie` and `Cache-Control: private, no-cache`.
+* Action URLs are https only (http only for `localhost` with `agentic.allowHttpLocalhost`), never carry credentials, resolve relative paths only against `agentic.publicUrl`, and can be limited to `agentic.actionHosts`. Nothing is fetched on the server.
+* Outputs contain no instructions addressed to AI agents.
 - Development dependencies only; the published package is unchanged. `@strapi/plugin-graphql` (added for the paywall integration tests) pins `@apollo/server` 4.13.0, which is end-of-life. Two overrides move the GraphQL test host to `@apollo/server` ^5.5.2 and `@graphql-tools/utils` ^12.1.0. This fixes the Apollo Server XS-Search CSRF-prevention bypass ([GHSA-9q82-xgwf-vj6h](https://github.com/advisories/GHSA-9q82-xgwf-vj6h)), prototype pollution in `mergeDeep` and `mergeIncrementalResult` ([GHSA-7mx3-vvmw-hjmv](https://github.com/advisories/GHSA-7mx3-vvmw-hjmv), [GHSA-c4qx-w738-7hr3](https://github.com/advisories/GHSA-c4qx-w738-7hr3)), and removes `uuid` 9 ([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq)), which only Apollo Server 4 used. The overrides are global because npm 10 does not apply them consistently when they are scoped under `@strapi/plugin-graphql`; only the GraphQL plugin depends on these packages.
 - tar [GHSA-5qxq-cgm8-6j7r](https://github.com/advisories/GHSA-5qxq-cgm8-6j7r) and [GHSA-343g-5v7x-x325](https://github.com/advisories/GHSA-343g-5v7x-x325) (development only, through the Strapi CLI) are dismissed as tolerable risk. The fix needs tar 8, and tar 8.1.5 still breaks the backup import of `@strapi/data-transfer` 5.65.0. The vulnerable code is the asynchronous extractor; the plugin never reads tar archives.
+
+### Migration
+
+* None. `?mex=agent` keeps answering 400 while `agentic.enabled` is off, and the digest has no `agentic` key, as before.
+* `agenticTune` is a reserved block name.
+
+### Tests
+
+* Golden outputs of every existing format (`tests/golden-outputs.test.mjs`), the agentic layer (`tests/agentic.test.mjs`) and the reference front end (`tests/agentic-site.test.mjs`).
 
 # [2.20.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.19.1...v2.20.0) (2026-12-08)
 

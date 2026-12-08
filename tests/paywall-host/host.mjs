@@ -75,6 +75,7 @@ const writeApp = () => {
     resolve: ${JSON.stringify(PLUGIN_DIR)},
     config: {
       collaboration: { enabled: false },
+      agentic: { enabled: true, publicUrl: 'https://www.example.test' },
       paywall: {
         roles: ['premium'],
         apiTokens: ['full-access'],

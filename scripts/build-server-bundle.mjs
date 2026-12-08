@@ -70,6 +70,11 @@ const blocksOptions = { ...renderOptions, entryPoints: ['shared/blocks/index.mjs
 await build({ ...blocksOptions, format: 'esm', outfile: 'dist/blocks/index.mjs' });
 await build({ ...blocksOptions, format: 'cjs', outfile: 'dist/blocks/index.js' });
 
+// Magic Agentic Web (`magic-editor-x/agentic`, 2.21): framework-free like the renderers.
+const agenticOptions = { ...renderOptions, entryPoints: ['shared/agentic/index.mjs'] };
+await build({ ...agenticOptions, format: 'esm', outfile: 'dist/agentic/index.mjs' });
+await build({ ...agenticOptions, format: 'cjs', outfile: 'dist/agentic/index.js' });
+
 // Math helper (`magic-editor-x/math`, 2.4): Temml stays external (a dependency of the package),
 // the shared policy limit is bundled.
 const mathOptions = { ...renderOptions, entryPoints: ['shared/math/index.mjs'], external: ['temml'] };
@@ -88,12 +93,13 @@ for (const [name, external] of [
 }
 
 // TypeScript finds these next to the resolved file (`index.d.ts` for require, `index.d.mts` for import).
-for (const name of ['render', 'react', 'vue', 'blocks', 'math']) {
+for (const name of ['render', 'react', 'vue', 'blocks', 'math', 'agentic']) {
   const types = await readFile(new URL(`../types/${name}.d.ts`, import.meta.url), 'utf8');
   const shimmed = types
     .replace("from './index.js'", "from '../../types/index.js'")
     .replace("from './render.js'", "from '../render/index.js'")
-    .replace("import('./blocks.js')", "import('../blocks/index.js')");
+    .replace("import('./blocks.js')", "import('../blocks/index.js')")
+    .replace(/import\('\.\/agentic\.js'\)/g, "import('../agentic/index.js')");
   await writeFile(new URL(`../dist/${name}/index.d.ts`, import.meta.url), shimmed);
   await writeFile(new URL(`../dist/${name}/index.d.mts`, import.meta.url), shimmed);
 }

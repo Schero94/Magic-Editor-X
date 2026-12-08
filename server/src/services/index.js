@@ -38,4 +38,6 @@ module.exports = {
   types: require('./types'),
   // 2.20: paywall enforcement for Content API and GraphQL output
   paywall: require('./paywall'),
+  // 2.21: Magic Agentic Web (MAW 1.0) render options and settings
+  agentic: require('./agentic'),
 };

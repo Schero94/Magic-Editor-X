@@ -1,0 +1,62 @@
+# MAW reference front end
+
+A small, framework-independent web server that shows how a public site uses the Magic Agentic Web (MAW 1.0) helpers of `magic-editor-x/agentic`. It is deployment-ready but not deployed anywhere: every article is synthetic, every URL uses `example.test`, and it never calls an external service.
+
+## What it serves
+
+| Route                           | Answer                                                                                                                     |
+| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/`                             | Index of the articles.                                                                                                     |
+| `/articles/<slug>`              | HTML with `rel="canonical"`/`rel="alternate"` links and JSON-LD; Markdown or MAW JSON instead when `Accept` asks for them. |
+| `/articles/<slug>.md`           | Markdown (`text/markdown`).                                                                                                |
+| `/articles/<slug>.agent.json`   | The MAW document (`?mex=agent` / digest key `agentic`).                                                                    |
+| `/llms.txt`, `/sitemap.xml`     | Discovery files built with `buildLlmsTxt` and `buildSitemap`.                                                              |
+| `/.well-known/mex-agentic.json` | The experimental site manifest (`buildManifest`). Not a registered well-known URI; leave it out if you do not want it.     |
+
+Every article answer sends `Vary: Accept` and a `Link` header. The paywalled article (`container-logistics`) is `private, no-cache` and varies by `Authorization` and `Cookie` as well.
+
+## Fixtures
+
+[`fixtures/articles.json`](fixtures/articles.json) holds three synthetic articles:
+
+- `harbour-history`: a free article with a heading, an ordered list, a quote, an image and a toggle (FAQ).
+- `harbour-tours`: a comparison table (presentation `comparison`), a chart table (presentation `chart`), a booking button (action `book`) and a download.
+- `container-logistics`: a paywalled article. Its body is the teaser Strapi sends to a reader without access, so the demo cannot leak the rest: it is not in the file.
+
+Paywall offers and sponsored content get their own fixtures when those blocks ship.
+
+## Run it
+
+From the repository root:
+
+```bash
+npm ci
+node --conditions=source examples/agentic-site/server.mjs   # from the sources
+# or: npm run build && node examples/agentic-site/server.mjs
+```
+
+Then:
+
+```bash
+curl -H 'Accept: text/markdown' http://127.0.0.1:4321/articles/harbour-tours
+curl -H 'Accept: application/vnd.mex-agentic+json' http://127.0.0.1:4321/articles/harbour-tours
+curl -I http://127.0.0.1:4321/articles/container-logistics
+```
+
+`PORT` changes the port and `PUBLIC_URL` the origin written into canonical URLs and actions (default `https://www.example.test`). The server listens on `127.0.0.1` only.
+
+## Connect it to Strapi
+
+`site.mjs` simulates Strapi in `digestOf(entry)` with `renderDigest(body, { agentic: ... })`. On a real site:
+
+1. Turn on `agentic.enabled` and set `agentic.publicUrl` in `config/plugins.js` (see [docs/guides/agentic-web.md](../../docs/guides/agentic-web.md)).
+2. Replace `digestOf` with a fetch of `GET /api/articles?filters[slug][$eq]=<slug>&mex=digest` using a read-only API token that is **not** in `paywall.apiTokens`, and read `entry.body` (the digest, with the MAW document in `entry.body.agentic`).
+3. Render the HTML body with `?mex=html` or `renderHtml(...)` on the raw value.
+
+## Deploy it
+
+It is a plain Node 20+ HTTP server with no dependencies besides `magic-editor-x`. Run it behind your TLS proxy or port `site.mjs`'s `handle` into a Next.js, Nuxt or edge route. Nothing is deployed by this repository.
+
+## Tests
+
+`tests/agentic-site.test.mjs` runs the same handler (`npm test`): content negotiation, headers, discovery files, the paywalled article and schema validation of every MAW document.

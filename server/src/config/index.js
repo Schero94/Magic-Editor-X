@@ -296,6 +296,32 @@ const defaults = {
     /** Text of the continue link in Markdown, text and HTML output. */
     continueLabel: 'Continue reading',
   },
+  agentic: {
+    /**
+     * 2.21 Magic Agentic Web (MAW 1.0, experimental): `?mex=agent`, the `agentic` key of
+     * `?mex=digest` and the GraphQL field `<field>Agent`. Off by default; without it every
+     * response stays as it was. The output is built after the paywall, so it never holds more
+     * than the caller may read.
+     */
+    enabled: false,
+    /**
+     * Public site URL (https origin with an optional path prefix). Canonical URLs (from
+     * `links.urlPattern`) and site-relative action links are made absolute with it; without it
+     * relative links are left out of agentic output, because an agent cannot use them.
+     */
+    publicUrl: '',
+    /** Allow `http://localhost` URLs (development only). */
+    allowHttpLocalhost: false,
+    /**
+     * Host allowlist for action links (checkout, booking, download, sponsored landing pages):
+     * exact names or `*.example.com`. Empty: any https host. The public site's host is always allowed.
+     */
+    actionHosts: [],
+    /** Publisher named in agentic output and structured data. */
+    publisher: { name: '', url: '' },
+    /** schema.org type of the article node: Article, NewsArticle, BlogPosting, WebPage, TechArticle or Report. */
+    schemaType: 'Article',
+  },
   reuse: {
     /**
      * 2.5 "Insert from another entry" in the field's More tools (needs Content Manager read on
@@ -525,6 +551,25 @@ const configSchema = z.looseObject({
         .refine((value) => !value || isValidLinkPattern(value))
         .optional(),
       continueLabel: z.string().min(1).max(100).optional(),
+    })
+    .optional(),
+  // 2.21: optional so an older configuration validated without the defaults merged stays valid.
+  agentic: z
+    .looseObject({
+      enabled: z.boolean().optional(),
+      publicUrl: z
+        .string()
+        .max(2048)
+        .refine((value) => !value || /^https?:\/\//i.test(value))
+        .optional(),
+      allowHttpLocalhost: z.boolean().optional(),
+      actionHosts: z.array(z.string().min(1).max(253)).max(200).optional(),
+      publisher: z
+        .looseObject({ name: z.string().max(300).optional(), url: z.string().max(2048).optional() })
+        .optional(),
+      schemaType: z
+        .enum(['Article', 'NewsArticle', 'BlogPosting', 'WebPage', 'TechArticle', 'Report'])
+        .optional(),
     })
     .optional(),
 });
