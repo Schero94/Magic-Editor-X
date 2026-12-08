@@ -82,7 +82,7 @@ const PRESET_OPTIONS = [
 /** 2.20: field option `paywall` (`shared/paywall.mjs` PAYWALL_MODES). */
 const PAYWALL_OPTIONS = [
   { value: 'off', label: ['field.options.paywall.off', 'Off'] },
-  { value: 'break', label: ['field.options.paywall.break', 'Only where editors place a break'] },
+  { value: 'break', label: ['field.options.paywall.break', 'Only at a paywall break'] },
   { value: 'blocks', label: ['field.options.paywall.blocks', 'Break, else the first blocks'] },
   { value: 'words', label: ['field.options.paywall.words', 'Break, else the first words'] },
 ];

@@ -66,7 +66,7 @@
   "field.options.paywall.label": "Muro de pago",
   "field.options.paywall.description": "Los lectores sin acceso reciben la vista previa gratuita, luego «…» y un enlace. Los editores colocan el bloque «Corte de muro de pago» donde termina la vista previa; las entradas sin corte pueden mostrar los primeros bloques o palabras.",
   "field.options.paywall.off": "Desactivado",
-  "field.options.paywall.break": "Solo donde los editores colocan un corte",
+  "field.options.paywall.break": "Solo en el corte de pago",
   "field.options.paywall.blocks": "Corte o, si no, los primeros bloques",
   "field.options.paywall.words": "Corte o, si no, las primeras palabras",
   "field.options.paywallPreview.label": "Vista previa gratuita sin corte",

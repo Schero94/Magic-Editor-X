@@ -1282,7 +1282,7 @@ Authorization: Bearer <API token>
 ### Turn it on
 
 1. In the Content-Type Builder open the field, **Advanced settings > Paywall and free preview**, and choose a **Paywall** mode:
-   - **Only where editors place a break:** editors insert **Paywall break** (toolbox, lock icon) where the free preview ends. The editor shows it as a "Free preview ends here" divider.
+   - **Only at a paywall break:** editors insert **Paywall break** (toolbox, lock icon) where the free preview ends. The editor shows it as a "Free preview ends here" divider.
    - **Break, else the first blocks** or **Break, else the first words:** the same, and entries without a break show the first N top-level blocks or about N words (**Free preview without a break**, defaults 3 blocks or 150 words).
 2. Say who reads the full text in `config/plugins.js`. Nobody does until you do:
 

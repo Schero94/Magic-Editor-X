@@ -66,7 +66,7 @@
   "field.options.paywall.label": "Paywall",
   "field.options.paywall.description": "Readers without access get the free preview, then \"…\" and a link. Editors place the \"Paywall break\" block where the preview ends; entries without a break can show the first blocks or words.",
   "field.options.paywall.off": "Off",
-  "field.options.paywall.break": "Only where editors place a break",
+  "field.options.paywall.break": "Only at a paywall break",
   "field.options.paywall.blocks": "Break, else the first blocks",
   "field.options.paywall.words": "Break, else the first words",
   "field.options.paywallPreview.label": "Free preview without a break",

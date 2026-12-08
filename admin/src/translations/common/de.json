@@ -66,7 +66,7 @@
   "field.options.paywall.label": "Paywall",
   "field.options.paywall.description": "Leser ohne Zugang erhalten die kostenlose Vorschau, dann „…“ und einen Link. Redakteure setzen den Block „Paywall-Grenze“ dort, wo die Vorschau endet; Einträge ohne Grenze können die ersten Blöcke oder Wörter zeigen.",
   "field.options.paywall.off": "Aus",
-  "field.options.paywall.break": "Nur wo Redakteure eine Grenze setzen",
+  "field.options.paywall.break": "Nur an einer Paywall-Grenze",
   "field.options.paywall.blocks": "Grenze, sonst die ersten Blöcke",
   "field.options.paywall.words": "Grenze, sonst die ersten Wörter",
   "field.options.paywallPreview.label": "Kostenlose Vorschau ohne Grenze",

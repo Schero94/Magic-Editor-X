@@ -66,7 +66,7 @@
   "field.options.paywall.label": "Paywall",
   "field.options.paywall.description": "Leitores sem acesso recebem a pré-visualização gratuita, depois \"…\" e um link. Os editores colocam o bloco \"Quebra de paywall\" onde a pré-visualização termina; entradas sem quebra podem mostrar os primeiros blocos ou palavras.",
   "field.options.paywall.off": "Desativado",
-  "field.options.paywall.break": "Só onde os editores colocam uma quebra",
+  "field.options.paywall.break": "Só na quebra de paywall",
   "field.options.paywall.blocks": "Quebra, senão os primeiros blocos",
   "field.options.paywall.words": "Quebra, senão as primeiras palavras",
   "field.options.paywallPreview.label": "Pré-visualização gratuita sem quebra",
