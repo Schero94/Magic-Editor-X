@@ -41,6 +41,9 @@ export const EVENT_LABELS = {
   'migration.finish': { key: 'settings.audit.event.migrationFinish', text: 'Migration finished' },
   'migration.cancel': { key: 'settings.audit.event.migrationCancel', text: 'Migration stopped' },
   'migration.backup': { key: 'settings.audit.event.migrationBackup', text: 'Migration backup downloaded' },
+  // 2.17 AI agents through Strapi's MCP server
+  'agent.suggest': { key: 'settings.audit.event.agentSuggest', text: 'Agent suggested changes' },
+  'agent.edit': { key: 'settings.audit.event.agentEdit', text: 'Agent edited the draft' },
 };
 
 /**
@@ -55,7 +58,8 @@ export const eventLabel = (t, event) => {
 };
 
 /**
- * Actor name: a person, "Deleted user", "API" or "System".
+ * Actor name: a person, "Deleted user", "API" or "System". 2.17: an AI agent (a change made through
+ * Strapi's MCP server with an admin token) shows the token owner's name marked as an agent.
  * @param {Function} t - Translate.
  * @param {{ kind: string, name: string|null, own?: boolean }} actor - Actor.
  * @returns {string} Name.
@@ -66,6 +70,7 @@ export const actorLabel = (t, actor) => {
   if (actor.kind === 'api') return t('settings.audit.actor.api', 'Content API');
   if (actor.kind === 'system') return t('settings.audit.actor.system', 'System');
   const name = actor.name || t('settings.audit.actor.unnamed', 'Admin without a name');
+  if (actor.kind === 'agent') return t('settings.audit.actor.agent', '{name} (AI agent)', { name });
   return actor.own ? t('settings.audit.actor.you', '{name} (you)', { name }) : name;
 };
 
@@ -89,6 +94,20 @@ export const changeSummary = (t, item) => {
     if (counts.moved)
       parts.push(t('settings.audit.counts.moved', '{count, number} moved', { count: counts.moved }));
   }
+  if (item.event === 'agent.edit') {
+    if (counts.inserted)
+      parts.push(t('settings.audit.counts.added', '{count, number} added', { count: counts.inserted }));
+    if (counts.replaced)
+      parts.push(t('settings.audit.counts.changed', '{count, number} changed', { count: counts.replaced }));
+    if (counts.deleted)
+      parts.push(t('settings.audit.counts.removed', '{count, number} removed', { count: counts.deleted }));
+  }
+  if (item.event === 'agent.suggest' && counts.suggestions)
+    parts.push(
+      t('settings.audit.counts.suggestions', '{count, plural, one {# suggestion} other {# suggestions}}', {
+        count: counts.suggestions,
+      })
+    );
   if (item.event && item.event.startsWith('version.') && counts.version)
     parts.push(t('settings.audit.counts.version', 'Version {version}', { version: counts.version }));
   if (item.event === 'ai.action' && typeof meta.action === 'string') {

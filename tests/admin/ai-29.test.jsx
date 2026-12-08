@@ -371,3 +371,59 @@ test('Configuration: add an AI action in a Modal, delete one with a ConfirmDialo
     },
   });
 });
+
+test('2.17 the Suggestions panel marks suggestions of MCP agents and names the token owner', async () => {
+  const suggestion = {
+    id: 's2',
+    op: 'delete',
+    blockId: 'p1',
+    afterBlockId: null,
+    proposed: null,
+    baseHash: '00000000000000',
+    note: null,
+    status: 'open',
+    author: { name: 'Anna Beispiel', own: false, deleted: false },
+    ai: null,
+    agent: true,
+    decidedAt: null,
+    decidedBy: null,
+    createdAt: '2026-11-20T10:00:00.000Z',
+    updatedAt: '2026-11-20T10:00:00.000Z',
+  };
+  const suggestions = {
+    loaded: true,
+    error: false,
+    suggestions: [suggestion],
+    counts: { open: 1, accepted: 0, rejected: 0 },
+    canCreate: true,
+    canReview: true,
+    actions: {},
+    newFromOthers: 0,
+    clearNew: () => {},
+    refresh: async () => {},
+  };
+  await checkStrictEntry(
+    <SuggestionsPanel
+      t={t}
+      suggestions={suggestions}
+      current={DATA}
+      canDecide
+      onAccept={async () => 0}
+      onSelectBlock={() => {}}
+      onClose={() => {}}
+      fail={() => {}}
+    />,
+    {
+      permissions: ALL,
+      whileMounted: async () => {
+        await waitFor(
+          () => document.querySelector('[data-testid="mex-suggestion-agent"]'),
+          'the agent badge'
+        );
+        const card = document.querySelector('[data-testid="mex-suggestion"]');
+        assert.match(card.textContent, /AI agent with the token of Anna Beispiel/);
+        assert.equal(document.querySelector('[data-testid="mex-suggestion-ai"]'), null);
+      },
+    }
+  );
+});

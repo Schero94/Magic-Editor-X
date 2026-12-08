@@ -407,10 +407,16 @@ export const SuggestionsPanel = ({
         ? t('editor.comments.you', '{name} (you)', { name: suggestion.author.name || '' })
         : suggestion.author.name || t('editor.comments.deletedUser', 'Deleted user');
   // 2.9: a suggestion an AI review made shows "AI" with the person who asked for it.
-  const authorName = (suggestion) =>
-    suggestion.ai
-      ? t('editor.suggestions.aiAuthor', 'AI, requested by {name}', { name: personName(suggestion) })
-      : personName(suggestion);
+  const authorName = (suggestion) => {
+    if (suggestion.ai)
+      return t('editor.suggestions.aiAuthor', 'AI, requested by {name}', { name: personName(suggestion) });
+    // 2.17: MCP agents act with an admin token; the token owner is the author of record.
+    if (suggestion.agent)
+      return t('editor.suggestions.agentAuthor', 'AI agent with the token of {name}', {
+        name: personName(suggestion),
+      });
+    return personName(suggestion);
+  };
 
   let content;
   if (!loaded && error) {
@@ -491,6 +497,16 @@ export const SuggestionsPanel = ({
                         data-testid="mex-suggestion-ai"
                       >
                         {aiBadgeText(t, suggestion.ai)}
+                      </Badge>
+                    ) : null}
+                    {/* 2.17: made by an AI agent through MCP with the author's admin token. */}
+                    {suggestion.agent ? (
+                      <Badge
+                        backgroundColor="alternative100"
+                        textColor="alternative700"
+                        data-testid="mex-suggestion-agent"
+                      >
+                        {t('editor.suggestions.agent', 'AI agent')}
                       </Badge>
                     ) : null}
                     {/* 2.12.3: the translated block name ("Text", "Heading"), not the stored type. */}
