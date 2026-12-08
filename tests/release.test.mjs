@@ -1,29 +1,25 @@
 /**
- * Release pipeline contract: semantic-release configuration, the local plugin
- * that folds the hand-written [Unreleased] section into the notes, pinned
- * workflows, Dependabot cooldowns and the package file list.
+ * Release pipeline contract: semantic-release configuration, pinned workflows,
+ * Dependabot cooldowns and the package file list. The local release notes
+ * plugin is covered by tests/release-notes.test.mjs.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = (file) => readFileSync(path.join(root, file), 'utf8');
-const loadPlugin = () => import('../scripts/release-unreleased.mjs');
 
-test('semantic-release keeps the v<version> tags and folds [Unreleased] before the changelog', () => {
+test('semantic-release keeps the v<version> tags and generates the notes after the changelog plugin', () => {
   const config = JSON.parse(read('.releaserc.json'));
   assert.equal(config.tagFormat, 'v${version}');
   assert.deepEqual(config.branches, ['main']);
   const names = config.plugins.map((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin));
   assert.deepEqual(names, [
     '@semantic-release/commit-analyzer',
-    '@semantic-release/release-notes-generator',
-    './scripts/release-unreleased.mjs',
     '@semantic-release/changelog',
+    './scripts/release-unreleased.mjs',
     '@semantic-release/npm',
     '@semantic-release/github',
     '@semantic-release/git',
@@ -36,24 +32,13 @@ test('semantic-release keeps the v<version> tags and folds [Unreleased] before t
   assert.equal(github.releasedLabels, false);
 });
 
-test('the release plugin moves [Unreleased] into the notes and strips co-author trailers', async () => {
-  const { generateNotes, prepare, splitUnreleased, stripCoAuthorTrailers } = await loadPlugin();
-  const sample =
-    '# Changelog\n\n## [Unreleased]\n\n### Migration\n\n* Step.\n\n## [1.5.1](x) (2026-02-12)\n\n* old\n';
-  assert.equal(splitUnreleased(sample).body, '### Migration\n\n* Step.');
-  assert.equal(stripCoAuthorTrailers('* a\nCo-Authored-By: X <x@example.test>\n'), '* a\n');
-  const cwd = await mkdtemp(path.join(tmpdir(), 'mex-release-'));
-  try {
-    await writeFile(path.join(cwd, 'CHANGELOG.md'), sample);
-    assert.equal(await generateNotes({}, { cwd }), '### Migration\n\n* Step.');
-    await prepare({}, { cwd, logger: { log() {} } });
-    const after = await readFile(path.join(cwd, 'CHANGELOG.md'), 'utf8');
-    assert.ok(!after.includes('[Unreleased]'));
-    assert.ok(after.includes('## [1.5.1]'));
-  } finally {
-    await rm(cwd, { recursive: true, force: true });
+test('CHANGELOG.md has at most one [Unreleased] section and it sits above every release', () => {
+  const text = read('CHANGELOG.md');
+  const headings = text.match(/^## \[Unreleased\]/gm) || [];
+  assert.ok(headings.length <= 1);
+  if (headings.length === 1) {
+    assert.ok(text.indexOf('## [Unreleased]') < text.search(/^#{1,2} \[\d/m));
   }
-  assert.ok((read('CHANGELOG.md').match(/^## \[Unreleased\]/gm) || []).length <= 1);
 });
 
 const SHA_PIN = /uses:\s*[\w.-]+\/[\w.-]+(?:\/[\w.-]+)?@[0-9a-f]{40}\b/;

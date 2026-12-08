@@ -3,9 +3,8 @@
   "tagFormat": "v${version}",
   "plugins": [
     "@semantic-release/commit-analyzer",
-    "@semantic-release/release-notes-generator",
-    "./scripts/release-unreleased.mjs",
     ["@semantic-release/changelog", { "changelogTitle": "# Changelog" }],
+    "./scripts/release-unreleased.mjs",
     "@semantic-release/npm",
     ["@semantic-release/github", { "successComment": false, "failComment": false, "releasedLabels": false }],
     [
