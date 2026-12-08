@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+# [2.19.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.18.0...v2.19.0) (2026-12-08)
+
+
+### Features
+
+* **mcp:** read, suggest and edit Magic Editor X fields inside components and dynamic zones ([#77](https://github.com/Schero94/Magic-Editor-X/issues/77)) ([aa8fe60](https://github.com/Schero94/Magic-Editor-X/commit/aa8fe6024c4b3db579da0d1adedba50f8f369ee2))
+
 
 ### Added
 
