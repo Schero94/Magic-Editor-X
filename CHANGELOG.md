@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+* The admin shows what AI agents did through MCP: suggestions from `mex_suggest_edits` carry an "AI agent" badge and name the admin token's owner ("AI agent with the token of …"), the version saved before `mex_edit_field` is labelled "Before agent edit" in Version history, and the audit trail shows "Agent suggested changes" and "Agent edited the draft" with counts and the actor as "<name> (AI agent)". In en, de, es, fr and pt. (2.17.0 recorded these on the server; earlier admin builds showed them with the generic labels.)
+
+### Fixed
+
+* Audit trail: the Changes column keeps whole words instead of breaking them mid-word.
+
 # [2.17.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.16.0...v2.17.0) (2026-12-08)
 
 
