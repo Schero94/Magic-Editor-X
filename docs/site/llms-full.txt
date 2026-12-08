@@ -891,7 +891,7 @@ Direct edits with `mex_edit_field` are for trusted automations. They are safe by
 
 Operations (`edits`): `{ "op": "replace", "blockId": "…", "markdown": "…" }`, `{ "op": "insert", "after": "<blockId>" | null, "markdown": "…" }` (`null` = at the start, no `after` = at the end), `{ "op": "delete", "blockId": "…" }`, and for `mex_edit_field` only `{ "op": "replaceAll", "markdown": "…" }`. Instead of `markdown`, an operation can carry `blocks` (Editor.js blocks). Errors answer a fixed code and text (for example `FORBIDDEN`, `NOT_FOUND`, `REVISION_MISMATCH`, `ENTRY_OPEN`, `RATE_LIMITED`, `BLOCK_NOT_FOUND`), never your content.
 
-For publishing sites that agents and crawlers read, see the [agent-ready digest](#agent-ready-digest-mexdigest) (`?mex=digest`).
+For publishing sites that agents and crawlers read, see the [agent-ready digest](#agent-ready-digest-mexdigest) (`?mex=digest`) and the guide [Make a Magic Editor X site ready for AI agents](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-ready.md) (Markdown routes, `Accept: text/markdown`, `llms.txt`, JSON-LD, section links).
 
 ## Component blocks, columns and Live Preview (2.6)
 
@@ -1269,6 +1269,7 @@ Authorization: Bearer <API token>
 
 - Same rules as the other formats: references resolve with the caller's permissions, links the caller may not see keep only their text, raw HTML blocks are left out, lists hold at most 200 entries.
 - The field cannot know the page's `@type`, `headline`, author or dates, so `structuredData.article` is a fragment: `{ "@context": "https://schema.org", "@type": "BlogPosting", "headline": entry.title, ...body.structuredData.article }`.
+- Front end recipes (Markdown routes and `Accept: text/markdown`, `llms.txt`, JSON-LD, section links): [docs/guides/ai-ready.md](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-ready.md).
 - GraphQL: `bodyDigest: JSON`. In code: `renderDigest(value, options)` from `magic-editor-x/render` (all render options, plus `wordsPerMinute`).
 
 ## Strapi Blocks interoperability

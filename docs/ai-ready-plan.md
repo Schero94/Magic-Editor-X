@@ -35,3 +35,14 @@ Already shipped and kept as the base:
 - A separate MCP server package or stdio bin: Strapi's built-in server already does Streamable HTTP, admin-token auth, per-session capability filtering and input limits; a second server would need its own credentials and would duplicate the permission model.
 - Publishing from the edit tool: publishing stays a separate, explicit step with Strapi's own `publish_*` tools and their permission.
 - Server-side `Accept: text/markdown` on the Content API: the Content API returns entries (JSON with many fields); a Markdown page is a frontend route. The guide shows how to build it from `?mex=digest`.
+
+## Status
+
+| Phase                      | Pull request | Notes                                                                                                                                                                                      |
+| -------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1. Digest                  | #72 (2.16.0) | Shipped.                                                                                                                                                                                   |
+| 2. MCP read, suggest, edit | #73 (2.17.0) | Live JSON-RPC run on an isolated Strapi 5.64.0 host (results in the PR). Top-level fields only.                                                                                            |
+| 3. Agent work in the admin | #74 (2.18.0) | Badge "AI agent", author "AI agent with the token of …", audit actor "<name> (AI agent)", history label "Before agent edit". Headless browser acceptance 1440/390/320, light and dark, de. |
+| 4. Docs                    | this PR      | README section "AI agents and MCP", docs/guides/ai-ready.md, Pages card, llms.txt.                                                                                                         |
+
+Open: fields inside components and dynamic zones for the MCP tools (needs field keys in the tool input), and a remote-MCP OAuth flow (Strapi's MCP server accepts admin tokens only).

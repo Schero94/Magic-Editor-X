@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Documentation
+
+* Guide `docs/guides/ai-ready.md`: Markdown routes and `Accept: text/markdown` negotiation, `llms.txt`, JSON-LD and section links from `?mex=digest` in the front end.
+
 # [2.18.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.17.0...v2.18.0) (2026-12-08)
 
 
