@@ -1,4 +1,5 @@
 import { ICONS, el } from './dom';
+import { OFFER_ID } from '../../../../shared/agentic/offers.mjs';
 
 /**
  * Paywall break (`paywall`, 2.20). Editors place it where the free preview
@@ -29,11 +30,13 @@ export class PaywallTool {
   }
 
   /**
-   * @param {{ config?: { t?: Function }, readOnly?: boolean }} options - Editor.js tool options.
+   * @param {{ data?: { offer?: string }, config?: { t?: Function }, readOnly?: boolean }} options - Editor.js tool options.
    */
-  constructor({ config, readOnly }) {
+  constructor({ data, config, readOnly }) {
     this.config = config || {};
     this.readOnly = Boolean(readOnly);
+    // 2.21: the offer id (config `paywall.offers`) is kept as stored; the server checks it.
+    this.offer = data && typeof data.offer === 'string' && OFFER_ID.test(data.offer) ? data.offer : '';
   }
 
   /**
@@ -74,9 +77,9 @@ export class PaywallTool {
   }
 
   /**
-   * @returns {object} Data (the marker is added by `markedTool`).
+   * @returns {object} Data (the marker is added by `markedTool`); 2.21: the offer id when set.
    */
   save() {
-    return {};
+    return this.offer ? { offer: this.offer } : {};
   }
 }

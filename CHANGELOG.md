@@ -13,7 +13,7 @@ Nothing unless you want offers. To add one, list it in `paywall.offers` in `conf
 ### Added
 
 - Config `paywall.offers` (at most 50): id, title, description, billing model (`one_time`, `subscription`, `free_registration`, `external_access`, `custom`), price as a decimal string or integer minor units with an ISO 4217 currency, billing interval, checkout or registration URL, terms URL, availability, valid from/until, tax, publisher, brand, SKU, image and action label. Strapi refuses to start with an invalid offer and names the index and field, never the value.
-- Paywall break blocks can name an offer (`data.offer`); the field option `paywallOffer` is the default for values without one and for fallback cuts.
+- Paywall break blocks can name an offer (`data.offer`, kept when the block is edited in the editor); the field option `paywallOffer` is the default for values without one and for fallback cuts.
 - Teasers carry `paywall.offer` (only while the offer is valid and available) in the raw output, `?mex=json` and the digest. HTML adds `div.mex-offer` (title, price line, description, `rel="nofollow"` links to the offer and the terms), Markdown and text add the same lines.
 - MAW document: `offers`, `access.type` (`subscription_required`, `payment_required`, `registration_required`), the offer action first (with `offerId`) and an `Offer` (with `UnitPriceSpecification` for subscriptions) in the Article's `offers`.
 - `magic-editor-x/agentic`: `cleanOfferDefinition`, `publicOffer`, `cleanPublicOffer`, `offerState`, `offerPriceText`, `offerPriceLine`, `offerJsonLd`, `agenticOffer`; the renderer option `teaser` accepts `offer`.
