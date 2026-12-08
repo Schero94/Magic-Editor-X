@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [2.19.1](https://github.com/Schero94/Magic-Editor-X/compare/v2.19.0...v2.19.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **i18n:** keep Configuration field labels readable in es, fr and pt ([#78](https://github.com/Schero94/Magic-Editor-X/issues/78)) ([1cdb7e8](https://github.com/Schero94/Magic-Editor-X/commit/1cdb7e8b86ff71f1730298f813fa5c379c2cf284))
+
 
 ### Fixed
 
