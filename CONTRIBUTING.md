@@ -20,6 +20,8 @@ npm run verify
 
 `npm test` runs the unit tests and needs no Strapi host. `npm run test:admin` renders the admin entry points in React StrictMode in jsdom (harness in `tests/admin/harness/`, Magic Editor X fakes in `tests/admin/fakes/` and `tests/admin/harness.config.mjs`); it also needs no host. `npm run build` builds the admin and the server bundles (CJS and ESM) and checks that both load.
 
+`npm run test:mcp-host` (after `npm run build` and `npm rebuild better-sqlite3`) boots Strapi programmatically from `tests/mcp-host/host.mjs` (an app under `.tmp/mcp-host-<id>/` with SQLite, random secrets, `admin.autoOpen: false`, `server.mcp.enabled` and the plugin option `mcp.enabled`, listening on 127.0.0.1 with a free port, deleted afterwards) and runs `tests/mcp-host/*.test.mjs`: admin tokens with different permissions call the MCP tools through `@modelcontextprotocol/client` against `/mcp`. It needs no separate host and runs in CI (job `mcp-host`, locked Strapi and newest 5.x). To check a packed build, unpack the tarball under `.tmp/` (so its dependencies resolve from this repository) and set `MEX_PLUGIN_DIR` to that folder; add `NODE_OPTIONS="--require <path>/scripts/bench-browser/block-egress.cjs"` to block every outbound connection.
+
 ## Isolated acceptance host
 
 Integration and browser tests run against a separate Strapi 5 app that installs the packed plugin. Keep it outside this repository.

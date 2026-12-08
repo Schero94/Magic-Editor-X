@@ -755,7 +755,7 @@ Tools that read and change Editor X fields of entries. Code: `server/src/utils/m
 - Rate limit: `mcp.writesPerMinute` per token owner (`store.hit('mcp-write:<ownerId>')`, in-memory fallback), shared by suggest and edit (dry runs count).
 - Errors: `ToolError(code)` with fixed `MESSAGES`; Strapi wraps handler errors as "Tool execution failed", so handlers return `{ isError: true, content: [{ text: 'CODE: message' }] }` themselves. `AgentEditError` details carry only the operation index. Logs: code and name only.
 - Audit: `agent.suggest` (counts suggestions/created/updated/updates/inserts/deletes) and `agent.edit` (counts replaced/inserted/deleted/blocks), actor `{ ...owner, via: 'mcp' }`.
-- Tests: `tests/mcp-content.test.mjs` (pure helpers, every handler with fakes, deny cases), `tests/mcp.test.mjs` (registration, auth policies), `tests/audit.test.mjs` (agent actor kind).
+- Tests: `tests/mcp-content.test.mjs` (pure helpers, every handler with fakes, deny cases), `tests/mcp.test.mjs` (registration, auth policies), `tests/audit.test.mjs` (agent actor kind), `tests/mcp-host/content-tools.test.mjs` (programmatic Strapi boot from `tests/mcp-host/host.mjs`, admin tokens created through the admin API, every tool called with `@modelcontextprotocol/client` against `/mcp`: listing by permission, 401 for missing, invalid and Content API tokens, `NOT_FOUND` for denied and missing entries and hidden fields, `FORBIDDEN`, `REVISION_MISMATCH`, `ENTRY_OPEN`, `RATE_LIMITED`, preset issues, draft-only writes with a version first; `npm run test:mcp-host`, CI job `mcp-host` on the locked Strapi and the newest 5.x; `MEX_PLUGIN_DIR` for a packed build).
 
 ## 2.5 fixes (2.5)
 

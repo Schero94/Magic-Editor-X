@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Tests
+
+* `npm run test:mcp-host` and the CI job `mcp-host`: the MCP content tools end to end on a Strapi booted in the test process (SQLite, loopback only), called with the official MCP client (`@modelcontextprotocol/client`, new development dependency) against `/mcp` with admin tokens of different permissions, on the locked Strapi and the newest 5.x. No change to the published package.
+
 ### Documentation
 
 * Guide `docs/guides/ai-ready.md`: Markdown routes and `Accept: text/markdown` negotiation, `llms.txt`, JSON-LD and section links from `?mex=digest` in the front end.

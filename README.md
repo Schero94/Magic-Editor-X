@@ -1821,10 +1821,13 @@ npm run bench             # performance benchmark (500 to 5000 blocks) against f
 npm run bench:browser     # browser benchmark and touch checks on a throw-away Strapi host (needs npm run build)
 npm run build             # admin and server bundles, then a runtime check
 npm run verify
+npm run test:mcp-host     # MCP tools end to end on a throw-away Strapi (needs npm run build)
 MEX_HOST_URL=http://127.0.0.1:1421 MEX_CREDS=/path/to/creds.json npm run test:integration
 ```
 
 `npm run test:admin` renders every admin entry point inside `React.StrictMode` with the providers of the Strapi admin, in jsdom with a fake network: the editor field (the real Editor.js, live collaboration against a fake socket, lazy start, signed-out state, version history, comments, templates, synced blocks), the entry side panel, the four settings pages, the three homepage widgets, the Content-Type Builder input and the Redux middlewares. It fails on a request sent twice, an Editor.js instance, Yjs document, socket, interval, listener or observer left after unmount, and any console error or warning. CI runs it on React 18 and, in a separate required job, on React 19.
+
+`npm run test:mcp-host` boots Strapi in the test process (SQLite under `.tmp/`, loopback only, random secrets, Strapi's MCP server on), creates admin tokens with different permissions and calls the MCP tools with the official MCP client against `/mcp`, as an AI client does: permission-denied paths, the write guards and draft-only writes. CI runs it on the locked Strapi version and the newest 5.x. `MEX_PLUGIN_DIR=<unpacked npm pack tarball under .tmp/>` runs it against a packed build.
 
 [docs/engine-decision.md](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/engine-decision.md) records why the plugin stays on Editor.js for 2.x. [CONTRIBUTING.md](https://github.com/Schero94/Magic-Editor-X/blob/main/CONTRIBUTING.md) explains the isolated acceptance host, the integration suite on SQLite and PostgreSQL and the multi-process acceptance run. [AGENTS.md](https://github.com/Schero94/Magic-Editor-X/blob/main/AGENTS.md) is the contract for coding agents.
 

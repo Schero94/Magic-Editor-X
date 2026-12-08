@@ -9,6 +9,8 @@
 # System 2.2.0), so the peer floor is tested and not only declared; a fifth
 # runs the Core Blocks bridge tests on the peer floor and the newest 5.x; a sixth runs the
 # browser benchmark and touch checks on a packed build (2.12.1).
+# The job mcp-host calls the MCP tools with the official MCP client on a Strapi
+# booted in the test process, on the locked Strapi and the newest 5.x.
 # The integration and multi-process suites need a Strapi host; CONTRIBUTING.md
 # describes how to run them.
 name: CI
@@ -300,6 +302,54 @@ jobs:
         run: npm run build
       - name: Core Blocks bridge tests (real entity validator and Strapi boot)
         run: npm run test:core-blocks
+
+  mcp-host:
+    # MCP content tools (2.17) end to end: boots Strapi programmatically with the built plugin
+    # (SQLite, loopback only, random secrets, Strapi's MCP server on), creates admin tokens with
+    # different permissions and calls every tool with the official MCP client
+    # (@modelcontextprotocol/client) against /mcp: permission-denied paths, the write guards and
+    # draft-only writes. Runs on the locked Strapi and the newest 5.x (the MCP server needs Strapi
+    # 5.47+, so the peer floor 5.38 is not in this matrix).
+    name: MCP content tools on Strapi ${{ matrix.strapi }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        strapi: ['locked', 'newest-5']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - name: Install the newest Strapi 5.x (no lifecycle scripts)
+        if: matrix.strapi == 'newest-5'
+        run: |
+          version="$(npm view '@strapi/strapi@>=5 <6' version --json | node -e 'let s="";process.stdin.on("data",(c)=>s+=c).on("end",()=>{const v=JSON.parse(s);console.log(Array.isArray(v)?v[v.length-1]:v)})')"
+          echo "Strapi under test: $version"
+          npm install --no-save --ignore-scripts --no-audit --no-fund "@strapi/strapi@$version" "@strapi/utils@$version"
+          node -e '
+            const want = process.argv[1];
+            for (const name of ["@strapi/strapi", "@strapi/core", "@strapi/utils"]) {
+              const installed = require(name + "/package.json").version;
+              console.log(name, installed);
+              if (installed !== want) throw new Error(name + " is " + installed + ", expected " + want);
+            }' "$version"
+      - name: Build the SQLite driver for the host
+        run: npm rebuild better-sqlite3
+      - name: Build (includes verify:runtime)
+        run: npm run build
+      - name: MCP content tools (official MCP client against /mcp)
+        env:
+          STRAPI_TELEMETRY_DISABLED: 'true'
+        run: npm run test:mcp-host
 
   peer-floor:
     runs-on: ubuntu-latest
