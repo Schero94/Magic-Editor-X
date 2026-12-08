@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+# [2.20.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.19.1...v2.20.0) (2026-12-08)
+
+
+### Features
+
+* **paywall:** paywall break block and crawler teasers in every public output ([#79](https://github.com/Schero94/Magic-Editor-X/issues/79)) ([48db9d6](https://github.com/Schero94/Magic-Editor-X/commit/48db9d66178c4503a07fd5d669f2719a38dcf212))
+
 
 ### Added
 
