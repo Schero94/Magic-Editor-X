@@ -1,0 +1,368 @@
+/**
+ * `magic-editor-x/agentic` (2.21): Magic Agentic Web (MAW) 1.0, an experimental Magic Editor X
+ * specification (not an adopted standard). JSON Schema: `magic-editor-x/schema/maw`.
+ */
+
+import type { RenderOptions } from './render.js';
+
+export const MAW_VERSION: '1.0';
+export const MAW_NAME: 'Magic Agentic Web';
+export const MAW_SPEC_URL: string;
+export const MAW_SCHEMA_ID: string;
+/** Experimental media type for `Accept` negotiation; responses use `application/json`. */
+export const MAW_MEDIA_TYPE: 'application/vnd.mex-agentic+json';
+export const WELL_KNOWN_PATH: '/.well-known/mex-agentic.json';
+
+export type MawBlockType =
+  | 'heading'
+  | 'paragraph'
+  | 'list'
+  | 'quote'
+  | 'code'
+  | 'table'
+  | 'image'
+  | 'gallery'
+  | 'video'
+  | 'audio'
+  | 'embed'
+  | 'link'
+  | 'download'
+  | 'action'
+  | 'faq'
+  | 'details'
+  | 'note'
+  | 'math'
+  | 'person'
+  | 'group'
+  | 'offer'
+  | 'sponsoredContent'
+  | 'custom';
+
+export type MawPresentationName =
+  | 'article'
+  | 'text'
+  | 'heading'
+  | 'card'
+  | 'product_card'
+  | 'premium_content_card'
+  | 'sponsored_card'
+  | 'list'
+  | 'table'
+  | 'comparison'
+  | 'chart'
+  | 'gallery'
+  | 'media'
+  | 'timeline'
+  | 'faq'
+  | 'pricing_table'
+  | 'action_link'
+  | 'code'
+  | 'quote'
+  | 'note'
+  | 'math';
+
+export type MawActionType =
+  | 'open_checkout'
+  | 'subscribe'
+  | 'register'
+  | 'read'
+  | 'buy'
+  | 'book'
+  | 'download'
+  | 'contact'
+  | 'use_tool'
+  | 'visit_website'
+  | 'learn_more';
+
+export type MawBillingModel =
+  'one_time' | 'subscription' | 'free_registration' | 'external_access' | 'custom';
+export type MawAvailability =
+  'available' | 'limited' | 'preorder' | 'sold_out' | 'discontinued' | 'expired' | 'scheduled';
+
+export const BLOCK_TYPES: readonly MawBlockType[];
+export const PRESENTATIONS: readonly MawPresentationName[];
+export const ACTION_TYPES: readonly MawActionType[];
+export const BUTTON_ACTIONS: readonly MawActionType[];
+export const BILLING_MODELS: readonly MawBillingModel[];
+export const INTERVAL_UNITS: readonly ('day' | 'week' | 'month' | 'year')[];
+export const AVAILABILITY: readonly MawAvailability[];
+export const TUNE_PRESENTATIONS: Readonly<Record<string, readonly MawPresentationName[]>>;
+
+/** Descriptive hint; the receiving assistant decides. */
+export interface MawPresentation {
+  preferred: MawPresentationName;
+  alternatives: MawPresentationName[];
+}
+
+/** A link a person can follow. Always GET, always needs a user decision. */
+export interface MawAction {
+  type: MawActionType;
+  label: string;
+  url: string;
+  method: 'GET';
+  requiresUserInteraction: true;
+  offerId?: string;
+}
+
+/** Integer minor units with the currency's own precision (EUR 499 = 4.99, JPY 500 = 500). */
+export interface MawPrice {
+  amountMinor: number;
+  currency: string;
+  /** Decimal text (`"4.99"`). */
+  decimal: string;
+  /** Locale-neutral text (`"EUR 4.99"`). */
+  text: string;
+}
+
+export interface MawParty {
+  name: string;
+  url?: string;
+}
+
+export interface MawImage {
+  url: string;
+  alt?: string;
+  decorative?: true;
+  caption?: string;
+  width?: number;
+  height?: number;
+}
+
+export interface MawOffer {
+  id?: string;
+  kind: 'access' | 'product' | 'service';
+  title: string;
+  description?: string;
+  price?: MawPrice;
+  billingModel: MawBillingModel;
+  billingInterval?: { unit: 'day' | 'week' | 'month' | 'year'; count: number };
+  availability: MawAvailability;
+  validFrom?: string;
+  validUntil?: string;
+  publisher?: MawParty;
+  brand?: string;
+  sku?: string;
+  url?: string;
+  termsUrl?: string;
+  tax?: { included?: boolean; note?: string };
+  image?: MawImage;
+  /** One-line summary (`"Price: EUR 4.99, one-time payment."`). */
+  summary: string;
+  /** Multi-line text fallback. */
+  text: string;
+}
+
+export interface MawSponsorship {
+  paid: true;
+  advertiser: string;
+  sponsor?: string;
+  disclosure: string;
+  affiliate?: boolean;
+  affiliateDisclosure?: string;
+  campaignId?: string;
+  termsUrl?: string;
+  blockId?: string | null;
+}
+
+/** A semantic block; keys beyond the common ones depend on `type` (see docs/guides/agentic-web.md). */
+export interface MawBlock {
+  id: string | null;
+  type: MawBlockType;
+  presentation: MawPresentation;
+  /** Plain-text fallback. */
+  text: string;
+  actions?: MawAction[];
+  [key: string]: unknown;
+}
+
+export interface MawDocument {
+  schemaVersion: '1.0';
+  type: 'document' | 'premiumContent';
+  spec: { name: 'Magic Agentic Web'; url: string; status: 'experimental' };
+  id: string | null;
+  canonicalUrl: string | null;
+  contentType: string;
+  locale: string | null;
+  title: string | null;
+  description?: string;
+  publisher: MawParty | null;
+  authors: MawParty[];
+  datePublished: string | null;
+  dateModified: string | null;
+  access: {
+    status: 'open' | 'locked' | 'unlocked';
+    isAccessibleForFree: boolean;
+    type?: 'payment_required' | 'subscription_required' | 'registration_required' | 'access_required';
+  };
+  preview?: { text: string; blocks: number; words: number };
+  presentation: MawPresentation;
+  blocks: MawBlock[];
+  outline: Array<{ level: number; text: string; anchor?: string }>;
+  links: Array<{ url: string; text: string; kind: string; blockId: string | null }>;
+  media: Array<{
+    type: 'image' | 'video' | 'audio' | 'file';
+    url: string;
+    blockId: string | null;
+    [key: string]: unknown;
+  }>;
+  offers: MawOffer[];
+  actions: MawAction[];
+  sponsorships: MawSponsorship[];
+  structuredData: Array<Record<string, unknown>>;
+  fallback: { text: string; markdown: string; actionLabel?: string; actionUrl?: string };
+  stats: { blocks: number; words: number; readingMinutes: number; approxTokens: number };
+  truncated?: true;
+}
+
+export interface MawDocumentInfo {
+  id?: string;
+  canonicalUrl?: string;
+  contentType?: string;
+  locale?: string;
+  title?: string;
+  description?: string;
+  publisher?: MawParty | string;
+  authors?: Array<MawParty | string>;
+  datePublished?: string | Date;
+  dateModified?: string | Date;
+  schemaType?: 'Article' | 'NewsArticle' | 'BlogPosting' | 'WebPage' | 'TechArticle' | 'Report';
+}
+
+export interface AgenticOptions extends RenderOptions {
+  document?: MawDocumentInfo;
+  /** Public site URL (https) for site-relative links. */
+  baseUrl?: string;
+  /** Allow http://localhost URLs (development). */
+  allowHttpLocalhost?: boolean;
+  /** Host allowlist for action links (`example.com`, `*.example.com`). */
+  actionHosts?: string[];
+  /** false leaves every action out (default true). */
+  publicActions?: boolean;
+  /** Overrides of the English fallback labels. */
+  labels?: Record<string, string>;
+  /** Reference time for offer and campaign dates (default now). */
+  now?: Date | number | string;
+  wordsPerMinute?: number;
+}
+
+export function renderAgentic(value: unknown, options?: AgenticOptions): MawDocument;
+export function renderDigest(
+  value: unknown,
+  options?: AgenticOptions & { agentic?: boolean | AgenticOptions }
+): Record<string, unknown>;
+export function cleanDocumentInfo(input: unknown, urls?: object): MawDocumentInfo;
+export const AGENTIC_LABELS: Readonly<Record<string, string>>;
+export const SCHEMA_TYPES: readonly string[];
+export const MAPPED_TYPES: readonly string[];
+export function registerAgenticMapping(
+  type: string,
+  map: (block: {
+    id: string;
+    type: string;
+    data: Record<string, unknown>;
+  }) => { text: string; title?: string; description?: string; url?: string; [key: string]: unknown } | null
+): void;
+export function unregisterAgenticMapping(type: string): boolean;
+
+export interface UrlRules {
+  baseUrl?: string;
+  allowHttpLocalhost?: boolean;
+  hosts?: string[];
+}
+export function cleanActionUrl(value: unknown, options?: UrlRules): string;
+export function cleanBaseUrl(value: unknown, options?: { allowHttpLocalhost?: boolean }): string;
+export function cleanHostList(list: unknown): string[];
+export function actionUrlProblem(
+  value: unknown,
+  options?: UrlRules
+): null | 'empty' | 'too_long' | 'invalid' | 'relative_without_base' | 'protocol' | 'credentials' | 'host';
+
+export const MAX_AMOUNT_MINOR: number;
+export function cleanCurrency(value: unknown): string;
+export function cleanPrice(value: unknown): { amountMinor: number; currency: string } | null;
+export function currencyDigits(currency: string): number | null;
+export function parseAmount(text: unknown, currency: string): number | null;
+export function formatAmount(amountMinor: number, currency: string): string;
+export function formatPrice(price: unknown): string;
+export function formatPriceLocalized(price: unknown, locale?: string): string;
+
+export const REPRESENTATION_TYPES: Readonly<{
+  html: 'text/html';
+  markdown: 'text/markdown';
+  agent: 'application/json';
+}>;
+export function parseAccept(header: unknown): Array<{ type: string; q: number }>;
+export function negotiateRepresentation(
+  accept: unknown,
+  options?: { available?: Array<'html' | 'markdown' | 'agent'> }
+): 'html' | 'markdown' | 'agent';
+export function alternateLinks(input?: {
+  canonicalUrl?: string;
+  markdownUrl?: string;
+  agentUrl?: string;
+  title?: string;
+  baseUrl?: string;
+  allowHttpLocalhost?: boolean;
+}): {
+  links: Array<{ rel: string; type?: string; href: string; title?: string }>;
+  html: string;
+  header: string;
+};
+export function serializeJsonLd(value: unknown): string;
+export function jsonLdScript(value: unknown): string;
+export function buildLlmsTxt(input?: {
+  title: string;
+  summary?: string;
+  details?: string;
+  sections?: Array<{ title: string; links: Array<{ title: string; url: string; description?: string }> }>;
+  baseUrl?: string;
+  allowHttpLocalhost?: boolean;
+}): string;
+export function buildSitemap(
+  entries: Array<{
+    url: string;
+    lastModified?: string | Date;
+    alternates?: Array<{ hreflang: string; url: string }>;
+  }>,
+  options?: { baseUrl?: string; allowHttpLocalhost?: boolean }
+): string;
+export function agenticHeaders(input?: {
+  representation?: 'html' | 'markdown' | 'agent' | 'manifest' | 'feed';
+  gated?: boolean;
+  negotiated?: boolean;
+  maxAge?: number;
+  approxTokens?: number;
+  link?: string;
+}): Record<string, string>;
+export interface MawManifest {
+  schemaVersion: '1.0';
+  type: 'manifest';
+  spec: { name: 'Magic Agentic Web'; url: string; status: 'experimental' };
+  site: { url: string; name?: string };
+  publisher: MawParty | null;
+  representations: Array<{
+    format: string;
+    mediaType: string;
+    description?: string;
+    urlTemplate?: string;
+    url?: string;
+  }>;
+  feeds?: { content?: string; offers?: string; sponsored?: string };
+  policies?: { advertising?: string; contact?: string; terms?: string };
+  disclosure?: string;
+}
+export function buildManifest(input: {
+  site: { url: string; name?: string };
+  publisher?: MawParty;
+  markdown?: string;
+  agent?: string;
+  llmsTxt?: string;
+  sitemap?: string;
+  feeds?: { content?: string; offers?: string; sponsored?: string };
+  policies?: { advertising?: string; contact?: string; terms?: string };
+  disclosure?: string;
+  allowHttpLocalhost?: boolean;
+}): MawManifest | null;
+
+export function buildAgenticSchema(): Record<string, unknown>;
+export function validateAgentic(value: unknown, kind?: 'document' | 'manifest' | 'feed'): string[];

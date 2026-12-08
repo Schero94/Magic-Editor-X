@@ -388,11 +388,22 @@ export interface MagicEditorXPaywallInfo {
   continueLabel?: string;
 }
 
-/** 2.16: agent-ready digest: Markdown, text, outline, stats, links, media, FAQ and schema.org hints. */
+/**
+ * 2.16: agent-ready digest: Markdown, text, outline, stats, links, media, FAQ and schema.org hints.
+ * 2.21: with `agentic` (true or agentic options) the digest also has `agentic`, the Magic Agentic Web document.
+ */
 export function renderDigest(
   value: unknown,
-  options?: RenderOptions & { wordsPerMinute?: number }
-): MagicEditorXDigest;
+  options?: RenderOptions & {
+    wordsPerMinute?: number;
+    agentic?: boolean | import('./agentic.js').AgenticOptions;
+  }
+): MagicEditorXDigest & { agentic?: import('./agentic.js').MawDocument };
+/** 2.21: the Magic Agentic Web (MAW 1.0) document of a value (see `magic-editor-x/agentic`). */
+export function renderAgentic(
+  value: unknown,
+  options?: import('./agentic.js').AgenticOptions
+): import('./agentic.js').MawDocument;
 /** 2.16: shape version of `MagicEditorXDigest`. */
 export const DIGEST_VERSION: 1;
 /** 2.16: default reading speed of `renderDigest` (230 words per minute). */

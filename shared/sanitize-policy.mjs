@@ -14,6 +14,7 @@ import { activeBlock } from './blocks/active.mjs';
 import { TABLE_LIMITS, cleanTableExtras } from './table.mjs';
 import { cleanComponentData } from './components.mjs';
 import { cleanColumnsData } from './columns.mjs';
+import { TUNE_PRESENTATIONS, BUTTON_ACTIONS } from './agentic/constants.mjs';
 import {
   BUILT_IN_MARKER,
   BUILT_IN_MARKER_VERSION,
@@ -653,6 +654,26 @@ export const isBuiltInBlock = (block) => {
   return isMarkedBuiltIn(block.type, block.data);
 };
 
+/** Every presentation an editor can choose in the agentic tune (any block type). */
+export const AGENTIC_TUNE_PRESENTATIONS = Object.freeze([
+  ...new Set(Object.values(TUNE_PRESENTATIONS).flat()),
+]);
+
+/**
+ * Cleans the agentic tune (2.21): `{ presentation?, action? }` from closed lists, or undefined.
+ * Which presentation applies to which block is decided by the agentic mapping.
+ * @param {unknown} value - Tune data.
+ * @returns {{ presentation?: string, action?: string }|undefined} Clean tune.
+ */
+export const cleanAgenticTune = (value) => {
+  if (!isPlainObject(value)) return undefined;
+  const out = {};
+  if (typeof value.presentation === 'string' && AGENTIC_TUNE_PRESENTATIONS.includes(value.presentation))
+    out.presentation = value.presentation;
+  if (typeof value.action === 'string' && BUTTON_ACTIONS.includes(value.action)) out.action = value.action;
+  return Object.keys(out).length ? out : undefined;
+};
+
 /**
  * Sanitises tune data. Known tunes are validated; unknown tunes are dropped.
  * @param {unknown} tunes - Block tunes.
@@ -672,6 +693,9 @@ export const sanitizeTunes = (tunes) => {
   if (isPlainObject(tunes.indentTune)) {
     out.indentTune = { indentLevel: int(tunes.indentTune.indentLevel, 0, 10, 0) };
   }
+  // 2.21: Magic Agentic Web hints (presentation, button action); empty when nothing is chosen.
+  const agentic = cleanAgenticTune(tunes.agenticTune);
+  if (agentic) out.agenticTune = agentic;
   return Object.keys(out).length ? out : undefined;
 };
 

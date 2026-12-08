@@ -1,0 +1,224 @@
+{
+  "note": "Synthetic data. The paywalled body is what Strapi sends to a reader without access (the teaser).",
+  "entries": [
+    {
+      "slug": "harbour-history",
+      "title": "A short history of the example harbour",
+      "summary": "Why the harbour moved twice in two hundred years.",
+      "locale": "en",
+      "publishedAt": "2026-11-02T09:00:00.000Z",
+      "updatedAt": "2026-11-03T09:00:00.000Z",
+      "body": {
+        "time": 1764547200000,
+        "version": "2.31.7",
+        "blocks": [
+          {
+            "id": "h1",
+            "type": "header",
+            "data": {
+              "text": "Two moves in two centuries",
+              "level": 2
+            }
+          },
+          {
+            "id": "h2",
+            "type": "paragraph",
+            "data": {
+              "text": "The first harbour sat in the old town. Silt and <b>bigger ships</b> forced a move to the river mouth."
+            }
+          },
+          {
+            "id": "h3",
+            "type": "list",
+            "data": {
+              "style": "ordered",
+              "meta": {},
+              "items": [
+                {
+                  "content": "1810: wooden quay in the old town",
+                  "meta": {},
+                  "items": []
+                },
+                {
+                  "content": "1902: stone basin at the river mouth",
+                  "meta": {},
+                  "items": []
+                },
+                {
+                  "content": "1998: deep-water terminal",
+                  "meta": {},
+                  "items": []
+                }
+              ]
+            }
+          },
+          {
+            "id": "h4",
+            "type": "quote",
+            "data": {
+              "text": "The ships grew faster than the town.",
+              "caption": "Harbour archive",
+              "alignment": "left"
+            }
+          },
+          {
+            "id": "h5",
+            "type": "image",
+            "data": {
+              "file": {
+                "url": "https://cdn.example.test/uploads/basin.jpg",
+                "alt": "The stone basin in 1902",
+                "width": 1600,
+                "height": 900
+              },
+              "caption": "The stone basin",
+              "withBorder": false,
+              "withBackground": false,
+              "stretched": false
+            }
+          },
+          {
+            "id": "h6",
+            "type": "toggle",
+            "data": {
+              "text": "Is the old quay still there?",
+              "status": "closed",
+              "fk": "h6",
+              "items": 1
+            }
+          },
+          {
+            "id": "h7",
+            "type": "paragraph",
+            "data": {
+              "text": "Yes. It is a promenade today."
+            }
+          }
+        ]
+      }
+    },
+    {
+      "slug": "harbour-tours",
+      "title": "Harbour tours compared",
+      "summary": "Three tours, their length and price, and how to book.",
+      "locale": "en",
+      "publishedAt": "2026-11-10T09:00:00.000Z",
+      "updatedAt": "2026-11-12T09:00:00.000Z",
+      "body": {
+        "time": 1764547200000,
+        "version": "2.31.7",
+        "blocks": [
+          {
+            "id": "t1",
+            "type": "paragraph",
+            "data": {
+              "text": "Three tours start at the visitor centre. The table compares them."
+            }
+          },
+          {
+            "id": "t2",
+            "type": "table",
+            "tunes": {
+              "agenticTune": {
+                "presentation": "comparison"
+              }
+            },
+            "data": {
+              "withHeadings": true,
+              "content": [
+                ["Tour", "Length", "Best for"],
+                ["Quay walk", "45 min", "Families"],
+                ["Boat tour", "90 min", "First visit"],
+                ["Night tour", "60 min", "Photography"]
+              ]
+            }
+          },
+          {
+            "id": "t3",
+            "type": "table",
+            "tunes": {
+              "agenticTune": {
+                "presentation": "chart"
+              }
+            },
+            "data": {
+              "withHeadings": true,
+              "content": [
+                ["Month", "Visitors"],
+                ["June", "1200"],
+                ["July", "1850"],
+                ["August", "1700"]
+              ]
+            }
+          },
+          {
+            "id": "t4",
+            "type": "button",
+            "tunes": {
+              "agenticTune": {
+                "action": "book"
+              }
+            },
+            "data": {
+              "text": "Book a boat tour",
+              "link": "/tours/book",
+              "style": "primary"
+            }
+          },
+          {
+            "id": "t5",
+            "type": "attaches",
+            "data": {
+              "file": {
+                "url": "https://cdn.example.test/uploads/tour-map.pdf",
+                "name": "tour-map.pdf",
+                "extension": "pdf",
+                "size": 40960
+              },
+              "title": "Tour map"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "slug": "container-logistics",
+      "title": "How a container finds its ship",
+      "summary": "The yard planning rules, step by step.",
+      "locale": "en",
+      "publishedAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-20T09:00:00.000Z",
+      "body": {
+        "time": 1764547200000,
+        "blocks": [
+          {
+            "id": "c1",
+            "type": "header",
+            "data": {
+              "text": "How a container finds its ship",
+              "level": 2
+            }
+          },
+          {
+            "id": "c2",
+            "type": "paragraph",
+            "data": {
+              "text": "Every box in the yard has a slot plan. This article follows one container from the gate to the quay."
+            }
+          }
+        ],
+        "version": "2.31.7",
+        "paywall": {
+          "gated": true,
+          "marker": "…",
+          "preview": {
+            "blocks": 2,
+            "words": 26
+          },
+          "continueUrl": "/articles/container-logistics",
+          "continueLabel": "Continue reading"
+        }
+      }
+    }
+  ]
+}

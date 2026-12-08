@@ -1,12 +1,13 @@
 'use strict';
 
 const { errors } = require('@strapi/utils');
-const { OUTPUT_FORMATS } = require('../../../shared/resolve-references.mjs');
+const { OUTPUT_FORMATS, AGENT_FORMAT } = require('../../../shared/resolve-references.mjs');
 const { walkOutput, routeContentType, pluginRouteContentType } = require('../utils/output-walk');
 const { createLogger } = require('../utils/logger');
+const { agenticEnabled } = require('../utils/agentic-config');
 
 /**
- * Content API output transform (`?mex=html|text|markdown|json|blocks`).
+ * Content API output transform (`?mex=html|text|markdown|json|blocks|digest`, 2.21 `agent`).
  *
  * 2.13: `blocks` replaces each value with Strapi Blocks JSON (an array of nodes, `[]` when
  * empty) for `@strapi/blocks-react-renderer`; `&mexExtensions=true` keeps blocks without a
@@ -142,8 +143,11 @@ const middleware = (_config, { strapi }) => {
       return;
     }
     const format = query[PARAM];
+    // 2.21: `agent` exists only while `agentic.enabled` is on (otherwise it is an invalid value as before).
+    const agenticOn = agenticEnabled(strapi);
     if (wantsOutput) {
-      if (typeof format !== 'string' || !OUTPUT_FORMATS.includes(format)) {
+      const known = OUTPUT_FORMATS.includes(format) || (agenticOn && format === AGENT_FORMAT);
+      if (typeof format !== 'string' || !known) {
         throw new errors.ValidationError('Invalid query param mex', {
           key: PARAM,
           path: null,
@@ -243,6 +247,23 @@ const middleware = (_config, { strapi }) => {
           blockIds: { field: target.where.path, ...(withSource ? { strapiSource: target.where.entry } : {}) },
         };
       if (withExtensions) target.render = { extensions: true };
+      // 2.21: entry identity and URL rules for `?mex=agent` and the digest's `agentic` key.
+      if (agenticOn && (format === AGENT_FORMAT || format === 'digest'))
+        target.render = {
+          ...(target.render || {}),
+          agentic: strapi
+            .plugin('magic-editor-x')
+            .service('agentic')
+            .renderOptions({
+              entry: {
+                uid: target.where.entry.model,
+                documentId: target.where.entry.documentId,
+                locale: target.where.entry.locale,
+                attributes: target.where.node || null,
+              },
+              options: target.options,
+            }),
+        };
     }
     const service = strapi.plugin('magic-editor-x').service('references');
     try {

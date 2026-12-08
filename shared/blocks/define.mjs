@@ -106,6 +106,7 @@ export const RESERVED_BLOCK_NAMES = Object.freeze([
   'alignmentTune',
   'textVariant',
   'indentTune',
+  'agenticTune',
 ]);
 
 /**

@@ -59,6 +59,7 @@ docs/guides/                 astro.md, react.md, vue-nuxt.md (tested by tests/re
   code-languages.mjs         the one code language list (editor select, Prism grammars, renderer class), aliases
   templates.mjs              templates and block patterns: scope matching, insertion plan (preset filter, fixes, block limit, fresh ids), `filterSyncedForField`
   paywall.mjs                2.20: paywall cut plan (break block, first N blocks or words), teaser values, `paywall` metadata
+  agentic/                   2.21: Magic Agentic Web (MAW 1.0): constants, urls (action URL rules), money (minor units), mapping (block registry), document (renderAgentic), digest (renderDigest + `agentic`), schema (maw-1.0 JSON Schema source), discovery (negotiation, Link, JSON-LD, llms.txt, sitemap, headers, manifest), index (`magic-editor-x/agentic`)
   synced.mjs                 synced blocks: reference helpers, toggle-safe `replaceBlocks`, `expandSynced`, renderer lookup, diff refs
 admin/src/
   index.js                   custom field, settings links, translations
@@ -76,6 +77,7 @@ tests/                       unit tests (node --test), tests/integration needs a
 tests/admin/                 admin StrictMode tests (npm run test:admin): harness/ (jsdom, Strapi admin providers, fake network and socket.io), fakes/ (counting yjs and Editor.js wrappers, aliased in harness.config.mjs)
 scripts/                     server bundle, runtime check, llms-full, release plugin, cluster acceptance, soak, bench (+ bench-thresholds.json)
 docs/site/                   GitHub Pages
+examples/agentic-site/       2.21: MAW reference front end (node:http, synthetic fixtures, tests/agentic-site.test.mjs); not in the npm package
 ```
 
 ## Commands
@@ -471,6 +473,18 @@ Off until a field turns it on; without a `paywall` block and with field option `
 - GraphQL (`graphql.js`): the nexus plugin wraps the raw editor fields and the derived `Rendered`/`Resolved`/`Blocks`/`Digest` fields with a per-context gate (WeakMap) and sets the same headers on `koaContext`.
 - Search guard (`utils/paywall-filters.js`, `strapi.documents.use` in `register.js`): read actions of `api::` uids inside a Content API request (strategy not `admin`/`admin-token`) with `filters`, `sort` or `populate` filters that name a paywalled field throw `ValidationError('Invalid key <field>')` unless `filterAllowed` (entitlement with `entry: null`).
 - Admin routes, the Content Manager, history and MCP (admin tokens) are never gated. Tests: `tests/paywall.test.mjs`, host `tests/paywall-host/` (`npm run test:paywall-host`, CI job `paywall-host`).
+
+## Magic Agentic Web (MAW 1.0, 2.21)
+
+Off until `agentic.enabled` is true; without it `?mex=agent` is an invalid value (400), GraphQL has no `<field>Agent` and the digest has no `agentic` key. Golden outputs (`tests/fixtures/golden/outputs.json`, `node tests/helpers/golden-outputs.mjs --write` only for intended changes) prove every existing format is unchanged.
+
+- Document (`shared/agentic/document.mjs` `renderAgentic(value, options, internal)`): built from `buildDigest` (`shared/render/digest.mjs`) and `prepareBlocks`, so it is always after the paywall cut (teaser value or option `teaser` -> `access.status: 'locked'`, preview, `read` action to `continueUrl`; a value with a break in full output -> `unlocked`). Options: `document` (identity, cleaned by `cleanDocumentInfo`), `baseUrl`, `allowHttpLocalhost`, `actionHosts`, `publicActions`, `labels`, `now`. Never read entry attributes other than plain string/text ones for title/description (`server/src/services/agentic.js` `renderOptions`): editor fields may be gated.
+- Blocks (`mapping.mjs`): one mapper per `BLOCK_POLICIES` type (a test enforces it); unmapped/custom blocks become `custom` with their text; `registerAgenticMapping(type, fn)` output is whitelisted and URL-checked. Presentation from tune `agenticTune.presentation` only when in `TUNE_PRESENTATIONS[semantic]`; button action from `agenticTune.action`.
+- URLs (`urls.mjs` `cleanActionUrl`): https; http only for localhost/127.0.0.1/[::1] with `allowHttpLocalhost`; no credentials, control characters or backslashes; relative only against `baseUrl` (`agentic.publicUrl`); optional host allowlist (`*.example.com` = subdomains). Actions are `GET` + `requiresUserInteraction: true`; nothing is fetched server-side.
+- Money (`money.mjs`): integer minor units, precision from `Intl.NumberFormat` per ISO 4217 code, string arithmetic, `EUR 4.99` locale-neutral text.
+- Server: `utils/agentic-config.js` `agenticEnabled(strapi)` (defensive for test fakes), service `agentic` (`settings`, `renderOptions`), `render-output.js` sets `render.agentic` for `agent`/`digest`, `references.js` forwards it, `graphql.js` adds `<field>Agent` and the digest option, `register.js` adds `agent` to the `mex` query enum only when on.
+- Schema: `schema.mjs` `buildAgenticSchema()` -> `schema/maw-1.0.schema.json` (`npm run schema`, then prettier); `validateAgentic(value, 'document'|'manifest'|'feed')` uses `shared/json-schema-check.mjs`.
+- No text in any output may address AI agents (no hidden prompts). Tests: `tests/agentic.test.mjs`, `tests/agentic-site.test.mjs`, `tests/golden-outputs.test.mjs`. Guides: `docs/guides/agentic-web.md`, `docs/guides/agentic-benchmark.md` (external results stay "untested" unless observed).
 
 ## Paste, convert, migrate
 

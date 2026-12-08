@@ -270,6 +270,41 @@
           },
           "required": ["indentLevel"],
           "additionalProperties": false
+        },
+        "agenticTune": {
+          "type": "object",
+          "properties": {
+            "presentation": {
+              "type": "string",
+              "enum": [
+                "table",
+                "comparison",
+                "chart",
+                "pricing_table",
+                "timeline",
+                "list",
+                "gallery",
+                "card",
+                "action_link",
+                "text"
+              ]
+            },
+            "action": {
+              "type": "string",
+              "enum": [
+                "learn_more",
+                "visit_website",
+                "buy",
+                "book",
+                "download",
+                "contact",
+                "use_tool",
+                "subscribe",
+                "register"
+              ]
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

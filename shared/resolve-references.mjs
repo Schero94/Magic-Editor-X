@@ -26,13 +26,16 @@ import {
   escapeMarkdown,
 } from './render/index.mjs';
 import { editorToStrapiBlocks } from './convert/to-strapi-blocks.mjs';
-import { renderDigest } from './render/digest.mjs';
+import { renderDigest } from './agentic/digest.mjs';
+import { renderAgentic } from './agentic/document.mjs';
 
 /**
  * Output formats of `?mex=` (and the GraphQL `format` argument, lower-cased). 2.13: `blocks` is
  * Strapi Blocks JSON (`convert/to-strapi-blocks.mjs`; GraphQL has its own `<field>Blocks` field).
  */
 export const OUTPUT_FORMATS = Object.freeze(['html', 'text', 'markdown', 'json', 'blocks', 'digest']);
+/** 2.21: Magic Agentic Web document (`?mex=agent`), only while `agentic.enabled` is on. */
+export const AGENT_FORMAT = 'agent';
 
 const API_UID = /^api::[a-z0-9_-]{1,100}\.[a-z0-9_-]{1,100}$/;
 const DOCUMENT_ID = /^[A-Za-z0-9]{1,64}$/;
@@ -370,8 +373,8 @@ const entryOverrides = (data, format) => {
  * Renders a resolved value. Raw HTML blocks are left out (the renderers'
  * default); use the `json` format to get them.
  * @param {object|null} data - Value from `applyReferences`.
- * @param {'html'|'text'|'markdown'|'json'|'blocks'|'digest'} format - Output format.
- * @param {{ math?: Function, footnotes?: object, extensions?: boolean }} [extra] - Render options (2.4: the server passes its math renderer and a footnote id prefix; 2.13: `extensions` for `blocks`).
+ * @param {'html'|'text'|'markdown'|'json'|'blocks'|'digest'|'agent'} format - Output format.
+ * @param {{ math?: Function, footnotes?: object, extensions?: boolean, agentic?: object|false }} [extra] - Render options (2.4: the server passes its math renderer and a footnote id prefix; 2.13: `extensions` for `blocks`).
  * @returns {object|string|Array<object>|null} The value for `json`, Strapi Blocks nodes for `blocks` ([] when empty), the digest object for `digest` (2.16), a string otherwise ('' when empty).
  */
 export const renderResolved = (data, format, extra = {}) => {
@@ -379,12 +382,26 @@ export const renderResolved = (data, format, extra = {}) => {
   if (format === 'blocks')
     return data ? editorToStrapiBlocks(data, { extensions: extra.extensions === true }).blocks : [];
   // 2.16: the agent-ready digest (an object; markdown, text and the tree each get their own entry overrides).
-  if (format === 'digest')
-    return renderDigest(data, extra, {
-      markdown: { overrides: entryOverrides(data, 'markdown') },
-      text: { overrides: entryOverrides(data, 'text') },
-      tree: { overrides: entryOverrides(data, 'html') },
-    });
+  // 2.21: `extra.agentic` (render options or false) adds the `agentic` key.
+  const perFormat = () => ({
+    markdown: { overrides: entryOverrides(data, 'markdown') },
+    text: { overrides: entryOverrides(data, 'text') },
+    tree: { overrides: entryOverrides(data, 'html') },
+  });
+  if (format === 'digest') {
+    const { agentic, ...rest } = extra;
+    return renderDigest(data, agentic ? { ...rest, agentic } : rest, perFormat());
+  }
+  // 2.21: the Magic Agentic Web document (null for an empty value or a field that opted out).
+  if (format === AGENT_FORMAT) {
+    const { agentic, ...rest } = extra;
+    if (!data || agentic === false) return null;
+    return renderAgentic(
+      data,
+      { ...rest, ...(agentic && typeof agentic === 'object' ? agentic : {}) },
+      { perFormat: perFormat() }
+    );
+  }
   if (!data) return '';
   const options = { ...extra, overrides: entryOverrides(data, format) };
   if (format === 'text') return renderText(data, options);

@@ -150,7 +150,8 @@ const linkKind = (href) => {
 const isoMinutes = (minutes) => `PT${minutes}M`;
 
 /**
- * Builds the digest of a stored field value.
+ * Builds the digest of a stored field value (the core; `renderDigest` in
+ * `../agentic/digest.mjs` adds the optional 2.21 `agentic` key on top).
  * @param {unknown} value - Stored field value (or a `?mex=json` value).
  * @param {import('../../types/render').RenderOptions & { wordsPerMinute?: number }} [options] - Render options (links,
  *   media, math, overrides, ...) plus `wordsPerMinute` (default 230).
@@ -158,9 +159,9 @@ const isoMinutes = (minutes) => `PT${minutes}M`;
  *   (the server passes its per-format overrides of embedded entries).
  * @returns {import('../../types/render').MagicEditorXDigest} Digest (empty lists and zero counts for an empty value).
  */
-export const renderDigest = (value, options = {}, perFormat = {}) => {
+export const buildDigest = (value, options = {}, perFormat = {}) => {
   const base = options && typeof options === 'object' ? options : {};
-  const { wordsPerMinute: wpmOption, ...renderOptions } = base;
+  const { wordsPerMinute: wpmOption, agentic: _agentic, ...renderOptions } = base;
   const wpm =
     Number.isFinite(wpmOption) && wpmOption >= 50 && wpmOption <= 1000
       ? Math.floor(wpmOption)
