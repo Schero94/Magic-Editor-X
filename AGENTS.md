@@ -1051,4 +1051,4 @@ How to add a field tool:
 
 ## Releases
 
-Conventional commits (angular preset). A breaking change needs a `BREAKING CHANGE:` footer; `!` alone is not counted by the commit analyzer. semantic-release publishes from `main`; the hand-written `## [Unreleased]` section of CHANGELOG.md is folded into the release notes by `scripts/release-unreleased.mjs`.
+Conventional commits (angular preset). A breaking change needs a `BREAKING CHANGE:` footer; `!` alone is not counted by the commit analyzer. semantic-release publishes from `main`; the hand-written `## [Unreleased]` section of CHANGELOG.md is added to the GitHub release and the CHANGELOG entry by `scripts/release-unreleased.mjs`. Optional `### Summary` and `### Action` subsections become "What's in this release" and "Do I need to do anything?" at the top of the release; CONTRIBUTING.md, "Release notes", has the template and the rules.
