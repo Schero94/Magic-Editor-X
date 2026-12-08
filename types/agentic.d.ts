@@ -146,7 +146,9 @@ export interface MawOffer {
   termsUrl?: string;
   tax?: { included?: boolean; note?: string };
   image?: MawImage;
-  /** One-line summary (`"Price: EUR 4.99, one-time payment."`). */
+  /** 2.21: text of the offer's action link (default per billing model, for example 'Subscribe'). */
+  actionLabel?: string;
+  /** One-line summary (`"Monthly pass: EUR 4.99 per month (incl. tax)"`). */
   summary: string;
   /** Multi-line text fallback. */
   text: string;
@@ -366,3 +368,65 @@ export function buildManifest(input: {
 
 export function buildAgenticSchema(): Record<string, unknown>;
 export function validateAgentic(value: unknown, kind?: 'document' | 'manifest' | 'feed'): string[];
+
+/** 2.21: a paywall offer as a site owner writes it (config `paywall.offers`). */
+export interface MawOfferDefinition {
+  /** Lower-case letters, digits and dashes (1 to 64). */
+  id: string;
+  kind?: 'access' | 'product' | 'service';
+  title: string;
+  description?: string;
+  billingModel: MawBillingModel;
+  /** Decimal string (`'4.99'`, at most the currency's digits) or integer minor units. */
+  price?: { amount?: string; amountMinor?: number; currency: string };
+  billingInterval?: { unit: 'day' | 'week' | 'month' | 'year'; count?: number };
+  /** Checkout, subscription or registration page: https, or a site-relative path. */
+  url?: string;
+  termsUrl?: string;
+  availability?: 'available' | 'limited' | 'preorder' | 'sold_out' | 'discontinued';
+  validFrom?: string;
+  validUntil?: string;
+  publisher?: { name: string; url?: string };
+  brand?: string;
+  sku?: string;
+  tax?: { included?: boolean; note?: string };
+  image?: { url: string; alt?: string };
+  actionLabel?: string;
+}
+export interface MawOfferProblem {
+  /** Field path, for example `price.amount`. */
+  field: string;
+  /** `required`, `invalid`, `duplicate`, `before_start` or a URL problem (`protocol`, `host`, `credentials`, ...). */
+  code: string;
+}
+export function cleanOfferDefinition(
+  input: unknown,
+  rules?: { allowHttpLocalhost?: boolean; hosts?: string[] }
+): { offer: MawOfferDefinition | null; problems: MawOfferProblem[] };
+/** The offer a teaser carries (`paywall.offer`): null while scheduled, expired, sold out or discontinued. */
+export function publicOffer(
+  definition: MawOfferDefinition | null,
+  options?: { now?: number }
+): MawOffer | null;
+export function cleanPublicOffer(input: unknown): MawOffer | null;
+export function offerState(
+  offer: Pick<MawOfferDefinition, 'availability' | 'validFrom' | 'validUntil'>,
+  now?: number
+): 'active' | 'scheduled' | 'expired' | 'unavailable';
+export function offerPriceText(
+  offer: Pick<MawOffer, 'billingModel' | 'billingInterval'> & {
+    price?: { amountMinor: number; currency: string };
+  }
+): string;
+export function offerPriceLine(offer: MawOffer | null): string;
+export function offerActionType(offer: Pick<MawOffer, 'billingModel'>): MawAction['type'];
+export function accessTypeOf(offer: Pick<MawOffer, 'billingModel'> | null): string;
+export function agenticOffer(
+  offer: MawOffer,
+  urls: { baseUrl?: string; allowHttpLocalhost?: boolean; hosts?: string[] }
+): MawOffer;
+export function offerJsonLd(offer: MawOffer): Record<string, unknown>;
+export const OFFER_ID: RegExp;
+export const OFFER_KINDS: readonly ['access', 'product', 'service'];
+export const MAX_OFFERS: number;
+export const DEFAULT_OFFER_LABELS: Readonly<Record<MawBillingModel, string>>;

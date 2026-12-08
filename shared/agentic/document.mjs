@@ -26,6 +26,7 @@ import { buildDigest } from '../render/digest.mjs';
 import { PAYWALL_TYPE } from '../paywall.mjs';
 import { mapBlock, clipText, makeAction } from './mapping.mjs';
 import { cleanActionUrl, cleanBaseUrl, cleanHostList } from './urls.mjs';
+import { agenticOffer, accessTypeOf, offerActionType, offerJsonLd } from './offers.mjs';
 import { MAW_VERSION, MAW_NAME, MAW_SPEC_URL, MAX_BLOCKS, MAX_TITLE, MAX_DESCRIPTION } from './constants.mjs';
 
 /** schema.org types a host may give the document (`document.schemaType`). */
@@ -204,7 +205,7 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
   let access = { status: 'open', isAccessibleForFree: true };
   let preview = null;
   if (teaser) {
-    const resolved = internal.offers ? internal.offers(teaser, ctx) : null;
+    const resolved = internal.offers ? internal.offers(teaser, ctx) : teaserOffer(teaser, ctx);
     access = {
       status: 'locked',
       isAccessibleForFree: false,
@@ -280,7 +281,7 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     offers: dedupe(offers, (offer) => offer.id || JSON.stringify(offer)),
     actions: actionsOn ? dedupe(actions, (action) => `${action.type} ${action.url}`) : [],
     sponsorships,
-    structuredData: structuredDataOf(identity, digest, blockNodes, isPremium),
+    structuredData: structuredDataOf(identity, digest, blockNodes, isPremium, teaser ? offers : []),
     fallback,
     stats: {
       blocks: digest.stats.blocks,
@@ -291,6 +292,25 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     ...(truncated ? { truncated: true } : {}),
   };
   return doc;
+};
+
+/**
+ * Default offer resolution of a teaser (2.21): the public offer the teaser carries
+ * (`paywall.offer`), its access type and its action.
+ * @param {object} teaser - Teaser meta.
+ * @param {object} ctx - Context.
+ * @returns {{ offer?: object, accessType: string, actions: Array<object> }|null} Resolution.
+ */
+const teaserOffer = (teaser, ctx) => {
+  if (!teaser || !isPlainObject(teaser.offer)) return null;
+  const offer = agenticOffer(teaser.offer, ctx.urls);
+  const action =
+    ctx.actions && offer.url ? makeAction(offerActionType(offer), offer.actionLabel, offer.url, ctx) : null;
+  return {
+    offer,
+    accessType: accessTypeOf(offer),
+    actions: action ? [{ ...action, offerId: offer.id }] : [],
+  };
 };
 
 /**
@@ -340,7 +360,7 @@ const cleanLabels = (labels) => {
  * @param {boolean} premium - Whether the document has a paywall.
  * @returns {Array<object>} JSON-LD nodes.
  */
-const structuredDataOf = (identity, digest, blockNodes, premium) => {
+const structuredDataOf = (identity, digest, blockNodes, premium, accessOffers = []) => {
   const nodes = [];
   if (identity.title) {
     const article = {
@@ -375,6 +395,8 @@ const structuredDataOf = (identity, digest, blockNodes, premium) => {
       ...digest.structuredData.article,
     };
     if (premium && article.isAccessibleForFree === undefined) article.isAccessibleForFree = false;
+    // 2.21: how to get access (schema.org `CreativeWork.offers`).
+    if (accessOffers.length) article.offers = accessOffers.map(offerJsonLd);
     nodes.push(article);
   }
   if (digest.structuredData.faqPage) nodes.push(digest.structuredData.faqPage);

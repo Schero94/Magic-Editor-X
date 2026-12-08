@@ -16,6 +16,7 @@ import { prepareBlocks, resolveMedia, overrideFor, scalarFields, annotateHeading
 import { buildTocTree } from '../toc.mjs';
 import { sanitizeUrl } from '../sanitize-policy.mjs';
 import { CONTINUE_LABEL } from '../paywall.mjs';
+import { offerPriceLine } from '../agentic/offers.mjs';
 import { groupColumnItems } from '../columns.mjs';
 import { MATH_BLOCK_START, createFootnoteNumbers, footnoteOptions } from './math-notes.mjs';
 
@@ -658,8 +659,26 @@ const RENDERERS = {
       ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
       : '';
     const marker = escapeMarkdown(b.teaser.marker);
-    if (!href) return marker;
-    return `${marker}\n\n[${escapeMarkdown(oneLine(b.teaser.continueLabel || CONTINUE_LABEL))}](${linkUrl(href)})`;
+    // 2.21: the paywall offer, only with what the site configured (no invented price or checkout).
+    const offer = b.teaser.offer || null;
+    const parts = [marker];
+    if (offer) {
+      const priceLine = offerPriceLine(offer);
+      parts.push(
+        `**${escapeMarkdown(oneLine(offer.title))}**${priceLine ? `: ${escapeMarkdown(priceLine)}` : ''}`
+      );
+      if (offer.description) parts.push(escapeMarkdown(oneLine(offer.description)));
+      const offerHref = offer.url ? sanitizeUrl(offer.url, { schemes: ['http', 'https'] }) : '';
+      const termsHref = offer.termsUrl ? sanitizeUrl(offer.termsUrl, { schemes: ['http', 'https'] }) : '';
+      const links = [
+        offerHref ? `[${escapeMarkdown(oneLine(offer.actionLabel))}](${linkUrl(offerHref)})` : '',
+        termsHref ? `[Terms](${linkUrl(termsHref)})` : '',
+      ].filter(Boolean);
+      if (links.length) parts.push(links.join(' · '));
+    }
+    if (href)
+      parts.push(`[${escapeMarkdown(oneLine(b.teaser.continueLabel || CONTINUE_LABEL))}](${linkUrl(href)})`);
+    return parts.join('\n\n');
   },
   math: (b) => (b.data.display === false ? inlineMath(b.data.tex) : displayMath(b.data.tex)),
   // Component blocks (2.5): site-specific; nothing unless `overrides.component` returns Markdown.

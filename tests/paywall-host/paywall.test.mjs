@@ -229,11 +229,13 @@ test('REST ?mex= formats never carry the gated part', async () => {
   const full = await as('premium user', `/api/articles/${ids.gated}?mex=html`);
   assert.match(full.body.data.body, /<div class="mex-paywalled">/);
   const digest = await as('anonymous', `/api/articles/${ids.gated}?mex=digest`);
-  assert.deepEqual(digest.body.data.body.paywall, {
+  const { offer: digestOffer, ...digestPaywall } = digest.body.data.body.paywall;
+  assert.deepEqual(digestPaywall, {
     gated: true,
     preview: { blocks: 2, words: 9 },
     continueUrl: '/articles/gated',
   });
+  assert.equal(digestOffer.id, 'monthly-pass');
   assert.equal(digest.body.data.body.structuredData.article.isAccessibleForFree, false);
   assert.equal(digest.body.data.body.outline.length, 1);
   assert.equal(digest.body.data.body.links.length, 0);
@@ -245,9 +247,26 @@ test('REST ?mex= formats never carry the gated part', async () => {
     assert.equal(doc.type, 'premiumContent');
     assert.equal(doc.access.status, 'locked');
     assert.equal(doc.canonicalUrl, 'https://www.example.test/articles/gated');
-    assert.equal(doc.actions[0].url, 'https://www.example.test/articles/gated');
+    assert.equal(
+      doc.actions.find((action) => action.type === 'read').url,
+      'https://www.example.test/articles/gated'
+    );
     assert.equal(doc.title, 'Gated');
+    // 2.21: the field's default offer (config `paywall.offers`, field option `paywallOffer`).
+    assert.equal(doc.access.type, 'subscription_required');
+    assert.equal(doc.offers[0].url, 'https://www.example.test/subscribe?plan=monthly');
+    assert.equal(doc.actions[0].type, 'subscribe');
+    assert.equal(doc.structuredData[0].offers[0].price, '4.99');
     assert.match(answer.headers.get('cache-control') || '', /private/);
+  }
+  for (const who of CALLERS) {
+    const raw = await as(who, `/api/articles/${ids.gated}`);
+    assert.equal(raw.body.data.body.paywall.offer.price.text, 'EUR 4.99 per month', who);
+    assert.match((await as(who, `/api/articles/${ids.gated}?mex=html`)).body.data.body, /class="mex-offer"/);
+  }
+  for (const who of ENTITLED) {
+    const raw = await as(who, `/api/articles/${ids.gated}?mex=html`);
+    assert.doesNotMatch(raw.body.data.body, /mex-offer/, who);
   }
   const unlocked = await as('premium user', `/api/articles/${ids.gated}?mex=agent`);
   assert.equal(unlocked.body.data.body.access.status, 'unlocked');

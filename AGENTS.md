@@ -59,7 +59,7 @@ docs/guides/                 astro.md, react.md, vue-nuxt.md (tested by tests/re
   code-languages.mjs         the one code language list (editor select, Prism grammars, renderer class), aliases
   templates.mjs              templates and block patterns: scope matching, insertion plan (preset filter, fixes, block limit, fresh ids), `filterSyncedForField`
   paywall.mjs                2.20: paywall cut plan (break block, first N blocks or words), teaser values, `paywall` metadata
-  agentic/                   2.21: Magic Agentic Web (MAW 1.0): constants, urls (action URL rules), money (minor units), mapping (block registry), document (renderAgentic), digest (renderDigest + `agentic`), schema (maw-1.0 JSON Schema source), discovery (negotiation, Link, JSON-LD, llms.txt, sitemap, headers, manifest), index (`magic-editor-x/agentic`)
+  agentic/                   2.21: Magic Agentic Web (MAW 1.0): constants, urls (action URL rules), money (minor units), offers (paywall offers), mapping (block registry), document (renderAgentic), digest (renderDigest + `agentic`), schema (maw-1.0 JSON Schema source), discovery (negotiation, Link, JSON-LD, llms.txt, sitemap, headers, manifest), index (`magic-editor-x/agentic`)
   synced.mjs                 synced blocks: reference helpers, toggle-safe `replaceBlocks`, `expandSynced`, renderer lookup, diff refs
 admin/src/
   index.js                   custom field, settings links, translations
@@ -484,6 +484,7 @@ Off until `agentic.enabled` is true; without it `?mex=agent` is an invalid value
 - Money (`money.mjs`): integer minor units, precision from `Intl.NumberFormat` per ISO 4217 code, string arithmetic, `EUR 4.99` locale-neutral text.
 - Server: `utils/agentic-config.js` `agenticEnabled(strapi)` (defensive for test fakes), service `agentic` (`settings`, `renderOptions`), `render-output.js` sets `render.agentic` for `agent`/`digest`, `references.js` forwards it, `graphql.js` adds `<field>Agent` and the digest option, `register.js` adds `agent` to the `mex` query enum only when on.
 - Schema: `schema.mjs` `buildAgenticSchema()` -> `schema/maw-1.0.schema.json` (`npm run schema`, then prettier); `validateAgentic(value, 'document'|'manifest'|'feed')` uses `shared/json-schema-check.mjs`.
+- Paywall offers (`offers.mjs`): config `paywall.offers` checked by `cleanOfferDefinition` (config validator lists `paywall.offers.<i>.<field>: <code>`, never the value); paywall service `settings().offers` (Map, agentic URL rules) -> `teaserFor` adds `offers` (id -> `publicOffer`, null unless active) and `offer` (field option `paywallOffer`); `teaserValue` picks the break's `data.offer` (MARKED_BLOCKS paywall keys `['offer']`) else the default and stores `paywall.offer` (read back through `cleanPublicOffer`). Renderers: tree `div.mex-offer`, Markdown/text offer lines (`offerPriceLine`), digest `paywall.offer`; MAW: `teaserOffer` -> `agenticOffer` (absolute URLs), `access.type` (`accessTypeOf`), first action with `offerId`, Article `offers` (`offerJsonLd`). Offers never grant access.
 - No text in any output may address AI agents (no hidden prompts). Tests: `tests/agentic.test.mjs`, `tests/agentic-site.test.mjs`, `tests/golden-outputs.test.mjs`. Guides: `docs/guides/agentic-web.md`, `docs/guides/agentic-benchmark.md` (external results stay "untested" unless observed).
 
 ## Paste, convert, migrate

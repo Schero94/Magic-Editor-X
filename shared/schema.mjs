@@ -346,7 +346,15 @@ export const BLOCK_DATA_SCHEMAS = Object.freeze({
   ),
   delimiter: obj({}),
   paywall: obj(
-    { _mex: marker },
+    {
+      _mex: marker,
+      offer: {
+        ...str(64),
+        pattern: '^[a-z0-9][a-z0-9-]{0,63}$',
+        description:
+          '2.21: id of the paywall offer shown to callers without access (config `paywall.offers`).',
+      },
+    },
     ['_mex'],
     'Paywall break (2.20): the free preview ends here. Callers that are not entitled get the blocks before it.'
   ),

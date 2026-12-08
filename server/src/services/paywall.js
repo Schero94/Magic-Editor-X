@@ -8,6 +8,8 @@ const {
   CONTINUE_LABEL,
 } = require('../../../shared/paywall.mjs');
 const { renderLinkPattern } = require('../../../shared/link-pattern.mjs');
+const { cleanOfferDefinition, publicOffer, OFFER_ID } = require('../../../shared/agentic/offers.mjs');
+const { cleanHostList } = require('../../../shared/agentic/urls.mjs');
 const { createLogger } = require('../utils/logger');
 
 /**
@@ -35,7 +37,7 @@ module.exports = ({ strapi }) => {
 
   /**
    * Current settings with defaults and bounds applied.
-   * @returns {{ roles: Set<string>, apiTokens: Set<string>, isEntitled: Function|null, marker: string, continueUrl: string, continueLabel: string }} Settings.
+   * @returns {{ roles: Set<string>, apiTokens: Set<string>, isEntitled: Function|null, marker: string, continueUrl: string, continueLabel: string, offers: Map<string, object> }} Settings.
    */
   const settings = () => {
     const config = strapi.config.get('plugin::magic-editor-x.paywall') || {};
@@ -53,8 +55,38 @@ module.exports = ({ strapi }) => {
         typeof config.continueLabel === 'string' && config.continueLabel
           ? config.continueLabel
           : CONTINUE_LABEL,
+      offers: offersOf(config.offers),
     };
   };
+
+  /**
+   * 2.21: paywall offers by id (config `paywall.offers`), checked with the agentic URL rules.
+   * Offers with problems are left out (the config validator refuses them at startup).
+   * @param {unknown} list - Config value.
+   * @returns {Map<string, object>} Clean definitions.
+   */
+  const offersOf = (list) => {
+    const map = new Map();
+    if (!Array.isArray(list) || !list.length) return map;
+    const agentic = strapi.config.get('plugin::magic-editor-x.agentic') || {};
+    const rules = {
+      allowHttpLocalhost: agentic.allowHttpLocalhost === true,
+      hosts: cleanHostList(agentic.actionHosts),
+    };
+    for (const input of list) {
+      const { offer } = cleanOfferDefinition(input, rules);
+      if (offer && !map.has(offer.id)) map.set(offer.id, offer);
+    }
+    return map;
+  };
+
+  /**
+   * The public form of an offer id, or null (unknown, scheduled, expired or unavailable).
+   * @param {Map<string, object>} offers - Offers.
+   * @param {string} id - Offer id.
+   * @returns {object|null} Public offer.
+   */
+  const offerOf = (offers, id) => publicOffer(offers.get(id) || null, { now: Date.now() });
 
   /**
    * Default entitlement of a Content API caller (`ctx.state.auth`).
@@ -147,11 +179,22 @@ module.exports = ({ strapi }) => {
         touched = true;
         if (await entitled(entry, field)) return null;
         const continueUrl = continueUrlOf(current.continueUrl, entry);
+        // 2.21: the break block's offer, else the field option `paywallOffer`.
+        const defaultOffer =
+          options && typeof options.paywallOffer === 'string' && OFFER_ID.test(options.paywallOffer)
+            ? options.paywallOffer
+            : '';
         return {
           fallback,
           marker: current.marker,
           continueLabel: current.continueLabel,
           ...(continueUrl ? { continueUrl } : {}),
+          ...(current.offers.size
+            ? {
+                offers: (id) => offerOf(current.offers, id),
+                ...(defaultOffer ? { offer: defaultOffer } : {}),
+              }
+            : {}),
         };
       },
     };

@@ -5,6 +5,7 @@ const { isTimeZone } = require('../utils/time-zone');
 const { isValidLinkPattern, MAX_LINK_PATTERN_LENGTH } = require('../../../shared/link-pattern.mjs');
 const { isListablePrivateOrigin } = require('../utils/url-security');
 const { TOKEN_PATTERN, PALETTE_LIMITS } = require('../../../shared/inline-format.mjs');
+const { cleanOfferDefinition, MAX_OFFERS } = require('../../../shared/agentic/offers.mjs');
 
 /**
  * Plugin configuration (config/plugins.js -> 'magic-editor-x': { config: {...} }).
@@ -295,6 +296,14 @@ const defaults = {
     continueUrl: '',
     /** Text of the continue link in Markdown, text and HTML output. */
     continueLabel: 'Continue reading',
+    /**
+     * 2.21: offers a teaser shows (title, price in minor units or a decimal string, billing
+     * model, checkout or registration URL, terms). A break block names one with `data.offer`;
+     * the field option `paywallOffer` sets the default. Shown only while valid and available.
+     * Offers are links: nothing is charged here and access is still decided by `roles`,
+     * `apiTokens` and `isEntitled`.
+     */
+    offers: [],
   },
   agentic: {
     /**
@@ -551,6 +560,26 @@ const configSchema = z.looseObject({
         .refine((value) => !value || isValidLinkPattern(value))
         .optional(),
       continueLabel: z.string().min(1).max(100).optional(),
+      // 2.21: paywall offers; each problem names the offer index and field, never the value.
+      offers: z
+        .array(z.unknown())
+        .max(MAX_OFFERS)
+        .superRefine((list, ctx) => {
+          const ids = new Set();
+          list.forEach((input, index) => {
+            const { offer, problems } = cleanOfferDefinition(input);
+            for (const problem of problems)
+              ctx.addIssue({
+                code: 'custom',
+                path: [index, ...problem.field.split('.').filter(Boolean)],
+                message: problem.code,
+              });
+            if (offer && ids.has(offer.id))
+              ctx.addIssue({ code: 'custom', path: [index, 'id'], message: 'duplicate' });
+            if (offer) ids.add(offer.id);
+          });
+        })
+        .optional(),
     })
     .optional(),
   // 2.21: optional so an older configuration validated without the defaults merged stays valid.

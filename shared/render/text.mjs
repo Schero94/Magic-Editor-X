@@ -9,6 +9,7 @@ import { prepareBlocks, overrideFor, scalarFields, annotateHeadings } from './co
 import { buildTocTree } from '../toc.mjs';
 import { sanitizeUrl } from '../sanitize-policy.mjs';
 import { CONTINUE_LABEL } from '../paywall.mjs';
+import { offerPriceLine } from '../agentic/offers.mjs';
 import { groupColumnItems } from '../columns.mjs';
 import { footnoteOptions, createFootnoteNumbers } from './math-notes.mjs';
 
@@ -163,9 +164,26 @@ const RENDERERS = {
     const href = b.teaser.continueUrl
       ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
       : '';
-    return href
-      ? `${b.teaser.marker}\n\n${b.teaser.continueLabel || CONTINUE_LABEL}: ${href}`
-      : b.teaser.marker;
+    // 2.21: the paywall offer, only with what the site configured (no invented price or checkout).
+    const offer = b.teaser.offer || null;
+    const parts = [b.teaser.marker];
+    if (offer) {
+      const priceLine = offerPriceLine(offer);
+      const offerHref = offer.url ? sanitizeUrl(offer.url, { schemes: ['http', 'https'] }) : '';
+      const termsHref = offer.termsUrl ? sanitizeUrl(offer.termsUrl, { schemes: ['http', 'https'] }) : '';
+      parts.push(
+        [
+          priceLine ? `${offer.title}: ${priceLine}` : offer.title,
+          offer.description || '',
+          offerHref ? `${offer.actionLabel}: ${offerHref}` : '',
+          termsHref ? `Terms: ${termsHref}` : '',
+        ]
+          .filter(Boolean)
+          .join('\n')
+      );
+    }
+    if (href) parts.push(`${b.teaser.continueLabel || CONTINUE_LABEL}: ${href}`);
+    return parts.join('\n\n');
   },
   math: (b) => b.data.tex.trim(),
   // Component blocks (2.5): site-specific; nothing unless `overrides.component` returns text.

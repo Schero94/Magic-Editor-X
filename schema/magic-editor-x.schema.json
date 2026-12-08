@@ -826,7 +826,9 @@
                     }
                   },
                   {
-                    "properties": {},
+                    "properties": {
+                      "offer": {}
+                    },
                     "additionalProperties": false
                   }
                 ]
@@ -1726,6 +1728,12 @@
           "type": "integer",
           "minimum": 1,
           "description": "Built-in block marker (2.3: 1). Tells the built-in block apart from a custom block created before 2.3 under the same name."
+        },
+        "offer": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]{0,63}$",
+          "description": "2.21: id of the paywall offer shown to callers without access (config `paywall.offers`)."
         }
       },
       "required": ["_mex"],

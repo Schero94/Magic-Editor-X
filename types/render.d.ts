@@ -377,6 +377,8 @@ export interface MagicEditorXTeaserOptions {
   continueUrl?: string;
   /** Text of the link (1 to 100 characters, default 'Continue reading'). */
   continueLabel?: string;
+  /** 2.21: a public paywall offer (`publicOffer(...)` of `magic-editor-x/agentic`) shown after the marker. */
+  offer?: import('./agentic.js').MawOffer;
 }
 
 /** 2.20: the `paywall` key of a teaser value and of a teaser digest. */
@@ -386,6 +388,8 @@ export interface MagicEditorXPaywallInfo {
   preview: { blocks: number; words: number };
   continueUrl?: string;
   continueLabel?: string;
+  /** 2.21: the paywall offer (config `paywall.offers`) while it is valid and available. */
+  offer?: import('./agentic.js').MawOffer;
 }
 
 /**
