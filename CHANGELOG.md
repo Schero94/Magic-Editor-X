@@ -1,6 +1,12 @@
 # Changelog
 
-## [Unreleased]
+# [2.18.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.17.0...v2.18.0) (2026-12-08)
+
+
+### Features
+
+* **admin:** show changes of AI agents in suggestions, history and audit trail ([#74](https://github.com/Schero94/Magic-Editor-X/issues/74)) ([13e3a85](https://github.com/Schero94/Magic-Editor-X/commit/13e3a85e63b15904908b2daa2e7399fa15eb767f))
+
 
 ### Added
 
