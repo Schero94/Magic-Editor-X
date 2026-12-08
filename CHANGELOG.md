@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+* Settings > Magic Editor X > Configuration: in Spanish, French and Portuguese, field labels in the two-column number fields were cut off with an ellipsis that also hid the required marker at tablet and laptop widths. They now use shorter wording for "Maximum answer length", the sentence, paragraph and section length limits and, in French, "Minimum internal links". Browser acceptance found the problem: 8 widths from 1440 to 320, light and dark mode, in en, es, fr and pt.
+
 # [2.19.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.18.0...v2.19.0) (2026-12-08)
 
 
