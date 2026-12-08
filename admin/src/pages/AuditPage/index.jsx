@@ -492,7 +492,8 @@ const AuditPage = () => {
                 </Typography>
               </Td>
               <Td style={{ whiteSpace: 'normal' }}>
-                <Typography textColor="neutral800" style={{ overflowWrap: 'anywhere' }}>
+                {/* break-word (not anywhere): the column keeps whole words such as "suggestions" (2.17). */}
+                <Typography textColor="neutral800" style={{ overflowWrap: 'break-word' }}>
                   {changeSummary(t, item)}
                 </Typography>
               </Td>
