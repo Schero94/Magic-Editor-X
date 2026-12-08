@@ -64,6 +64,8 @@ const TRIGGERS = {
   auto: { key: 'editor.history.trigger.auto', text: 'Automatic' },
   restore: { key: 'editor.history.trigger.restore', text: 'Restored' },
   legacy: { key: 'editor.history.trigger.legacy', text: 'From 1.x' },
+  // 2.17: saved before an AI agent changed the draft through MCP (mex_edit_field).
+  agent: { key: 'editor.history.trigger.agent', text: 'Before agent edit' },
 };
 
 /**
