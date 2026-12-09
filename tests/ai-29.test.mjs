@@ -859,6 +859,8 @@ test('GET /config lists own actions without their instructions; reviews follow t
   fx.services.media = { isPrivate: async () => false };
   fx.services['link-schedule'] = { settings: () => ({ enabled: false }), status: async () => ({}) };
   fx.services.blocks = { summaries: () => [], annotationSummaries: () => [] };
+  fx.services.agentic = { enabled: () => false };
+  fx.services.paywall = { settings: () => ({ offers: new Map() }) };
   const ctx = { state: { userAbility: { can: () => true } } };
   await configController({ strapi: fx.strapi }).get(ctx);
   const ai = ctx.body.data.ai;

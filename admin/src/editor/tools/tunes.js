@@ -1,5 +1,7 @@
 import { ICONS } from './dom';
 import { ALIGNMENTS, TEXT_VARIANTS, normalizeAlignment, normalizeTextVariant } from './logic.mjs';
+import { BUTTON_ACTIONS, TUNE_PRESENTATIONS } from '../../../../shared/agentic/constants.mjs';
+import { cleanAgenticTune } from '../../../../shared/sanitize-policy.mjs';
 
 /**
  * Block tunes: alignment (`alignmentTune`, data `{ alignment }`, same as
@@ -189,5 +191,152 @@ export class CopyBlockTune {
           this.config.onCopyBlock(this.block.id);
       },
     };
+  }
+}
+
+/**
+ * 2.26: block types with a choice for AI agents and their presentation group
+ * (`TUNE_PRESENTATIONS`, applied by `shared/agentic/mapping.mjs`).
+ */
+export const AGENTIC_TUNE_GROUPS = Object.freeze({
+  table: 'table',
+  list: 'list',
+  checklist: 'list',
+  gallery: 'gallery',
+  linkTool: 'link',
+  button: 'action',
+  attaches: 'download',
+  personality: 'person',
+});
+
+/** Names of the presentations an editor can choose (every value of `TUNE_PRESENTATIONS`). */
+export const PRESENTATION_LABELS = Object.freeze({
+  table: ['tools.agentic.presentation.table', 'Table'],
+  comparison: ['tools.agentic.presentation.comparison', 'Comparison'],
+  chart: ['tools.agentic.presentation.chart', 'Chart'],
+  pricing_table: ['tools.agentic.presentation.pricingTable', 'Pricing table'],
+  timeline: ['tools.agentic.presentation.timeline', 'Timeline'],
+  list: ['tools.agentic.presentation.list', 'List'],
+  gallery: ['tools.agentic.presentation.gallery', 'Gallery'],
+  card: ['tools.agentic.presentation.card', 'Card'],
+  action_link: ['tools.agentic.presentation.actionLink', 'Link'],
+  text: ['tools.agentic.presentation.text', 'Text'],
+});
+
+/** Names of the button actions (`BUTTON_ACTIONS`). */
+export const ACTION_LABELS = Object.freeze({
+  learn_more: ['tools.agentic.action.learnMore', 'Learn more'],
+  visit_website: ['tools.agentic.action.visitWebsite', 'Visit website'],
+  buy: ['tools.agentic.action.buy', 'Buy'],
+  book: ['tools.agentic.action.book', 'Book'],
+  download: ['tools.agentic.action.download', 'Download'],
+  contact: ['tools.agentic.action.contact', 'Contact'],
+  use_tool: ['tools.agentic.action.useTool', 'Use a tool'],
+  subscribe: ['tools.agentic.action.subscribe', 'Subscribe'],
+  register: ['tools.agentic.action.register', 'Register'],
+});
+
+/**
+ * "Show to AI agents as" in the block menu (2.26, `agenticTune`): how an agent should present a
+ * table, list, gallery, link, download, person or button (`{ presentation }`), and for buttons
+ * what the action does (`{ action }`). The first choice of each list is the default and stores
+ * nothing, so the saved data of untouched blocks does not change (`{}` is the tune's default and
+ * the sanitiser drops it). Registered only while the agentic output is on; stored hints of a
+ * block are kept by Editor.js when the tune is not registered.
+ */
+export class AgenticTune {
+  static get isTune() {
+    return true;
+  }
+
+  /**
+   * @param {{ data?: unknown, config?: { t?: Function }, block?: { name?: string, dispatchChange?: Function } }} options - Editor.js tune options.
+   */
+  constructor({ data, config, block }) {
+    this.config = config || {};
+    this.block = block;
+    this.group = block && block.name ? AGENTIC_TUNE_GROUPS[block.name] : undefined;
+    this.data = cleanAgenticTune(data) || {};
+  }
+
+  /**
+   * Translates with the admin messages.
+   * @param {string} id - Message id.
+   * @param {string} fallback - English text.
+   * @param {Record<string, string>} [values] - ICU values.
+   * @returns {string} Text.
+   */
+  t(id, fallback, values) {
+    if (typeof this.config.t === 'function') return this.config.t(id, fallback, values);
+    return values
+      ? fallback.replace(/\{(\w+)\}/g, (_match, key) => (key in values ? values[key] : ''))
+      : fallback;
+  }
+
+  /**
+   * Sets or clears one key and tells Editor.js the block changed.
+   * @param {'presentation'|'action'} key - Key.
+   * @param {string} value - Value; the default clears the key.
+   * @param {string} fallback - Default of the list.
+   */
+  choose(key, value, fallback) {
+    const next = { ...this.data };
+    if (value === fallback) delete next[key];
+    else next[key] = value;
+    this.data = next;
+    if (this.block && typeof this.block.dispatchChange === 'function') this.block.dispatchChange();
+  }
+
+  /**
+   * Items of one list: the default first ("Table (default)"), then the alternatives.
+   * @param {'presentation'|'action'} key - Tune key.
+   * @param {readonly string[]} values - Choices, default first.
+   * @param {Record<string, string[]>} labels - Names.
+   * @returns {Array<object>} Popover items.
+   */
+  items(key, values, labels) {
+    const fallback = values[0];
+    const name = (value) => (labels[value] ? this.t(labels[value][0], labels[value][1]) : value);
+    return values.map((value) => ({
+      title:
+        value === fallback
+          ? this.t('tools.agentic.default', '{name} (default)', { name: name(value) })
+          : name(value),
+      name: `mex-agentic-${key}-${value}`,
+      isActive: () => (this.data[key] || fallback) === value,
+      closeOnActivate: true,
+      onActivate: () => this.choose(key, value, fallback),
+    }));
+  }
+
+  /**
+   * @returns {Array<object>} Block menu entries (none for block types without a choice).
+   */
+  render() {
+    const presentations = this.group ? TUNE_PRESENTATIONS[this.group] : null;
+    if (!presentations) return [];
+    const entries = [
+      {
+        icon: ICONS.agent,
+        title: this.t('tools.agentic.presentation', 'Show to AI agents as'),
+        name: 'mex-agentic-presentation',
+        children: { items: this.items('presentation', presentations, PRESENTATION_LABELS) },
+      },
+    ];
+    if (this.group === 'action')
+      entries.push({
+        icon: ICONS.agent,
+        title: this.t('tools.agentic.actionMenu', 'Action for AI agents'),
+        name: 'mex-agentic-action',
+        children: { items: this.items('action', BUTTON_ACTIONS, ACTION_LABELS) },
+      });
+    return entries;
+  }
+
+  /**
+   * @returns {{ presentation?: string, action?: string }} Chosen hints (`{}` when none).
+   */
+  save() {
+    return { ...this.data };
   }
 }

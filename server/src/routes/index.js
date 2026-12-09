@@ -166,6 +166,10 @@ const adminRoutes = [
   ['GET', '/agentic/analytics', 'agentic.analytics', [ACTIONS.analyticsRead]],
   // 2.26: read-only status of the agentic features (config-only options; no secrets).
   ['GET', '/agentic/status', 'agentic.status', [ACTIONS.settingsRead]],
+  // 2.26: paywall offers for the editor's picker (id, title, state) and the agent preview of the
+  // editor's current value as an anonymous reader without access gets it.
+  ['GET', '/agentic/offers', 'agentic.offerChoices', [ACTIONS.access]],
+  ['POST', '/agentic/preview', 'agentic.preview', [ACTIONS.access]],
 ].map(([method, path, handler, actions]) => ({
   method,
   path,

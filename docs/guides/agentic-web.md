@@ -76,6 +76,8 @@ module.exports = ({ env }) => ({
 
 Per field (Content-Type Builder option): `agentic: 'off'` leaves a field out (`?mex=agent` answers `null` for it); `agenticActions: false` keeps all action links out of that field's MAW output (their text stays).
 
+In the Content-Type Builder (2.27) both are checkboxes in Advanced settings > **Agent output**: "Include this field in the output for AI agents" and "Offer links as actions" (both on unless turned off). To check the result before publishing, open More tools > **Agent preview** in the field: it shows HTML, Markdown, text and the MAW JSON of the current content as an anonymous reader without access gets them (links to other entries are not resolved there).
+
 ## Read it
 
 ```http
@@ -192,6 +194,8 @@ Every built-in block has a mapping (`shared/agentic/mapping.mjs`); every semanti
 | Raw HTML, table of contents, delimiter, synced reference, component, paywall break | left out           |                                                                                                                                               |                                                              |                            |
 
 Booking, calculators and other tools are buttons with an action type (`book`, `use_tool`, `contact`, `buy`, ...): an assistant gets a described link, never executable code. Charts and comparisons are tables with the presentation `chart` or `comparison`, so their data stays readable as a table and as text.
+
+Editors set the hint in the block menu (2.27, while `agentic.enabled` is on): **Show to AI agents as** on tables (table, comparison, chart, pricing table, timeline), lists and checklists (list, timeline, comparison), galleries (gallery, card), link previews (card, link), attachments (link, card), personalities (card, text) and buttons (link, card); buttons also get **Action for AI agents** (`learn_more`, `visit_website`, `buy`, `book`, `download`, `contact`, ...). The first value is the default and stores nothing (`tunes.agenticTune`).
 
 **Presentation values are descriptive hints.** They never instruct an assistant, never force a recommendation and never try to change ranking. The receiving system decides; unknown or unsupported values degrade to the text form.
 

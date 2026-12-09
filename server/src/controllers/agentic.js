@@ -2,7 +2,15 @@
 
 const { createHash, randomBytes } = require('node:crypto');
 const { service } = require('./helpers');
-const { z, errors, parseOrThrow } = require('../utils/validation');
+const {
+  z,
+  errors,
+  parseOrThrow,
+  apiUidSchema,
+  documentIdSchema,
+  fieldPathSchema,
+  localeSchema,
+} = require('../utils/validation');
 const { createRateLimiter } = require('../utils/rate-limit');
 const { crawlerOf, KNOWN_CRAWLERS } = require('../../../shared/agentic/crawlers.mjs');
 const { OFFER_ID } = require('../../../shared/agentic/offers.mjs');
@@ -50,6 +58,27 @@ const analyticsSchema = z.strictObject({ days: z.coerce.number().int().min(1).ma
 
 /** `GET /agentic/status` takes no query parameters (2.26). */
 const emptyQuerySchema = z.strictObject({});
+
+/** Most blocks an agent preview renders (2.26); the body parser bounds the request size too. */
+const MAX_PREVIEW_BLOCKS = 5000;
+
+/**
+ * `POST /agentic/preview` body (2.26): the field, the editor's current value and the plain form
+ * values of the entry (title, description, slug, dates) the outputs may name. Unknown keys fail.
+ */
+const previewSchema = z.strictObject({
+  uid: apiUidSchema,
+  field: fieldPathSchema,
+  documentId: documentIdSchema.optional(),
+  locale: localeSchema.nullish(),
+  value: z.looseObject({
+    blocks: z.array(z.looseObject({ type: z.string().min(1).max(64) })).max(MAX_PREVIEW_BLOCKS),
+  }),
+  attributes: z
+    .record(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,79}$/), z.unknown())
+    .refine((record) => Object.keys(record).length <= 200, { message: 'Too many attributes' })
+    .optional(),
+});
 
 /**
  * Rate-limit key of a client: a salted hash of `ctx.ip` (IPv6 /64). `ctx.ip` honours
@@ -288,6 +317,38 @@ module.exports = ({ strapi }) => {
     async status(ctx) {
       parseOrThrow(emptyQuerySchema, ctx.query || {});
       ctx.body = { data: service(strapi, 'agentic-status').status() };
+    },
+
+    /**
+     * @route GET /magic-editor-x/agentic/offers
+     * @auth admin; plugin::magic-editor-x.access
+     * @access The configured paywall offers for the break block's picker and the field option
+     *   (2.26): id, title and state only (no price, URL or terms).
+     * @throws {errors.ValidationError} For any query parameter.
+     */
+    async offerChoices(ctx) {
+      parseOrThrow(emptyQuerySchema, ctx.query || {});
+      ctx.body = { data: service(strapi, 'agentic-editor').offers() };
+    },
+
+    /**
+     * @route POST /magic-editor-x/agentic/preview
+     * @auth admin; plugin::magic-editor-x.access
+     * @access Content Manager read access to the document, locale and field (`access.checkField`);
+     *   for an entry that is not saved yet, read or create permission on the type and field. The
+     *   output is rendered from the posted value for an anonymous reader without access (2.26):
+     *   paywall cut, no reference to another entry or file resolved.
+     * @throws {errors.ValidationError} For an invalid body.
+     * @throws {errors.NotFoundError} When the field cannot be read.
+     */
+    async preview(ctx) {
+      const body = parseOrThrow(previewSchema, ctx.request.body || {});
+      ctx.body = {
+        data: await service(strapi, 'agentic-editor').preview({
+          userAbility: ctx.state.userAbility,
+          ...body,
+        }),
+      };
     },
   };
 };

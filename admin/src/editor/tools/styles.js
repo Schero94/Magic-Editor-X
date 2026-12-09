@@ -1413,6 +1413,25 @@ export const editorStyles = css`
       overflow-wrap: anywhere;
     }
 
+    /* 2.26: the "Offer shown to readers" select below the hint */
+    .mex-paywall__offer {
+      width: min(100%, 36rem);
+      margin: ${s(3)} auto 0;
+      text-align: start;
+    }
+
+    /* neutral800: warning700 is 4.42:1 on the light editor background (AA needs 4.5:1). */
+    .mex-paywall__offer-note {
+      margin: 0;
+      color: ${c('neutral800')};
+      font-size: ${f(1)};
+      overflow-wrap: anywhere;
+
+      &:empty {
+        display: none;
+      }
+    }
+
     /* 2.23: sponsored content (disclosure badge, state line, short form, more options) */
     .mex-sponsored-tool {
       border: 1px solid ${c('neutral200')};
@@ -1435,7 +1454,8 @@ export const editorStyles = css`
       padding: ${s(1)} ${s(2)};
       border-radius: ${radius};
       background: ${c('warning100')};
-      color: ${c('warning700')};
+      /* 2.26: neutral800, warning700 on warning100 is 4.03:1 in the light theme. */
+      color: ${c('neutral800')};
       font-size: ${f(1)};
       font-weight: 600;
       overflow-wrap: anywhere;

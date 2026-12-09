@@ -70,5 +70,21 @@
   "field.options.paywall.blocks": "Break, else the first blocks",
   "field.options.paywall.words": "Break, else the first words",
   "field.options.paywallPreview.label": "Free preview without a break",
-  "field.options.paywallPreview.description": "How many blocks or words entries without a break show. Empty: 3 blocks or 150 words."
+  "field.options.paywallPreview.description": "How many blocks or words entries without a break show. Empty: 3 blocks or 150 words.",
+  "field.options.paywallOffer.clear": "No default offer",
+  "field.options.paywallOffer.placeholder": "No default offer",
+  "field.options.paywallOffer.loadError": "The offers could not be loaded.",
+  "field.options.paywallOffer.none": "No offers yet. Add them to paywall.offers in config/plugins.js (see Settings > AI & Agentic Web).",
+  "field.options.paywallOffer.inactive": "Readers see no offer while this one is not active. Choose another offer or clear the field.",
+  "field.options.paywallOffer.scheduled": "{title} (scheduled)",
+  "field.options.paywallOffer.expired": "{title} (expired)",
+  "field.options.paywallOffer.unavailable": "{title} (not available)",
+  "field.options.paywallOffer.unknown": "{title} (not configured)",
+  "field.options.paywallOffer.label": "Default offer",
+  "field.options.paywallOffer.description": "Shown with the free preview, for example a subscription with its price and link. A paywall break can pick another offer.",
+  "field.options.agentic.section": "Agent output",
+  "field.options.agentic.label": "Include this field in the output for AI agents",
+  "field.options.agentic.description": "Used when the agentic output is turned on in config/plugins.js (?mex=agent). Turn it off for internal notes.",
+  "field.options.agenticActions.label": "Offer links as actions",
+  "field.options.agenticActions.description": "Buttons, offers and downloads become actions an agent can suggest to its user. Off: they stay plain text."
 }

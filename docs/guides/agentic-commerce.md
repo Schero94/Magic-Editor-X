@@ -66,8 +66,8 @@ Strapi refuses to start with an invalid offer and names the offer index and fiel
 
 ## Choose the offer of an article
 
-1. **Per break block**: `data.offer` of the Paywall break (`{ "type": "paywall", "data": { "_mex": 1, "offer": "monthly-pass" } }`). The editor's block settings get a picker in a later release; until then write it through the API or the JSON field.
-2. **Per field**: the field option `paywallOffer` (`"options": { "paywall": "break", "paywallOffer": "monthly-pass" }` in the content-type schema). It covers values without an offer on their break and fallback cuts (`blocks`, `words`).
+1. **Per break block**: `data.offer` of the Paywall break (`{ "type": "paywall", "data": { "_mex": 1, "offer": "monthly-pass" } }`). Since 2.27 the block has an **Offer shown to readers** select in the editor (where `paywall.offers` has offers); scheduled, expired, sold-out and unknown offers are marked there.
+2. **Per field**: the field option `paywallOffer` (`"options": { "paywall": "break", "paywallOffer": "monthly-pass" }` in the content-type schema). In the Content-Type Builder (2.27): Advanced settings > Paywall and free preview > **Default offer**. It covers values without an offer on their break and fallback cuts (`blocks`, `words`).
 
 ## What callers get
 
@@ -106,6 +106,6 @@ A [Sponsored content](sponsored-content.md) block (2.23) can show one advertiser
 
 ## Limitations
 
-- Offers live in `config/plugins.js` for now; the settings page and the block picker follow.
+- Offers live in `config/plugins.js` (they carry prices, terms and checkout URLs; the editor only picks one by id). Settings > Magic Editor X > AI & Agentic Web shows which offers are active, scheduled or expired.
 - One offer per teaser.
 - No assistant is known to act on offers in the MAW document or `Offer` markup on paywalled articles; see [agentic-benchmark.md](agentic-benchmark.md).

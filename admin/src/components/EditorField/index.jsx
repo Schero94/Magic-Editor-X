@@ -37,7 +37,7 @@ import {
 } from '@strapi/icons';
 import { useAuth, useNotification, useStrapiApp } from '@strapi/strapi/admin';
 import { useFetchClient } from '../../utils/fetch-client';
-import { ArrowRight, Lightbulb, ListSearch, Pencil } from '@strapi/icons';
+import { ArrowRight, Earth, Lightbulb, ListSearch, Pencil } from '@strapi/icons';
 import styled, { createGlobalStyle, useTheme } from 'styled-components';
 import { buildTools, disposeTools, editorI18n, createUndoManager, createDragDrop } from '../../editor/tools';
 import { editorStyles } from '../../editor/tools/styles';
@@ -114,6 +114,8 @@ import { ReuseDialog } from './ReuseDialog';
 import { Download, Upload } from '@strapi/icons';
 import { ImportDialog } from './ImportDialog';
 import { ExportDialog } from './ExportDialog';
+import { AgentPreviewDialog } from './AgentPreviewDialog';
+import { loadOffers } from '../../editor/offers-store';
 import { planReuseInsertion, spliceReuse } from '../../../../shared/reuse.mjs';
 import { createMarkdownShortcuts } from '../../editor/markdown-shortcuts';
 import { MentionTool, createMentionKeys } from '../../editor/tools/mention';
@@ -341,6 +343,26 @@ const PanelSlot = styled(Box)`
 `;
 
 /** Settings page that explains the CSP sources (registered in admin/src/index.js). */
+/** 2.27: offers of a site without `paywall.offers` (no request). */
+const noOffers = () => Promise.resolve([]);
+
+/**
+ * 2.27: `buildTools` options of the agentic layer: the block menu's hints for AI agents (while the
+ * agentic output is on) and the paywall break's offer select (offers load once per page).
+ * @param {object|null} config - Editor configuration (`GET /config`).
+ * @returns {{ agentic?: boolean, offerCount?: number, loadOffers?: Function }} Options.
+ */
+const agenticToolOptions = (config) => {
+  const agentic = config && config.agentic;
+  if (!agentic) return {};
+  const offerCount = Number.isInteger(agentic.offers) ? agentic.offers : 0;
+  return {
+    agentic: agentic.enabled === true,
+    offerCount,
+    loadOffers: offerCount > 0 ? loadOffers : noOffers,
+  };
+};
+
 const SETTINGS_PATH = '/settings/magic-editor-x/configuration';
 const TEMPLATES_PATH = '/settings/magic-editor-x/templates';
 
@@ -702,6 +724,8 @@ const EditorFieldBody = ({
   // 2.11 "Import file" and "Export file" (More tools > Import and export).
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
+  // 2.27 "Agent preview" (More tools > View).
+  const [agentViewOpen, setAgentViewOpen] = useState(false);
   const [importHasContent, setImportHasContent] = useState(false);
   // 2.13: the field has the image tool (its preset allows images) when the import dialog opens.
   const [importImages, setImportImages] = useState(false);
@@ -1669,6 +1693,8 @@ const EditorFieldBody = ({
       onCopyBlock: (blockId) => copyBlockRef.current && copyBlockRef.current(blockId),
       // 2.5: extra inline formatting the field turns on (off by default).
       ...inlineExtrasRef.current,
+      // 2.26: block menu hints for AI agents and the paywall break's offer select.
+      ...agenticToolOptions(config),
     });
     const toolNames = new Set(Object.keys(tools));
     toolNamesRef.current = toolNames;
@@ -3616,6 +3642,12 @@ const EditorFieldBody = ({
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusToolsMenu()));
   }, [focusToolsMenu]);
 
+  /** 2.26: closes "Agent preview" and returns focus to the More tools menu. */
+  const closeAgentView = useCallback(() => {
+    setAgentViewOpen(false);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusToolsMenu()));
+  }, [focusToolsMenu]);
+
   /** "Save as pattern" from the block selection bar (template managers). */
   const saveSelection = useCallback(async (ids) => {
     const editor = editorRef.current;
@@ -3873,6 +3905,22 @@ const EditorFieldBody = ({
       movesFocus: true,
       onSelect: () => togglePreview(true),
     },
+    // 2.26: what readers without access, search engines and AI agents get (HTML, Markdown, text,
+    // MAW JSON). Shown where the agentic output is on or the field has a paywall.
+    {
+      id: 'agentView',
+      group: 'view',
+      order: 1.5,
+      label: t('editor.toolbar.agentView', 'Agent preview'),
+      description: t('editor.toolbar.agentView.description', 'What readers without access and AI agents get'),
+      icon: <Earth />,
+      movesFocus: true,
+      visible: Boolean(
+        target.uid && config && config.agentic && (config.agentic.enabled === true || preset.paywall)
+      ),
+      disabled: !ready,
+      onSelect: () => setAgentViewOpen(true),
+    },
     {
       id: 'focus',
       group: 'view',
@@ -3998,6 +4046,7 @@ const EditorFieldBody = ({
                 isDark: () => darkRef.current,
                 componentBlocks: allowedComponents,
                 mountComponent,
+                ...agenticToolOptions(config),
               }}
               preset={preset}
               direction={direction}
@@ -4606,6 +4655,16 @@ const EditorFieldBody = ({
           dir={direction}
           onExported={(message) => toggleNotification({ type: 'success', message })}
           onClose={closeExport}
+        />
+      ) : null}
+      {agentViewOpen ? (
+        <AgentPreviewDialog
+          t={t}
+          readContent={readExportContent}
+          post={post}
+          target={target}
+          field={target.field}
+          onClose={closeAgentView}
         />
       ) : null}
       {footnoteEdit ? (

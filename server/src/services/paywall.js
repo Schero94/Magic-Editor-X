@@ -136,6 +136,33 @@ module.exports = ({ strapi }) => {
   };
 
   /**
+   * Teaser settings of a gated value for a caller who is not entitled: marker, continue link and
+   * (2.21) the offers of the break blocks, else the field option `paywallOffer`.
+   * @param {ReturnType<typeof settings>} current - Settings.
+   * @param {{ fallback: object, options?: object, entry: { uid: string|null, documentId: string|null, locale: string|null, attributes: object|null } }} input - Fallback cut, field options and entry.
+   * @returns {object} Settings for `teaserValue` and the renderers.
+   */
+  const teaserSettings = (current, { fallback, options, entry }) => {
+    const continueUrl = continueUrlOf(current.continueUrl, entry);
+    const defaultOffer =
+      options && typeof options.paywallOffer === 'string' && OFFER_ID.test(options.paywallOffer)
+        ? options.paywallOffer
+        : '';
+    return {
+      fallback,
+      marker: current.marker,
+      continueLabel: current.continueLabel,
+      ...(continueUrl ? { continueUrl } : {}),
+      ...(current.offers.size
+        ? {
+            offers: (id) => offerOf(current.offers, id),
+            ...(defaultOffer ? { offer: defaultOffer } : {}),
+          }
+        : {}),
+    };
+  };
+
+  /**
    * Creates the gate of one request. `teaserFor` answers null when the caller may read the value
    * as it is (no break, no fallback cut, or entitled), else the teaser settings for
    * `teaserValue` and the renderers.
@@ -178,24 +205,7 @@ module.exports = ({ strapi }) => {
         if (!isGatedValue(value, fallback)) return null;
         touched = true;
         if (await entitled(entry, field)) return null;
-        const continueUrl = continueUrlOf(current.continueUrl, entry);
-        // 2.21: the break block's offer, else the field option `paywallOffer`.
-        const defaultOffer =
-          options && typeof options.paywallOffer === 'string' && OFFER_ID.test(options.paywallOffer)
-            ? options.paywallOffer
-            : '';
-        return {
-          fallback,
-          marker: current.marker,
-          continueLabel: current.continueLabel,
-          ...(continueUrl ? { continueUrl } : {}),
-          ...(current.offers.size
-            ? {
-                offers: (id) => offerOf(current.offers, id),
-                ...(defaultOffer ? { offer: defaultOffer } : {}),
-              }
-            : {}),
-        };
+        return teaserSettings(current, { fallback, options, entry });
       },
     };
   };
@@ -223,11 +233,26 @@ module.exports = ({ strapi }) => {
     }
   };
 
+  /**
+   * 2.26 agent preview: the teaser settings of a value for an anonymous reader without access
+   * (no Content API auth, so `roles` and `apiTokens` never match). `isEntitled` is not asked: the
+   * preview has no reader request to pass it, so it always shows the cut a reader without access
+   * gets. Null when the value is not gated.
+   * @param {{ value: unknown, options?: object, entry: { uid: string|null, documentId: string|null, locale: string|null, attributes: object|null } }} input - Value, field options and entry.
+   * @returns {object|null} Teaser settings or null.
+   */
+  const anonymousTeaser = ({ value, options, entry }) => {
+    const fallback = paywallFallbackOf(options);
+    if (!isGatedValue(value, fallback)) return null;
+    return teaserSettings(settings(), { fallback, options, entry });
+  };
+
   return {
     settings,
     defaultEntitled,
     filterAllowed,
     createGate,
+    anonymousTeaser,
     continueUrlOf,
     /**
      * The teaser of a value (re-exported for the REST raw output and GraphQL raw fields).

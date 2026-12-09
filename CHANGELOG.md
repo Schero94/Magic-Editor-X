@@ -1,5 +1,36 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+In the editor, editors now see and set the agentic options where they write: More tools > **Agent preview** shows a field as an anonymous reader, a search engine or an AI agent gets it (HTML, Markdown, text, MAW JSON, with the paywall cut); the Paywall break block gets an offer select; tables, lists, galleries, links, attachments, people and buttons get **Show to AI agents as** in their block menu (buttons also an action type); and the Content-Type Builder gets **Default offer** and an **Agent output** section for the field options `paywallOffer`, `agentic` and `agenticActions`.
+
+### Action
+
+Nothing is required. The new editor options appear only where they apply (Agent preview where the agentic output is on or the field has a paywall, the offer select where `paywall.offers` has offers, the agent hints while `agentic.enabled` is on); blocks and fields you do not touch keep exactly the data they had. Editors need the plugin's "Access" permission plus Content Manager read on the field for the Agent preview.
+
+### Added
+
+- More tools > Agent preview (2.27, shown where the agentic output is on or the field has a paywall): HTML, Markdown, text and the MAW JSON of the field's current content (unsaved changes included) as an anonymous reader without access gets it, each with a Copy button; marked "Anonymous reader view" and "Paywall applied" when the paywall cut it.
+- Paywall break block: an "Offer shown to readers" select where `paywall.offers` has offers (the field default or one offer; scheduled, expired, sold-out and unknown offers are marked with what readers get instead). A stored offer is kept as before.
+- Block menu "Show to AI agents as" for tables, lists, checklists, galleries, link previews, attachments, personalities and buttons, and "Action for AI agents" for buttons, while `agentic.enabled` is on. The first choice is the default and stores nothing, so blocks you do not touch keep exactly the data they had.
+- Content-Type Builder: "Default offer" (`paywallOffer`) in "Paywall and free preview", and a new "Agent output" section with "Include this field in the output for AI agents" (`agentic`) and "Offer links as actions" (`agenticActions`); fields created before show what the server does (both on unless turned off).
+- Admin routes `GET /magic-editor-x/agentic/offers` and `POST /magic-editor-x/agentic/preview` (both `access`), and `GET /magic-editor-x/config` reports `agentic: { enabled, offers }` (the number of offers).
+
+### Fixed
+
+- The Sponsored block's disclosure badge in the editor (2.23) is readable in the light theme: its text was 4.03:1 on the badge background and is 11:1 now (WCAG AA needs 4.5:1).
+
+### Security
+
+- The agent preview renders only the value the editor sends, after a Content Manager read check on the document and field (read or create on the type for an entry that is not saved yet); it never asks `isEntitled`, resolves no link to another entry or file, and reads only plain text, slug and date form values. The offer list returns id, title and state, never prices, URLs or terms.
+
+### Tests
+
+- `tests/agentic-editor.test.mjs`: both routes and their RBAC action, the offer list without prices or URLs, the preview's paywall cut with an `isEntitled` hook that would let everyone in, no reference lookups, the MAW output only while enabled and not for fields that opted out, the Content Manager checks (saved and new entries, plugin types, fields that are not editor fields), the strict and bounded body, and the `agentic` key of `GET /config`. `tests/admin/agentic-editor.test.jsx` in React StrictMode with the real Editor.js: the break's offer select (states, unknown id, failed load, read-only), the agent hints (labels for every choice, the default stores nothing, buttons, registration only while enabled, presets keep the tune), the Content-Type Builder inputs (one offer request, server defaults), and Agent preview (one request, every tab, hidden when not useful, Try again).
+- Browser acceptance of both parts on the packed plugin (every screen at eight widths from 1440 to 320 px, light and dark, five languages; error states, keyboard, a restricted role): `docs/acceptance/2026-12-09-v2.26-agentic-admin.md`.
+
 # [2.26.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.25.0...v2.26.0) (2026-12-09)
 
 ### What's in this release

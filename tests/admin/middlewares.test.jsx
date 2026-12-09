@@ -92,7 +92,11 @@ test('register and bootstrap add the entries and leave no global listeners or ti
     ]
   );
   assert.equal(app.recorded.panels.length, 1);
-  assert.equal(app.recorded.ctbInputs.length, 1);
+  // The component blocks input, and since 2.26 the default offer select and the agent output checkbox.
+  assert.deepEqual(
+    app.recorded.ctbInputs.map((entry) => entry.id),
+    ['magic-editor-x-allowed-components', 'magic-editor-x-paywall-offer', 'magic-editor-x-agentic-switch']
+  );
   assert.deepEqual(leftovers(before), []);
 });
 

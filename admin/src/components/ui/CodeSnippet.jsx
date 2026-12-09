@@ -8,12 +8,14 @@ import { useT } from './useT';
 /**
  * Scrollable, keyboard-focusable code block. Colours and sizes come from the
  * theme so it follows light and dark mode; long lines scroll inside the block
- * instead of widening the page.
+ * instead of widening the page. `$maxHeight` (a theme space index) bounds tall
+ * output, `$wrap` wraps long lines (plain text).
  */
 export const CodeBlock = styled.pre`
   margin: 0;
   max-width: 100%;
-  overflow-x: auto;
+  max-height: ${({ theme, $maxHeight }) => ($maxHeight ? `calc(${theme.spaces[10]} * ${$maxHeight})` : 'none')};
+  overflow: auto;
   padding: ${({ theme }) => theme.spaces[4]};
   border: 1px solid ${({ theme }) => theme.colors.neutral200};
   border-radius: ${({ theme }) => theme.borderRadius};
@@ -22,7 +24,8 @@ export const CodeBlock = styled.pre`
   font-family: 'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace;
   font-size: ${({ theme }) => theme.fontSizes[1]};
   line-height: 1.6;
-  white-space: pre;
+  white-space: ${({ $wrap }) => ($wrap ? 'pre-wrap' : 'pre')};
+  overflow-wrap: ${({ $wrap }) => ($wrap ? 'anywhere' : 'normal')};
 
   &:focus-visible {
     outline: 2px solid ${({ theme }) => theme.colors.primary600};
@@ -52,9 +55,11 @@ export const selectText = (node) => {
  * @param {string} props.code - Text to show and copy.
  * @param {string} props.label - Visible label (names the block and the button).
  * @param {string} [props.testId] - `data-testid` of the code block.
+ * @param {number} [props.maxHeight] - Highest height in `theme.spaces[10]` steps (scrolls beyond).
+ * @param {boolean} [props.wrap] - Wrap long lines.
  * @returns {JSX.Element} Snippet.
  */
-export const CodeSnippet = ({ code, label, testId }) => {
+export const CodeSnippet = ({ code, label, testId, maxHeight, wrap }) => {
   const t = useT();
   const { copy } = useClipboard();
   const { toggleNotification } = useNotification();
@@ -96,7 +101,14 @@ export const CodeSnippet = ({ code, label, testId }) => {
           {t('settings.snippet.copy', 'Copy')}
         </Button>
       </Flex>
-      <CodeBlock ref={ref} tabIndex={0} aria-labelledby={labelId} data-testid={testId}>
+      <CodeBlock
+        ref={ref}
+        tabIndex={0}
+        aria-labelledby={labelId}
+        data-testid={testId}
+        $maxHeight={maxHeight}
+        $wrap={wrap}
+      >
         <code>{code}</code>
       </CodeBlock>
     </Flex>
