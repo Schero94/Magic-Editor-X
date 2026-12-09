@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useIntl } from 'react-intl';
 import { Box, Button, Checkbox, Flex, Modal, Radio, Typography } from '@strapi/design-system';
+import { WarningCircle } from '@strapi/icons';
 import { compareOrigins, provenanceLabel } from '../../../../shared/provenance.mjs';
 import { TouchModalContent } from '../ui/touch';
 
@@ -113,17 +114,24 @@ export const ProvenanceDialog = ({ t, record, label, locale, readOnly, onApply, 
               </Flex>
             ) : null}
             {lowering ? (
-              <Typography
-                variant="pi"
-                textColor="warning600"
+              <Box
+                padding={3}
+                background="warning100"
+                hasRadius
+                borderColor="warning200"
                 role="status"
                 data-testid="mex-provenance-lowering"
               >
-                {t(
-                  'editor.provenance.lowering',
-                  'You are lowering the label. Do this only when no AI-generated text remains in this field.'
-                )}
-              </Typography>
+                <Flex gap={2} alignItems="flex-start">
+                  <WarningCircle fill="warning600" aria-hidden focusable={false} />
+                  <Typography variant="pi" textColor="neutral800">
+                    {t(
+                      'editor.provenance.lowering',
+                      'You are lowering the label. Do this only when no AI-generated text remains in this field.'
+                    )}
+                  </Typography>
+                </Flex>
+              </Box>
             ) : null}
             <Box background="neutral100" padding={3} hasRadius>
               <Flex direction="column" alignItems="stretch" gap={1}>
