@@ -10,6 +10,16 @@ Read this first:
 - **Your public HTML stays the source of truth.** Assistants that browse the web read ordinary pages. Every fact that matters (text, images, prices, availability, paywall notices, action links, sponsorship labels) must be visible in the server-rendered HTML. MAW, Markdown, plain text and JSON-LD are additional copies of the same facts, never different or hidden ones.
 - **Nothing is required from the end user or from you towards AI providers.** No MCP server, browser extension, plugin or registration. Optional provider integrations can come later; the core works through the open web.
 
+## How agents find your content
+
+Magic Editor X does not index, crawl or submit anything. There is no Magic Editor X search index, vector database, registry or ping service, and no AI provider is notified when you publish. Agents find your content the same way people do, through the open web:
+
+1. **Search finds the page.** Web-enabled assistants (ChatGPT search, Claude web search, Perplexity, Gemini and others) look up a search index, run by a search engine or by the provider's own crawler, and get your page's URL back. Whether and how quickly that happens depends on ordinary search engine indexing: the page must be public, linked, allowed in `robots.txt` and listed in your sitemap. No crawler, no search result, no agent visit.
+2. **The agent reads the page it found.** This is where Magic Editor X helps: server-rendered HTML with the full facts, Schema.org JSON-LD, the paywall teaser and its offer, and, on request, Markdown, plain text or the MAW document of the same content (`Accept` negotiation, `Link` headers, `rel="alternate"` links).
+3. **Optional site-wide hints.** `sitemap.xml` helps search engines index pages sooner. `llms.txt` is read by some tools and ignored by others. `/.well-known/mex-agentic.json` and the feeds are an experimental Magic Editor X convention that no assistant is known to look for.
+
+In short: search engines decide whether an agent finds a page; Magic Editor X decides how well the agent understands it once it is there. To check step 1, search for the page in a normal search engine and look at its crawl reports (for example Google Search Console or Bing Webmaster Tools). Setup for steps 2 and 3: [Discovery on your public site](#discovery-on-your-public-site).
+
 ## Priorities
 
 | Priority | Layer                     | Where                                     | What Magic Editor X gives you                                 |
