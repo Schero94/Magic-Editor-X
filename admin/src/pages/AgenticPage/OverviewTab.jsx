@@ -168,7 +168,8 @@ const StateBadge = ({ t, state }) => {
     );
   if (state === 'attention')
     return (
-      <Badge backgroundColor="warning100" textColor="warning700">
+      // warning700 on warning100 is 4.03:1 in the light theme; neutral800 keeps AA in both themes.
+      <Badge backgroundColor="warning100" textColor="neutral800">
         {t('settings.agentic.state.attention', 'Check setup')}
       </Badge>
     );
