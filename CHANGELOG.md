@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased]
+
+Release type: patch (`fix(deps)`). No breaking change.
+
+### Summary
+
+The editor's runtime dependencies move to their newest patch and minor releases. This includes the fflate unzip hang fix and the DOMPurify 3.5.1 hardening. Magic Editor X is now tested against Strapi 5.66.0 with Design System 2.5.0.
+
+### Action
+
+Nothing to do. `npm update magic-editor-x` installs the newer dependencies along with the plugin.
+
+### Changed
+
+* Raised the floors of these runtime dependencies to the versions CI tests:
+  * `@editorjs/paragraph` ^2.11.7 → ^2.11.9
+  * `dompurify` ^3.5.0 → ^3.5.1: `WHOLE_DOCUMENT` fixes and hardening for `IN_PLACE`
+  * `fflate` ^0.8.3 → ^0.8.4: fixes a hang in `unzip`/`unzipSync` and checks inputs against the DEFLATE bound
+  * `marked` ^18.2.1 → ^18.4.1
+  * `temml` ^0.14.0 → ^0.14.1: math rendering fixes
+* `open-graph-scraper` is held on 6.13.x: the range narrows from ^6.13.0 to ~6.13.0. Version 6.14.0 moved to undici 8 and declares `engines.node >=22.19.0`, but Magic Editor X supports Node 22.12. A fresh install on Node 22.12 to 22.18 would otherwise get a version that refuses that Node, which `tests/engines.test.mjs` caught. Dependabot ignores 6.14 and later until the plugin raises its Node floor.
+* Kept pins:
+  * `@editorjs/embed` stays on `~2.7.7`, because 2.8.0 still declares `engines.node >=24` (checked 2026-12-09).
+  * `@editorjs/paragraph` stays on 2.x, because 3.0.0 is still only on the `next` tag.
+  * The `tar` overrides stay on 7.x, because Strapi 5.66.0 still pins tar 7.5.22.
+* `peerDependencies` are unchanged.
+* Development and CI now run on Strapi 5.66.0, with Users & Permissions, GraphQL and `@strapi/utils` 5.66.0, and on `@strapi/design-system`/`@strapi/icons` 2.5.0, which Strapi 5.66.0 ships. The only component change in Design System 2.4 and 2.5 is to `Alert`: its close button now renders only with `onClose`. The editor's alerts without a close action no longer show a close button that did nothing. These are in the audit, custom blocks, migration and templates screens. Nothing else in the admin changes.
+* Strapi 5.66 refuses to discard the draft of a document that was never published. The Content Manager does not offer that action for such a document. When it is called anyway (Document Service or API), Strapi returns a `ValidationError` instead of deleting the document. The discard middleware of Magic Editor X passes that error through unchanged.
+* Development tooling updates: `@modelcontextprotocol/client` 2.5.0, `eslint-config-prettier` 10.2.0, `globals` 17.15.0, `playwright` 1.65.2, `prettier` 3.10.2, `styled-components` 6.7.0 and `vue` 3.5.47.
+
+### Removed
+
+* Removed three scoped overrides that Strapi 5.66.0 made redundant:
+  * `@strapi/content-manager` → `dompurify`: Strapi now pins 3.5.0.
+  * `@strapi/data-transfer` → `ws`: Strapi now pins 8.23.0.
+  * `@microsoft/api-extractor` → `minimatch`: `~11.0.9` resolves to the fixed 11.0.12.
+* The `engine.io-client` → `ws`, `tar`, `glob`, `rimraf`, `@apollo/server`, `@graphql-tools/utils` and remaining `minimatch` overrides stay.
+
 # [2.30.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.29.0...v2.30.0) (2026-12-09)
 
 ### What's in this release
