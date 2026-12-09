@@ -481,3 +481,23 @@ export const OFFER_ID: RegExp;
 export const OFFER_KINDS: readonly ['access', 'product', 'service'];
 export const MAX_OFFERS: number;
 export const DEFAULT_OFFER_LABELS: Readonly<Record<MawBillingModel, string>>;
+/** 2.24: known crawlers (`User-Agent` product tokens), used only for counting in the agentic analytics. */
+export const KNOWN_CRAWLERS: ReadonlyArray<{ name: string; token: string }>;
+/** 2.24: the known crawler named by a `User-Agent` header (short name), or null. */
+export function crawlerOf(userAgent: unknown): string | null;
+/** 2.24: a page of `GET /api/magic-editor-x/agentic/feeds/offers` or `/feeds/sponsored`. */
+export interface MawFeed {
+  schemaVersion: '1.0';
+  type: 'offerFeed' | 'sponsoredFeed';
+  spec: { name: string; url: string; status: 'experimental' };
+  generatedAt: string;
+  disclosure?: string;
+  page?: { number: number; size: number; total: number; pages: number };
+  /** `MawOffer` items (offer feed) or `MawSponsoredBlock` items with `source` (sponsored feed). */
+  items: Array<
+    | MawOffer
+    | (MawSponsoredBlock & {
+        source: { contentType: string; id?: string; locale?: string; url?: string; field: string };
+      })
+  >;
+}

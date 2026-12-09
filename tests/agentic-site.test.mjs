@@ -8,10 +8,19 @@ import * as render from '../shared/render/index.mjs';
 import { createSite } from '../examples/agentic-site/site.mjs';
 
 const BASE = 'https://www.example.test';
-const { entries } = JSON.parse(
+const { entries, offers } = JSON.parse(
   readFileSync(new URL('../examples/agentic-site/fixtures/articles.json', import.meta.url), 'utf8')
 );
-const { handle } = createSite({ agentic, render, entries, baseUrl: BASE });
+const events = [];
+const { handle } = createSite({
+  agentic,
+  render,
+  entries,
+  offers,
+  baseUrl: BASE,
+  onEvent: (event) => events.push(event),
+  now: () => Date.parse('2026-12-01T12:00:00Z'),
+});
 const get = (url, accept) => handle({ method: 'GET', url, headers: accept ? { accept } : {} });
 
 test('every fixture article produces a valid MAW document', () => {
@@ -91,4 +100,68 @@ test('discovery files, unknown routes and methods', () => {
   assert.equal(get('/articles/missing').status, 404);
   assert.equal(get('/articles/../etc/passwd').status, 404);
   assert.equal(handle({ method: 'POST', url: '/articles/harbour-history', headers: {} }).status, 405);
+});
+
+test('2.24: calculator, booking and sponsored blocks map to actions; the ended campaign is gone', () => {
+  const doc = JSON.parse(get('/articles/harbour-pass.agent.json').body);
+  assert.deepEqual(agentic.validateAgentic(doc), []);
+  assert.deepEqual(
+    doc.actions.filter((action) => !action.sponsored).map((action) => [action.type, action.url]),
+    [
+      ['use_tool', `${BASE}/tools/fare-calculator`],
+      ['book', `${BASE}/berths/book`],
+    ]
+  );
+  assert.deepEqual(
+    doc.sponsorships.map((item) => item.campaignId),
+    ['ferry-app-2026']
+  );
+  assert.equal(doc.fallback.actionUrl, `${BASE}/tools/fare-calculator`, 'a sponsored link is never primary');
+  const html = get('/articles/harbour-pass').body;
+  assert.match(html, /rel="sponsored noopener"/);
+  assert.match(html, /<strong>Sponsored<\/strong>/);
+  assert.doesNotMatch(html, /Last year's promotion/);
+  assert.match(get('/articles/harbour-pass.md').body, /\*\*Sponsored\*\* · Example Ferry App/);
+});
+
+test('2.24: offer and sponsored feeds are valid, public and disclosed; the manifest lists them', () => {
+  const offerFeed = JSON.parse(get('/feeds/offers.json').body);
+  assert.deepEqual(agentic.validateAgentic(offerFeed, 'feed'), []);
+  assert.deepEqual(
+    offerFeed.items.map((offer) => [offer.id, offer.url]),
+    [['harbour-pass', `${BASE}/passes/day`]]
+  );
+  const sponsoredFeed = JSON.parse(get('/feeds/sponsored.json').body);
+  assert.deepEqual(agentic.validateAgentic(sponsoredFeed, 'feed'), []);
+  assert.deepEqual(
+    sponsoredFeed.items.map((item) => [
+      item.sponsorship.campaignId,
+      item.sponsorship.disclosure,
+      item.source.url,
+    ]),
+    [['ferry-app-2026', 'Sponsored', `${BASE}/articles/harbour-pass`]]
+  );
+  assert.doesNotMatch(get('/feeds/sponsored.json').body, /old-ferry-promo|full walk-through/);
+  const manifest = JSON.parse(get('/.well-known/mex-agentic.json').body);
+  assert.deepEqual(agentic.validateAgentic(manifest, 'manifest'), []);
+  assert.equal(manifest.feeds.sponsored, `${BASE}/feeds/sponsored.json`);
+  assert.equal(manifest.policies.advertising, `${BASE}/advertising`);
+});
+
+test('2.24: click routes count known targets only and never redirect anywhere else', () => {
+  events.length = 0;
+  const ad = get('/go/sponsored/ferry-app-2026');
+  assert.equal(ad.status, 302);
+  assert.equal(ad.headers.location, 'https://ferry-app.example.test/download');
+  assert.equal(ad.headers['cache-control'], 'no-store');
+  const offer = get('/go/offer/harbour-pass');
+  assert.equal(offer.headers.location, `${BASE}/passes/day`);
+  assert.equal(get('/go/sponsored/old-ferry-promo').status, 404);
+  assert.equal(get('/go/sponsored/https:evil.example').status, 404);
+  assert.equal(get('/go/offer/unknown').status, 404);
+  assert.equal(handle({ method: 'HEAD', url: '/go/offer/harbour-pass', headers: {} }).status, 302);
+  assert.deepEqual(events, [
+    { type: 'sponsored_click', campaign: 'ferry-app-2026' },
+    { type: 'offer_click', offer: 'harbour-pass' },
+  ]);
 });

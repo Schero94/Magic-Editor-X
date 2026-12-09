@@ -362,6 +362,157 @@ const manifest = buildManifest({
 
 `robots.txt`, your CDN and your firewall decide which crawlers may fetch what. Magic Editor X never changes them. Never grant content or access because of a `User-Agent` string: it is trivial to fake.
 
+## Feeds, manifest and analytics
+
+2.24. Three optional, read-only server features. Each is **off by default** and also needs `agentic.enabled`.
+
+```js
+// config/plugins.js
+module.exports = ({ env }) => ({
+  'magic-editor-x': {
+    config: {
+      agentic: {
+        enabled: true,
+        publicUrl: 'https://www.example.com',
+        manifest: {
+          enabled: true,
+          siteName: 'Example Publishing',
+          markdown: '{path}.md',
+          agent: '{path}.agent.json',
+          llmsTxt: '/llms.txt',
+          sitemap: '/sitemap.xml',
+          policies: { advertising: '/advertising', terms: '/terms' },
+          disclosure: 'Sponsored content is marked as advertising.',
+        },
+        feeds: {
+          offers: { enabled: true },
+          sponsored: { enabled: true, sources: [{ uid: 'api::article.article' }] },
+          pageSize: 20,
+          maxAge: 300,
+          rateLimit: { max: 60, windowSeconds: 60 },
+        },
+        analytics: { enabled: true, retentionDays: 90 },
+      },
+    },
+  },
+});
+```
+
+| Route                                                    | Answer                                                                                                                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/magic-editor-x/agentic/manifest`               | The site manifest (`buildManifest`), with the feed URLs when the feeds are on.                                                                         |
+| `GET /api/magic-editor-x/agentic/feeds/offers?page=1`    | `offerFeed`: the available `paywall.offers` as MAW offers.                                                                                             |
+| `GET /api/magic-editor-x/agentic/feeds/sponsored?page=1` | `sponsoredFeed`: active `sponsoredContent` blocks, each with `source { contentType, id, locale, url, field }`.                                         |
+| `POST /api/magic-editor-x/agentic/events`                | Click beacon (analytics): `{ "type": "offer_click", "offer": "<id>" }` or `{ "type": "sponsored_click", "campaign": "<campaignId>" }`; 204.            |
+| `POST /api/magic-editor-x/agentic/conversions`           | Server-side report (analytics, API token only): `{ "type": "conversion" \| "payment_completed", "offer"?: "<id>", "campaign"?: "<campaignId>" }`; 204. |
+| `GET /magic-editor-x/agentic/analytics?days=30`          | Admin route, RBAC `plugin::magic-editor-x.analytics.read`: daily counters, totals, crawlers, per-offer and per-campaign clicks and conversions.        |
+
+A switch that is off answers 404. Feeds are paginated (`page`, 1 to 1000; `page: { number, size, total, pages }` in the answer) and validate against the MAW schema (`validateAgentic(feed, 'feed')`).
+
+### What the feeds contain
+
+Only what an anonymous reader of your Content API may read:
+
+- **Offers:** `paywall.offers` that are available now (not scheduled, ended or sold out), with absolute URLs. Paywall roles, tokens and the `isEntitled` hook never appear.
+- **Sponsored:** published entries (Draft & Publish) of the content types in `feeds.sponsored.sources` whose `find` permission is granted to the users-permissions **Public** role; without users-permissions nothing is listed. Only top-level Magic Editor X fields that are not `private` and not opted out with `agentic: 'off'` are read, in the default locale, newest first (`scanLimit` entries per type). Every value is cut at its paywall break or field fallback **before** anything is read, so a campaign placed after the break never appears, whoever asks. Only active campaigns (status, start and end) are listed; every item carries `sponsorship.paid: true` and its disclosure; budgets, targeting and billing do not exist in the data.
+
+### Caching and rate limits
+
+Every answer has `Cache-Control: public, max-age=<feeds.maxAge>`, a strong `ETag`, and answers `304 Not Modified` to a matching `If-None-Match`. The sponsored scan is cached in each Strapi process for `maxAge` seconds (at least 30). Browsers' `fetch` adds `Cache-Control: no-cache` to a request that sets `If-None-Match` itself (Fetch standard), and such a request always gets the full answer; let your proxy or CDN revalidate instead.
+
+The public routes allow `feeds.rateLimit.max` requests per client and window in each process, then answer `429` with `Retry-After`. The client is `ctx.ip`; behind a reverse proxy or CDN set Strapi's `server.proxy` (`config/server.js`, see the Strapi server configuration docs) so it reads `X-Forwarded-For` from your proxy only. The limiter keeps a salted hash of the address in memory, never the address, and stores nothing.
+
+### `/.well-known/mex-agentic.json` on your site
+
+Strapi serves the manifest under its own API path; publish it at your public origin with a proxy route. The manifest's URLs point at your public site (`agentic.publicUrl`) and the feeds at Strapi's `server.absoluteUrl` (or proxy those as well).
+
+Next.js (App Router):
+
+```js
+// app/.well-known/mex-agentic.json/route.js
+export const revalidate = 300;
+
+export async function GET() {
+  const res = await fetch(`${process.env.STRAPI_URL}/api/magic-editor-x/agentic/manifest`, {
+    next: { revalidate: 300 },
+  });
+  if (!res.ok) return new Response('Not found\n', { status: 404 });
+  return new Response(await res.text(), {
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=300' },
+  });
+}
+```
+
+Nuxt (Nitro):
+
+```js
+// server/routes/.well-known/mex-agentic.json.get.js
+export default defineCachedEventHandler(
+  async (event) => {
+    const { strapiUrl } = useRuntimeConfig(event);
+    return $fetch(`${strapiUrl}/api/magic-editor-x/agentic/manifest`);
+  },
+  { maxAge: 300 }
+);
+```
+
+Plain server (nginx):
+
+```nginx
+location = /.well-known/mex-agentic.json {
+  proxy_pass https://cms.example.com/api/magic-editor-x/agentic/manifest;
+  proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+}
+```
+
+### Counting clicks and conversions
+
+Analytics keeps **aggregate counters only**: one number per UTC day and kind, kept `retentionDays` days in the plugin's counter table. No IP address, user agent, cookie, token, user id, URL or content is stored, and nothing is logged.
+
+| Kind                                                               | Counted when                                                                                                                                                                                                                                                           |
+| ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `agent_request`, `markdown_request`                                | A Content API read with `?mex=agent` / `?mex=markdown` answers 200.                                                                                                                                                                                                    |
+| `manifest_request`, `offer_feed_request`, `sponsored_feed_request` | The manifest or a feed answers (200 or 304).                                                                                                                                                                                                                           |
+| `crawler_request` (by crawler name)                                | Any of the above, or a Content API read of an `api::` type, comes from a known crawler (`KNOWN_CRAWLERS` in `magic-editor-x/agentic`, matched in the `User-Agent`). The list is used only for counting, never to allow or block anyone, and a user agent can be faked. |
+| `offer_click`, `sponsored_click`                                   | Your site reports a click (beacon or click route). Only known offers and active campaigns get a per-id count.                                                                                                                                                          |
+| `conversion`, `payment_completed`                                  | Your **server** reports it with an API token (for example from your payment provider's webhook).                                                                                                                                                                       |
+
+Never treat a request as an impression or a retrieval as a purchase: an agent that reads a feed has seen nothing and bought nothing.
+
+Click route on your server (counts, then redirects to a known target only; never an open redirect):
+
+```js
+// app/go/sponsored/[campaign]/route.js (Next.js)
+export async function GET(_request, { params }) {
+  const { campaign } = await params;
+  const feed = await fetch(`${process.env.STRAPI_URL}/api/magic-editor-x/agentic/feeds/sponsored`).then((r) =>
+    r.json()
+  );
+  const item = feed.items.find((entry) => entry.sponsorship.campaignId === campaign);
+  if (!item || !item.url) return new Response('Not found\n', { status: 404 });
+  await fetch(`${process.env.STRAPI_URL}/api/magic-editor-x/agentic/events`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ type: 'sponsored_click', campaign }),
+  });
+  return Response.redirect(item.url, 302);
+}
+```
+
+Or a beacon from the page: `navigator.sendBeacon(url, new Blob([JSON.stringify({ type: 'offer_click', offer: 'monthly-pass' })], { type: 'application/json' }))`. A beacon from browsers counts per visitor IP towards the rate limit; a server route counts per server, so raise `rateLimit.max` for busy sites or send clicks from the browser.
+
+Conversion from your server:
+
+```bash
+curl -X POST "$STRAPI_URL/api/magic-editor-x/agentic/conversions" \
+  -H "Authorization: Bearer $STRAPI_CONVERSION_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"type":"payment_completed","offer":"monthly-pass"}'
+```
+
+Use a custom API token with only the action `plugin::magic-editor-x.agentic.conversion` (Settings > API Tokens > Magic-editor-x), or a full-access token. users-permissions users get 403. Read the numbers in the admin with `GET /magic-editor-x/agentic/analytics?days=30` (`plugin::magic-editor-x.analytics.read`); a settings screen comes in a later release.
+
+The demo site ([`examples/agentic-site`](../../examples/agentic-site/README.md)) has an offer, a sponsored item, a calculator, a booking button, both feeds and click routes.
+
 ## Security
 
 - **Authorization before serialization.** MAW is built from the value after the paywall; callers without access get the locked document of the teaser (preview blocks, the offer, the continue link) and nothing after the break. Admin routes, the Content Manager and MCP are unchanged.
@@ -406,7 +557,8 @@ Structured data never describes something that is not visible on the page. Valid
 - No guarantee that any assistant retrieves, trusts, cites or renders anything; MAW is a description, not an integration.
 - English fallback labels by default (`options.labels` in `renderAgentic`); prices in fallbacks are locale-neutral (`EUR 4.99`).
 - Component blocks and raw HTML are left out (the site renders them).
+- 2.24 feeds: the sponsored feed reads the default locale and top-level fields only (not components or dynamic zones) and scans at most `scanLimit` entries per type; rate limits and caches are per Strapi process.
 
 ## Migration
 
-Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes.
+Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else.

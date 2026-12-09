@@ -330,6 +330,64 @@ const defaults = {
     publisher: { name: '', url: '' },
     /** schema.org type of the article node: Article, NewsArticle, BlogPosting, WebPage, TechArticle or Report. */
     schemaType: 'Article',
+    /**
+     * 2.24: the site manifest at `GET /api/magic-editor-x/agentic/manifest` (public, read-only).
+     * Off by default; needs `enabled` and `publicUrl`. Proxy it from your front end to
+     * `/.well-known/mex-agentic.json`. It lists only public representations and feed URLs.
+     */
+    manifest: {
+      enabled: false,
+      /** Site name in the manifest (plain text). */
+      siteName: '',
+      /** URL template of the Markdown version of a page, with `{path}` (for example `{path}.md`). */
+      markdown: '',
+      /** URL template of the MAW JSON of a page, with `{path}` (for example `{path}.agent.json`). */
+      agent: '',
+      /** Public `llms.txt` and sitemap URLs (absolute or site-relative). */
+      llmsTxt: '',
+      sitemap: '',
+      /** Public policy pages (absolute or site-relative). */
+      policies: { advertising: '', contact: '', terms: '' },
+      /** One-line advertising disclosure of the site (plain text). */
+      disclosure: '',
+    },
+    /**
+     * 2.24: public feeds (read-only, anonymous view only: never past a paywall cut). Off by default.
+     * `offers`: the available `paywall.offers`. `sponsored`: active sponsored blocks of published
+     * entries of the content types in `sources` (top-level Magic Editor X fields; the type's `find`
+     * must be granted to the users-permissions Public role).
+     */
+    feeds: {
+      offers: { enabled: false },
+      sponsored: {
+        enabled: false,
+        /** `[{ uid: 'api::article.article' }]` (at most 10 content types). */
+        sources: [],
+        /** Newest published entries scanned per source (1 to 500). */
+        scanLimit: 200,
+      },
+      /** Items per page (1 to 100). */
+      pageSize: 20,
+      /** `Cache-Control: public, max-age` of feeds and the manifest, in seconds (0 to 86400). */
+      maxAge: 300,
+      /**
+       * Requests per client per window to the public manifest, feed and click routes, counted in
+       * this process. The client is `ctx.ip`: set `server.proxy` when Strapi runs behind a proxy.
+       */
+      rateLimit: { max: 60, windowSeconds: 60 },
+    },
+    /**
+     * 2.24: aggregate counters (per day and kind): agent, Markdown, manifest and feed requests,
+     * requests by known crawlers, offer and sponsored clicks, and conversions reported by your
+     * server. No IPs, user agents, cookies or user ids are stored. Off by default.
+     */
+    analytics: {
+      enabled: false,
+      /** Days the daily counters are kept (1 to 730). */
+      retentionDays: 90,
+      /** Accept anonymous click beacons at `POST /api/magic-editor-x/agentic/events`. */
+      clicks: true,
+    },
   },
   reuse: {
     /**
@@ -343,6 +401,11 @@ const defaults = {
 };
 
 const positiveInt = (max) => z.number().int().min(1).max(max);
+/** 2.24: manifest URL template: empty, or a path with `{path}` (checked again by `buildManifest`). */
+const urlTemplate = z
+  .string()
+  .max(200)
+  .refine((value) => !value || (/^\/?[A-Za-z0-9._~\-/{}]{0,200}$/.test(value) && value.includes('{path}')));
 
 const HEX_COLOR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 const hexColor = z.string().regex(HEX_COLOR);
@@ -598,6 +661,55 @@ const configSchema = z.looseObject({
         .optional(),
       schemaType: z
         .enum(['Article', 'NewsArticle', 'BlogPosting', 'WebPage', 'TechArticle', 'Report'])
+        .optional(),
+      // 2.24: manifest, feeds and analytics (all optional, all off by default).
+      manifest: z
+        .looseObject({
+          enabled: z.boolean().optional(),
+          siteName: z.string().max(300).optional(),
+          markdown: urlTemplate.optional(),
+          agent: urlTemplate.optional(),
+          llmsTxt: z.string().max(2048).optional(),
+          sitemap: z.string().max(2048).optional(),
+          policies: z
+            .looseObject({
+              advertising: z.string().max(2048).optional(),
+              contact: z.string().max(2048).optional(),
+              terms: z.string().max(2048).optional(),
+            })
+            .optional(),
+          disclosure: z.string().max(500).optional(),
+        })
+        .optional(),
+      feeds: z
+        .looseObject({
+          offers: z.looseObject({ enabled: z.boolean().optional() }).optional(),
+          sponsored: z
+            .looseObject({
+              enabled: z.boolean().optional(),
+              sources: z
+                .array(z.looseObject({ uid: z.string().regex(/^api::[a-z0-9-]+\.[a-z0-9-]+$/) }))
+                .max(10)
+                .optional(),
+              scanLimit: positiveInt(500).optional(),
+            })
+            .optional(),
+          pageSize: positiveInt(100).optional(),
+          maxAge: z.number().int().min(0).max(86400).optional(),
+          rateLimit: z
+            .looseObject({
+              max: positiveInt(10000).optional(),
+              windowSeconds: positiveInt(3600).optional(),
+            })
+            .optional(),
+        })
+        .optional(),
+      analytics: z
+        .looseObject({
+          enabled: z.boolean().optional(),
+          retentionDays: positiveInt(730).optional(),
+          clicks: z.boolean().optional(),
+        })
         .optional(),
     })
     .optional(),

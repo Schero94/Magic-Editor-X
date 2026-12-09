@@ -8,7 +8,7 @@ const UPLOAD_CREATE = 'plugin::upload.assets.create';
  * Admin API routes (served at /magic-editor-x/...). Every route requires an
  * authenticated admin and the listed RBAC actions; handlers add entry-level
  * Content Manager checks where a route touches a document.
- * The plugin exposes no Content API routes.
+ * Content API routes (2.24) are listed in `contentApiRoutes` below.
  */
 const adminRoutes = [
   ['GET', '/config', 'config.get', [ACTIONS.access]],
@@ -162,6 +162,8 @@ const adminRoutes = [
   ['GET', '/migration/jobs/:id', 'migration.job', [ACTIONS.migrate]],
   ['POST', '/migration/jobs/:id/next', 'migration.next', [ACTIONS.migrate]],
   ['POST', '/migration/jobs/:id/cancel', 'migration.cancel', [ACTIONS.migrate]],
+  // 2.24: aggregate agentic analytics (counters per day and kind).
+  ['GET', '/agentic/analytics', 'agentic.analytics', [ACTIONS.analyticsRead]],
 ].map(([method, path, handler, actions]) => ({
   method,
   path,
@@ -169,7 +171,22 @@ const adminRoutes = [
   config: { policies: requireActions(...actions) },
 }));
 
+/**
+ * 2.24 Content API routes (served at /api/magic-editor-x/...), each off (404) until its switch in
+ * `agentic` is on. The manifest, the feeds and the click beacon are public (`auth: false`): they
+ * return only what an anonymous reader may see (or count a click) and are rate limited per client.
+ * Conversions need an API token (`auth: {}`: full-access, or custom with the action
+ * `plugin::magic-editor-x.agentic.conversion`); the handler refuses users-permissions users.
+ */
+const contentApiRoutes = [
+  ['GET', '/agentic/manifest', 'agentic.manifest', false],
+  ['GET', '/agentic/feeds/offers', 'agentic.offers', false],
+  ['GET', '/agentic/feeds/sponsored', 'agentic.sponsored', false],
+  ['POST', '/agentic/events', 'agentic.event', false],
+  ['POST', '/agentic/conversions', 'agentic.conversion', {}],
+].map(([method, path, handler, auth]) => ({ method, path, handler, config: { auth } }));
+
 module.exports = {
   admin: { type: 'admin', routes: adminRoutes },
-  'content-api': { type: 'content-api', routes: [] },
+  'content-api': { type: 'content-api', routes: contentApiRoutes },
 };

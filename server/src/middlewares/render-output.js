@@ -5,6 +5,7 @@ const { OUTPUT_FORMATS, AGENT_FORMAT } = require('../../../shared/resolve-refere
 const { walkOutput, routeContentType, pluginRouteContentType } = require('../utils/output-walk');
 const { createLogger } = require('../utils/logger');
 const { agenticEnabled } = require('../utils/agentic-config');
+const { crawlerOf } = require('../../../shared/agentic/crawlers.mjs');
 
 /**
  * Content API output transform (`?mex=html|text|markdown|json|blocks|digest`, 2.21 `agent`).
@@ -123,6 +124,25 @@ const middleware = (_config, { strapi }) => {
     }
   };
 
+  /**
+   * 2.24: counts an agent or Markdown read and a read by a known crawler (analytics on). Only the
+   * kind and the crawler's short name are counted; the `User-Agent` itself is never kept.
+   * @param {object} ctx - Koa context.
+   * @param {string|null} format - `mex` value of the request.
+   */
+  const countRead = (ctx, format) => {
+    try {
+      const counter = strapi.plugin('magic-editor-x').service('agentic-analytics');
+      if (!counter.settings().enabled) return;
+      if (format === AGENT_FORMAT) counter.count('agent_request');
+      else if (format === 'markdown') counter.count('markdown_request');
+      const crawler = crawlerOf(typeof ctx.get === 'function' ? ctx.get('user-agent') : '');
+      if (crawler) counter.count('crawler_request', crawler);
+    } catch {
+      // Counting never changes a response.
+    }
+  };
+
   return async (ctx, next) => {
     const query = ctx.query || {};
     const prefix = restPrefix(strapi);
@@ -177,6 +197,8 @@ const middleware = (_config, { strapi }) => {
         });
       }
     }
+    // 2.24: aggregate counters (agentic.analytics, off by default): the kind only, never the caller.
+    if (ctx.method === 'GET' && ctx.status === 200) countRead(ctx, wantsOutput ? format : null);
     // 2.20: the paywall applies to every Content API response that returns entries (also writes).
     const ok = wantsOutput ? ctx.status === 200 : ctx.status === 200 || ctx.status === 201;
     if (!ok || !ctx.body || typeof ctx.body !== 'object' || !('data' in ctx.body)) return;

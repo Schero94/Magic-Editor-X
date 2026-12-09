@@ -95,14 +95,38 @@ const isPlainObject = (value) =>
   value !== null && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype;
 
 /**
- * One line of plain text: control characters and runs of whitespace become one space, bounded.
+ * One line of plain text: HTML-like tags are removed (2.24), control characters and runs of
+ * whitespace become one space, bounded.
  * @param {unknown} value - Candidate.
  * @param {number} max - Longest length.
  * @returns {string} Text or ''.
  */
+/** HTML-like tags (`<b>`, `</a>`, `<img ...>`, `<!-- -->`); `<` followed by a digit or space stays. */
+const TAG = /<[a-z!/?][^<>]{0,2000}>/gi;
+
+/**
+ * Plain text without HTML-like tags (2.24): sponsored fields are plain text everywhere, so markup
+ * pasted into them is removed instead of being passed on to agents and feeds.
+ * @param {unknown} value - Candidate.
+ * @param {number} max - Longest length.
+ * @returns {string} Text or '' (line breaks kept).
+ */
+export const sponsoredText = (value, max) => {
+  if (typeof value !== 'string') return '';
+  const text = value
+    .slice(0, max * 2 + 4000)
+    .replace(TAG, '')
+    // eslint-disable-next-line no-control-regex -- control characters (but line breaks) are dropped
+    .replace(/[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g, ' ')
+    .trim();
+  return text.length > max ? text.slice(0, max).trimEnd() : text;
+};
+
 export const sponsoredLine = (value, max) => {
   if (typeof value !== 'string') return '';
   const text = value
+    .slice(0, max * 2 + 4000)
+    .replace(TAG, '')
     // eslint-disable-next-line no-control-regex -- control characters never belong in a disclosure
     .replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')
     .replace(/\s+/g, ' ')

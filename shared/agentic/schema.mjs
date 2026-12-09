@@ -343,6 +343,16 @@ export const buildAgenticSchema = () => ({
         spec: ref('spec'),
         generatedAt: ref('date'),
         disclosure: str(500),
+        // 2.24: pagination of the server feeds (`?page=`).
+        page: obj(
+          {
+            number: { type: 'integer', minimum: 1, maximum: 1000 },
+            size: { type: 'integer', minimum: 1, maximum: 500 },
+            total: { type: 'integer', minimum: 0 },
+            pages: { type: 'integer', minimum: 1 },
+          },
+          ['number', 'size', 'total', 'pages']
+        ),
         items: list({ type: 'object' }, 500),
       },
       ['schemaVersion', 'type', 'spec', 'generatedAt', 'items']

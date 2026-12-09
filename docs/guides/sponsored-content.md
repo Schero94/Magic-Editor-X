@@ -117,11 +117,15 @@ The document also lists the block in `sponsorships`. A sponsored link is never t
 
 Agentic URL rules apply: landing, terms, image and advertiser URLs must be https (http only for localhost with `agentic.allowHttpLocalhost`); site-relative paths need `agentic.publicUrl`; with `agentic.actionHosts` set, links to other hosts are left out, while the disclosure stays.
 
+## Feed and click counts
+
+2.24: with `agentic.feeds.sponsored` on, `GET /api/magic-editor-x/agentic/feeds/sponsored` lists the active sponsored blocks of published entries (only the content types in `sources` whose `find` the Public role has, never after a paywall break), each with its disclosure and the page it is on. With `agentic.analytics` on, count clicks through a click route on your site or a beacon (`{ "type": "sponsored_click", "campaign": "<campaignId>" }` to `POST /api/magic-editor-x/agentic/events`) and conversions from your server with an API token. Counts are numbers per day and campaign: no impressions, no visitor data. Setup and examples: [agentic-web.md](agentic-web.md#feeds-manifest-and-analytics).
+
 ## Security and privacy
 
-- All text fields are plain text: HTML is escaped in HTML and Markdown output, control characters are removed, lengths are bounded.
+- All text fields are plain text: HTML-like tags are removed (2.24), anything else is escaped in HTML and Markdown output, control characters are removed, lengths are bounded.
 - URLs pass the shared URL rules: `http`, `https` or site-relative only; `javascript:`, `data:`, protocol-relative (`//host`, `/\host`) and URLs with credentials are dropped. The MAW document additionally applies `cleanActionUrl` (https, optional host allowlist).
-- Nothing is fetched on the server. Links are written as configured; there is no redirect endpoint.
+- Nothing is fetched on the server. Links are written as configured; the plugin has no redirect endpoint (a click route, if you want one, lives on your site and redirects only to campaigns from the feed).
 - Overrides (`overrides.sponsored` in the renderers) replace the HTML. If you write one, keep the disclosure visible and `rel="sponsored"` on links.
 - With `sanitizeOnSave: false` (not the default) the stored value is not cleaned on save; the renderers still drop unknown keys, but the raw field returns what was stored.
 

@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic data. The paywalled body is what Strapi sends to a reader without access (the teaser).",
+  "note": "Synthetic data. The paywalled body is what Strapi sends to a reader without access (the teaser). `offers` mirrors `paywall.offers`; the second sponsored block of harbour-pass has ended and never renders.",
   "entries": [
     {
       "slug": "harbour-history",
@@ -218,6 +218,115 @@
           "continueUrl": "/articles/container-logistics",
           "continueLabel": "Continue reading"
         }
+      }
+    },
+    {
+      "slug": "harbour-pass",
+      "title": "Getting around the harbour",
+      "summary": "Ferries, fares, berths and a day pass.",
+      "locale": "en",
+      "publishedAt": "2026-11-20T09:00:00.000Z",
+      "updatedAt": "2026-11-21T09:00:00.000Z",
+      "body": {
+        "time": 1764547200000,
+        "version": "2.31.7",
+        "blocks": [
+          {
+            "id": "g1",
+            "type": "paragraph",
+            "data": {
+              "text": "Three ferry lines cross the harbour every twenty minutes."
+            }
+          },
+          {
+            "id": "g2",
+            "type": "button",
+            "tunes": {
+              "agenticTune": {
+                "action": "use_tool"
+              }
+            },
+            "data": {
+              "text": "Open the fare calculator",
+              "link": "/tools/fare-calculator",
+              "style": "secondary"
+            }
+          },
+          {
+            "id": "g3",
+            "type": "button",
+            "tunes": {
+              "agenticTune": {
+                "action": "book"
+              }
+            },
+            "data": {
+              "text": "Book a berth",
+              "link": "/berths/book",
+              "style": "primary"
+            }
+          },
+          {
+            "id": "g4",
+            "type": "sponsored",
+            "data": {
+              "_mex": 1,
+              "campaignId": "ferry-app-2026",
+              "advertiser": "Example Ferry App",
+              "advertiserUrl": "https://ferry-app.example.test",
+              "disclosure": "Sponsored",
+              "headline": "Tickets on your phone",
+              "description": "Buy ferry tickets in the app and skip the queue.",
+              "product": "Example Ferry App",
+              "url": "https://ferry-app.example.test/download",
+              "cta": "Get the app",
+              "language": "en",
+              "categories": ["travel"],
+              "topics": ["ferry tickets"],
+              "startsAt": "2026-01-01T00:00:00Z",
+              "endsAt": "2099-12-31T23:59:59Z",
+              "status": "active",
+              "affiliate": false,
+              "affiliateDisclosure": "",
+              "termsUrl": "",
+              "sponsor": ""
+            }
+          },
+          {
+            "id": "g5",
+            "type": "sponsored",
+            "data": {
+              "_mex": 1,
+              "campaignId": "old-ferry-promo",
+              "advertiser": "Example Ferry App",
+              "disclosure": "Sponsored",
+              "headline": "Last year's promotion",
+              "url": "https://ferry-app.example.test/old",
+              "cta": "Learn more",
+              "startsAt": "2025-01-01T00:00:00Z",
+              "endsAt": "2025-12-31T23:59:59Z",
+              "status": "active"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "offers": [
+    {
+      "id": "harbour-pass",
+      "kind": "service",
+      "title": "Harbour day pass",
+      "description": "All harbour ferries for one day.",
+      "billingModel": "one_time",
+      "price": {
+        "amount": "12.50",
+        "currency": "EUR"
+      },
+      "url": "/passes/day",
+      "termsUrl": "/passes/terms",
+      "tax": {
+        "included": true
       }
     }
   ]

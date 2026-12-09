@@ -23,4 +23,6 @@ module.exports = {
   media: require('./media'),
   // 2.13: admin migration wizard (Settings > Migrate content)
   migration: require('./migration'),
+  // 2.24: agentic manifest, feeds and analytics
+  agentic: require('./agentic'),
 };

@@ -27,14 +27,15 @@ const editor = (options) => ({ type: 'json', customField: EDITOR, ...(options ? 
 const localized = { i18n: { localized: true } };
 
 /**
- * Writes the app: `api::article.article` (Draft & Publish, i18n) with paywalled editor fields at
+ * Writes the app (2.24: `agentic` overrides the plugin's agentic config): `api::article.article` (Draft & Publish, i18n) with paywalled editor fields at
  * the top level, in a repeatable component and in a dynamic zone, one field with the word
  * fallback, one without a paywall, `api::shelf.shelf` with a relation to articles, and a
  * `favorite` article relation on users-permissions users.
+ * @param {{ agentic?: object }} [options] - Options.
  * @returns {string} App directory.
  * @sideeffect Writes `.tmp/paywall-host-<id>/` in this repository.
  */
-const writeApp = () => {
+const writeApp = ({ agentic } = {}) => {
   const dir = path.join(ROOT, '.tmp', `paywall-host-${randomBytes(4).toString('hex')}`);
   const file = (relative, content) => {
     mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
@@ -75,7 +76,7 @@ const writeApp = () => {
     resolve: ${JSON.stringify(PLUGIN_DIR)},
     config: {
       collaboration: { enabled: false },
-      agentic: { enabled: true, publicUrl: 'https://www.example.test' },
+      agentic: ${JSON.stringify({ enabled: true, publicUrl: 'https://www.example.test', ...(agentic || {}) })},
       paywall: {
         roles: ['premium'],
         apiTokens: ['full-access'],
@@ -165,14 +166,16 @@ const writeApp = () => {
 
 /**
  * Boots and starts the host.
+ * @param {{ agentic?: object }} [options] - 2.24: `agentic` config merged over the default
+ *   (`{ enabled: true, publicUrl: 'https://www.example.test' }`).
  * @returns {Promise<{ app: object, baseUrl: string, destroy: () => Promise<void> }>} Running host.
  * @throws {Error} When the plugin is not built or Strapi fails to start.
  * @sideeffect Writes and later deletes `.tmp/paywall-host-<id>/`; listens on 127.0.0.1.
  */
-export const startHost = async () => {
+export const startHost = async ({ agentic } = {}) => {
   if (!existsSync(path.join(PLUGIN_DIR, 'dist/server/index.js')))
     throw new Error(`the plugin in ${PLUGIN_DIR} is not built (npm run build)`);
-  const appDir = writeApp();
+  const appDir = writeApp({ agentic });
   const { createStrapi } = require('@strapi/strapi');
   let app;
   try {

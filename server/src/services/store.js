@@ -274,6 +274,40 @@ module.exports = ({ strapi }) => {
     },
 
     /**
+     * 2.24: adds `count` to a long-lived counter (agentic analytics), creating it when missing.
+     * @param {string} key - Counter key (bounded by the caller; no personal data).
+     * @param {number} count - Amount to add (positive integer).
+     * @param {number} expiresAt - Epoch ms after which `pruneCounters` may remove the row.
+     * @returns {Promise<void>}
+     */
+    async addCount(key, count, expiresAt) {
+      const safeKey = String(key).slice(0, 255);
+      const amount = Math.max(1, Math.floor(Number(count) || 1));
+      try {
+        await table(TABLES.counters).insert({ key: safeKey, count: amount, expires_at: expiresAt });
+      } catch {
+        await table(TABLES.counters).where({ key: safeKey }).increment('count', amount);
+      }
+    },
+
+    /**
+     * 2.24: counters whose keys sort between `from` (inclusive) and `to` (exclusive), bounded.
+     * @param {string} from - Lowest key.
+     * @param {string} to - Key bound.
+     * @param {number} [limit] - Maximum rows (default 20000).
+     * @returns {Promise<Array<{ key: string, count: number }>>} Rows.
+     */
+    async countersBetween(from, to, limit = 20000) {
+      const rows = await table(TABLES.counters)
+        .where('key', '>=', from)
+        .andWhere('key', '<', to)
+        .select('key', 'count')
+        .orderBy('key')
+        .limit(limit);
+      return rows.map((row) => ({ key: row.key, count: Number(row.count) || 0 }));
+    },
+
+    /**
      * Sets a cluster-wide signal to a new random value (for example after a
      * permission change). Every process compares it on its next tick.
      * @param {string} name - Signal name.

@@ -88,6 +88,10 @@ Relative URLs become absolute with `agentic.publicUrl` in the MAW document; with
 
 A [Sponsored content](sponsored-content.md) block (2.23) can show one advertiser price (one-time or per month). It uses the same money rules (decimal string in, integer minor units out, the currency's own precision) and the same text (`EUR 19.00 per month`), but it is the advertiser's offer, not yours: it stays inside the block's `offer` in the MAW document and never joins the document's `offers` or `access`. It is shown only while the campaign is active.
 
+## Offer feed and conversions
+
+2.24: with `agentic.feeds.offers.enabled`, `GET /api/magic-editor-x/agentic/feeds/offers` lists the offers that are available now (MAW offers, absolute URLs, paginated, cacheable). With `agentic.analytics` on, count offer clicks (`{ "type": "offer_click", "offer": "<id>" }` to `POST /api/magic-editor-x/agentic/events`) and report a completed payment from your payment webhook with an API token (`POST /api/magic-editor-x/agentic/conversions`, `{ "type": "payment_completed", "offer": "<id>" }`). The counters are numbers per day and offer; an agent reading the feed is never counted as a purchase. See [agentic-web.md](agentic-web.md#feeds-manifest-and-analytics).
+
 ## Payments stay with your provider
 
 - Link to your checkout page (Stripe Checkout, Paddle, a shop, a membership plugin). The checkout and its webhooks live in your own code.
