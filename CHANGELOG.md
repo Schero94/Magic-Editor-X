@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.25.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.24.0...v2.25.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 Help ChatGPT, Claude, Perplexity and other assistants find what you publish (everything off or unused until you set it up): a `robots.txt` helper that keeps AI search agents allowed and opts out of training crawlers, counting of crawler page views on server-rendered sites, optional IndexNow notifications when you publish, stable heading anchors on request, `X-Robots-Tag: noindex` for API copies of your pages, and a checklist in the agentic web guide.
 
-### Action
+### Do I need to do anything?
 
 None. Nothing changes until you use it. To count crawler page views, turn on `agentic.analytics` and call `reportCrawlerVisit` from your front end with a custom API token that has only `plugin::magic-editor-x.agentic.visit`. For IndexNow (only content types the Public role can read take part), set `agentic.indexNow.enabled` and `key`, serve the key at `https://<your site>/<key>.txt` and make sure `agentic.publicUrl` (https) and `links.urlPattern` are set; Strapi then needs outgoing HTTPS to `api.indexnow.org` (or the endpoint you chose). If your Content API is reachable from the internet, consider `api.noindex: true`. See docs/guides/agentic-web.md#checklist.
+
+### Features
+
+* **agentic:** help assistants find published content ([#87](https://github.com/Schero94/Magic-Editor-X/issues/87)) ([ffc3701](https://github.com/Schero94/Magic-Editor-X/commit/ffc370182322dd05f882c0b932dd5723a19ec144))
 
 ### Added
 
