@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.27.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.26.0...v2.27.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 In the editor, editors now see and set the agentic options where they write: More tools > **Agent preview** shows a field as an anonymous reader, a search engine or an AI agent gets it (HTML, Markdown, text, MAW JSON, with the paywall cut); the Paywall break block gets an offer select; tables, lists, galleries, links, attachments, people and buttons get **Show to AI agents as** in their block menu (buttons also an action type); and the Content-Type Builder gets **Default offer** and an **Agent output** section for the field options `paywallOffer`, `agentic` and `agenticActions`.
 
-### Action
+### Do I need to do anything?
 
 Nothing is required. The new editor options appear only where they apply (Agent preview where the agentic output is on or the field has a paywall, the offer select where `paywall.offers` has offers, the agent hints while `agentic.enabled` is on); blocks and fields you do not touch keep exactly the data they had. Editors need the plugin's "Access" permission plus Content Manager read on the field for the Agent preview.
+
+### Features
+
+* **admin:** agent preview, paywall offer picker and agent hints in the editor ([#89](https://github.com/Schero94/Magic-Editor-X/issues/89)) ([a84e3fe](https://github.com/Schero94/Magic-Editor-X/commit/a84e3fe5ba71d0d33bcddc8b9295bd5b6b64b1b4)), closes [#88](https://github.com/Schero94/Magic-Editor-X/issues/88)
 
 ### Added
 
