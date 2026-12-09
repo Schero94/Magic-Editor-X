@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Documentation
+
+- Agentic web guide and README: a new section, "How agents find your content", explains that Magic Editor X does not index or submit content anywhere, that assistants find pages through ordinary search engines, and what Magic Editor X adds once a page is found.
+
 # [2.24.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.23.0...v2.24.0) (2026-12-09)
 
 ### What's in this release

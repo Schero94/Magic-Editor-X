@@ -1368,6 +1368,8 @@ Guide: [docs/guides/sponsored-content.md](https://github.com/Schero94/Magic-Edit
 
 2.21, experimental: one provider-independent semantic representation of a field for AI assistants, search engines and agents that read your public site. **Magic Agentic Web (MAW) 1.0** is a Magic Editor X specification, not an adopted internet standard; no AI provider is known to read it today. It never replaces your public HTML: the facts stay visible on the page, in Markdown and in plain text, and MAW only adds a structured copy of them. Off by default; without `agentic.enabled` every response stays byte-identical.
 
+Magic Editor X does not index or submit your content anywhere: assistants find pages through ordinary search engines (public page, `robots.txt`, sitemap), and Magic Editor X makes the page they find easy to read. See [How agents find your content](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#how-agents-find-your-content).
+
 ```js
 // config/plugins.js
 module.exports = {
