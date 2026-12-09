@@ -8,12 +8,15 @@ const { localeArgs } = require('./audit-trail');
  * IndexNow trigger (2.25): a Document Service middleware that collects the public page URLs of
  * entries whose published version changes, for the `index-now` service (`agentic.indexNow`).
  *
- * Only content types (`api::`) with a Magic Editor X field take part (and only those in
- * `agentic.indexNow.contentTypes` when that list is set). The published versions are read before
- * an action that removes a page (unpublish, delete), after an action that creates one (publish,
- * create), and both before and after one that may move it (publish, update: a changed slug is a
- * new URL and a gone one). Drafts never count: with Draft & Publish, `create` and `update` only
- * take part with `status: 'published'`.
+ * Only content types (`api::`) with a Magic Editor X field that the users-permissions Public role
+ * can `find` take part (`allows` of the service, the rule of the sponsored feed); a set
+ * `agentic.indexNow.contentTypes` narrows them further and never adds a type the Public role
+ * cannot read. Nothing is read for a type that does not take part.
+ *
+ * The published versions are read before an action that removes a page (unpublish, delete), after
+ * an action that creates one (publish, create), and both before and after one that may move it
+ * (publish, update: a changed slug is a new URL and a gone one). Drafts never count: with Draft &
+ * Publish, `create` and `update` only take part with `status: 'published'`.
  *
  * The reads fetch `documentId`, `locale` and the `uid` attribute only. The request itself is sent
  * later by the service; a failure here is logged without data and never blocks the action.
@@ -91,6 +94,11 @@ const registerIndexNow = (strapi) => {
     const params = ctx.params || {};
     if (plan.dpOnly && !dp) return next();
     if (plan.publishedOnly && dp && params.status !== 'published') return next();
+    // Only types the Public role can read (cached; a failed lookup counts as not public).
+    const allowed = await Promise.resolve()
+      .then(() => service.allows(ctx.uid, current))
+      .catch(() => false);
+    if (allowed !== true) return next();
 
     let before = [];
     if (plan.before && typeof params.documentId === 'string') {
@@ -120,7 +128,7 @@ const registerIndexNow = (strapi) => {
               : undefined;
         after = await readPublished(contentType, documentId, locale);
       }
-      service.queue(service.pageUrls(contentType.uid, [...before, ...after], current));
+      service.queue(service.pageUrls(contentType.uid, [...before, ...after], current), contentType.uid);
     } catch (error) {
       logger.warn('IndexNow: changed pages could not be collected', { name: error && error.name });
     }

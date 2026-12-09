@@ -6,6 +6,7 @@ const { paletteContrastIssues } = require('../../shared/quality.mjs');
 const { registerPermissions } = require('./permissions');
 const { subscribeCommentAuthorCleanup } = require('./utils/comment-retention');
 const { subscribeAuditActorCleanup } = require('./utils/audit-trail');
+const { subscribePublicAccessReset } = require('./utils/public-access');
 const { wrapAiLocalizations } = require('./utils/ai-localization-guard');
 const { registerMediaSigning } = require('./utils/media-signing');
 const { registerComponentOutputOnRead } = require('./utils/component-read');
@@ -98,6 +99,14 @@ module.exports = async ({ strapi }) => {
 
   if (strapi.config.get('plugin::magic-editor-x.api.autoParseJSON') !== false) {
     strapi.server.use(plugin.middleware('parse-editor-fields')({}, { strapi }));
+  }
+
+  // 2.24/2.25: the sponsored feed and IndexNow keep "may the Public role find this type?" for a
+  // short time; a users-permissions permission or role write drops it at once.
+  try {
+    subscribePublicAccessReset(strapi);
+  } catch (error) {
+    logger.error('Public role changes could not be watched', error);
   }
 
   // 2.25: IndexNow is requested but cannot send; the message names the missing piece, never a value.

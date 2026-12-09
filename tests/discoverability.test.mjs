@@ -34,6 +34,14 @@ const createController = require('../server/src/controllers/agentic.js');
 const routes = require('../server/src/routes/index.js');
 const renderOutput = require('../server/src/middlewares/render-output.js');
 const { registerIndexNow, PLANS } = require('../server/src/utils/index-now-hook.js');
+const {
+  publicCanFind,
+  clearPublicAccess,
+  subscribePublicAccessReset,
+  unsubscribePublicAccessReset,
+  PUBLIC_ACCESS_CACHE_MS,
+  PUBLIC_ACCESS_MODELS,
+} = require('../server/src/utils/public-access.js');
 
 const RICH = { type: 'customField', customField: 'plugin::magic-editor-x.richtext' };
 const ARTICLE = 'api::article.article';
@@ -311,7 +319,9 @@ const MODELS = {
 
 /**
  * Fake Strapi with the plugin's agentic, paywall, analytics and IndexNow services.
- * @param {{ agentic?: object, api?: object, links?: object, rows?: Record<string, object[]>, fetch?: Function }} [options] - Overrides.
+ * `publicFind` lists the types the users-permissions Public role can `find` (a Set, so a test can
+ * change it); `usersPermissions: false` leaves the plugin out; `permissionError` makes the lookup fail.
+ * @param {{ agentic?: object, api?: object, links?: object, rows?: Record<string, object[]>, fetch?: Function, publicFind?: Set<string>, usersPermissions?: boolean, permissionError?: boolean }} [options] - Overrides.
  * @returns {object} Fake.
  */
 const makeStrapi = ({
@@ -320,6 +330,9 @@ const makeStrapi = ({
   links = { urlPattern: '/{collection}/{slug}' },
   rows = {},
   fetch,
+  publicFind = new Set([ARTICLE, PAGE, PLAIN]),
+  usersPermissions = true,
+  permissionError = false,
 } = {}) => {
   const plugin = {
     ...config.default,
@@ -329,7 +342,8 @@ const makeStrapi = ({
     links,
   };
   const logs = [];
-  const calls = { fetch: [], findMany: [] };
+  const calls = { fetch: [], findMany: [], permission: [] };
+  const subscribers = [];
   const counters = new Map();
   const services = {};
   const middlewares = [];
@@ -363,7 +377,34 @@ const makeStrapi = ({
     getModel: (uid) => MODELS[uid] || null,
     contentType: (uid) => MODELS[uid] || null,
     components: {},
-    plugin: (name) => (name === 'magic-editor-x' ? { service: (id) => services[id] } : null),
+    plugin: (name) =>
+      name === 'magic-editor-x'
+        ? { service: (id) => services[id] }
+        : name === 'users-permissions' && usersPermissions
+          ? {}
+          : null,
+    db: {
+      query: (uid) => ({
+        findOne: async (params) => {
+          calls.permission.push({ uid, params });
+          if (permissionError)
+            throw Object.assign(new Error('synthetic lookup failure'), { name: 'DatabaseError' });
+          const match = /^(.+)\.find$/.exec(params.where.action);
+          return uid === 'plugin::users-permissions.permission' &&
+            params.where.role.type === 'public' &&
+            match &&
+            publicFind.has(match[1])
+            ? { id: 1 }
+            : null;
+        },
+      }),
+      lifecycles: {
+        subscribe(subscriber) {
+          subscribers.push(subscriber);
+          return () => subscribers.splice(subscribers.indexOf(subscriber), 1);
+        },
+      },
+    },
     documents,
     fetch:
       fetch ||
@@ -389,7 +430,7 @@ const makeStrapi = ({
   services.paywall = createPaywall({ strapi });
   services['agentic-analytics'] = createAnalytics({ strapi });
   services['index-now'] = createIndexNow({ strapi });
-  return { strapi, services, logs, calls, counters, middlewares, plugin };
+  return { strapi, services, logs, calls, counters, middlewares, plugin, subscribers, publicFind };
 };
 
 const INDEXNOW_ON = { indexNow: { ...config.default.agentic.indexNow, enabled: true, key: KEY } };
@@ -537,7 +578,7 @@ const assertQuietLogs = (logs) => {
 test('IndexNow service: off by default and without a page pattern; nothing is sent', async () => {
   const off = makeStrapi();
   assert.equal(off.services['index-now'].settings().enabled, false);
-  assert.equal(off.services['index-now'].queue([`${SITE}/articles/a`]), 0);
+  assert.equal(off.services['index-now'].queue([`${SITE}/articles/a`], ARTICLE), 0);
   assert.deepEqual(await off.services['index-now'].flush(), { sent: 0 });
   assert.equal(off.calls.fetch.length, 0);
 
@@ -550,9 +591,12 @@ test('IndexNow service: off by default and without a page pattern; nothing is se
 test('IndexNow service: one batched POST to the fixed endpoint with the protocol body', async () => {
   const { services, calls, logs } = makeStrapi({ agentic: INDEXNOW_ON });
   const indexNow = services['index-now'];
-  assert.equal(indexNow.queue([`${SITE}/articles/a`, '/articles/b', `${SITE}/articles/a`]), 2);
+  assert.equal(indexNow.queue([`${SITE}/articles/a`, '/articles/b', `${SITE}/articles/a`], ARTICLE), 2);
   assert.equal(
-    indexNow.queue(['https://attacker.test/x', 'http://www.example.test/articles/c', 'javascript:x']),
+    indexNow.queue(
+      ['https://attacker.test/x', 'http://www.example.test/articles/c', 'javascript:x'],
+      ARTICLE
+    ),
     0
   );
   const result = await indexNow.flush();
@@ -581,7 +625,7 @@ test('IndexNow service: refusals and failures are logged without secrets and nev
       fetch: async () => ({ status, body: { cancel: async () => {} }, headers: new Headers() }),
     });
     const indexNow = fake.services['index-now'];
-    indexNow.queue(['/articles/a']);
+    indexNow.queue(['/articles/a'], ARTICLE);
     assert.deepEqual(await indexNow.flush(), { sent: 0, status });
     assert.deepEqual(await indexNow.flush(), { sent: 0 }, `${status}: no retry`);
     assert.ok(fake.logs.some((log) => log.level === 'warn' && log.args[1] && log.args[1].status === status));
@@ -596,7 +640,7 @@ test('IndexNow service: refusals and failures are logged without secrets and nev
       throw Object.assign(new Error(`timeout for ${SITE} with ${KEY}`), { name: 'TimeoutError' });
     },
   });
-  failing.services['index-now'].queue(['/articles/a']);
+  failing.services['index-now'].queue(['/articles/a'], ARTICLE);
   assert.deepEqual(await failing.services['index-now'].flush(), { sent: 0 });
   assert.equal(attempts, 1);
   assert.ok(failing.logs.some((log) => log.args[1] && log.args[1].name === 'TimeoutError'));
@@ -615,10 +659,10 @@ test('IndexNow service: 429 pauses sending for Retry-After; nothing is sent mean
     },
   });
   const indexNow = fake.services['index-now'];
-  indexNow.queue(['/articles/a']);
+  indexNow.queue(['/articles/a'], ARTICLE);
   assert.deepEqual(await indexNow.flush(), { sent: 0, status: 429 });
   answer = 200;
-  indexNow.queue(['/articles/b']);
+  indexNow.queue(['/articles/b'], ARTICLE);
   assert.deepEqual(await indexNow.flush(), { sent: 0, paused: true });
   assert.equal(sent, 1, 'no request while paused');
   await indexNow.stop();
@@ -627,12 +671,12 @@ test('IndexNow service: 429 pauses sending for Retry-After; nothing is sent mean
 
 test('IndexNow service: stop sends what is waiting; settings changes drop URLs that no longer fit', async () => {
   const fake = makeStrapi({ agentic: INDEXNOW_ON });
-  fake.services['index-now'].queue(['/articles/a']);
+  fake.services['index-now'].queue(['/articles/a'], ARTICLE);
   await fake.services['index-now'].stop();
   assert.equal(fake.calls.fetch.length, 1);
 
   const moved = makeStrapi({ agentic: INDEXNOW_ON });
-  moved.services['index-now'].queue(['/articles/a']);
+  moved.services['index-now'].queue(['/articles/a'], ARTICLE);
   moved.plugin.agentic.publicUrl = 'https://new.example.test';
   assert.deepEqual(await moved.services['index-now'].flush(), { sent: 0 });
   assert.equal(moved.calls.fetch.length, 0);
@@ -814,9 +858,132 @@ test('IndexNow trigger: off costs nothing; failures never block or change the ac
     await run(slow, { action: 'update', uid: PAGE, params: { documentId: 'p1' } }, () => ({ ok: 3 })),
     { ok: 3 }
   );
+  assert.equal(release, undefined, 'no request during the action');
   const pending = slow.services['index-now'].flush();
+  while (!release) await new Promise((resolve) => setImmediate(resolve));
   release();
   assert.deepEqual(await pending, { sent: 1, status: 200 });
+});
+
+/* ------------------------------------------------------------------------------------------------
+ * Public role rule (sponsored feed and IndexNow)
+ * --------------------------------------------------------------------------------------------- */
+
+test('Public role rule: users-permissions find only, kept for a short time, reset on writes, fail closed', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 });
+  const fake = makeStrapi({ publicFind: new Set([ARTICLE]) });
+  const lookups = () => fake.calls.permission.length;
+
+  assert.equal(await publicCanFind(fake.strapi, PAGE), false, 'not granted');
+  assert.equal(await publicCanFind(fake.strapi, ARTICLE), true);
+  assert.deepEqual(fake.calls.permission.at(-1), {
+    uid: 'plugin::users-permissions.permission',
+    params: { where: { action: `${ARTICLE}.find`, role: { type: 'public' } }, select: ['id'] },
+  });
+  const [one, two] = await Promise.all([
+    publicCanFind(fake.strapi, ARTICLE),
+    publicCanFind(fake.strapi, ARTICLE),
+  ]);
+  assert.deepEqual([one, two], [true, true]);
+  assert.equal(lookups(), 2, 'kept: no new lookup');
+  for (const uid of [undefined, '', 42]) assert.equal(await publicCanFind(fake.strapi, uid), false);
+  assert.equal(lookups(), 2);
+
+  // A users-permissions write drops what is kept at once.
+  subscribePublicAccessReset(fake.strapi);
+  assert.equal(fake.subscribers.length, 1);
+  const [subscriber] = fake.subscribers;
+  assert.deepEqual(subscriber.models, [...PUBLIC_ACCESS_MODELS]);
+  for (const name of ['Create', 'Update', 'Delete'])
+    for (const suffix of ['', 'Many']) assert.equal(typeof subscriber[`after${name}${suffix}`], 'function');
+  fake.publicFind.delete(ARTICLE);
+  assert.equal(await publicCanFind(fake.strapi, ARTICLE), true, 'still kept');
+  subscriber.afterDelete({});
+  assert.equal(await publicCanFind(fake.strapi, ARTICLE), false, 'revoked');
+
+  // Without a write, the answer is asked again after the cache time.
+  fake.publicFind.add(ARTICLE);
+  assert.equal(await publicCanFind(fake.strapi, ARTICLE), false);
+  t.mock.timers.tick(PUBLIC_ACCESS_CACHE_MS + 1);
+  assert.equal(await publicCanFind(fake.strapi, ARTICLE), true);
+  unsubscribePublicAccessReset(fake.strapi);
+  assert.equal(fake.subscribers.length, 0);
+
+  // Without users-permissions nothing is public and nothing is asked.
+  const without = makeStrapi({ usersPermissions: false });
+  assert.equal(await publicCanFind(without.strapi, ARTICLE), false);
+  assert.equal(without.calls.permission.length, 0);
+
+  // A failed lookup counts as not public and is not kept.
+  const broken = makeStrapi({ permissionError: true });
+  assert.equal(await publicCanFind(broken.strapi, ARTICLE), false);
+  assert.equal(await publicCanFind(broken.strapi, ARTICLE), false);
+  assert.equal(broken.calls.permission.length, 2);
+});
+
+test('IndexNow trigger: a type the Public role cannot find is never read or submitted', async () => {
+  const rowsOf = () => ({
+    [ARTICLE]: [{ documentId: 'a1', locale: 'en', slug: 'open', publishedAt: '2026-01-01' }],
+    [PAGE]: [{ documentId: 'p1', slug: 'internal-plan', publishedAt: '2026-01-01' }],
+  });
+  const updatePage = (fake) =>
+    run(fake, { action: 'update', uid: PAGE, params: { documentId: 'p1', data: {} } });
+  const cases = [
+    { name: 'not granted', options: { publicFind: new Set([ARTICLE]) } },
+    {
+      name: 'not granted, listed in contentTypes',
+      options: {
+        publicFind: new Set([ARTICLE]),
+        agentic: { indexNow: { ...INDEXNOW_ON.indexNow, contentTypes: [PAGE, ARTICLE] } },
+      },
+    },
+    { name: 'without users-permissions', options: { usersPermissions: false } },
+    { name: 'lookup fails', options: { permissionError: true } },
+  ];
+  for (const { name, options } of cases) {
+    const fake = makeStrapi({ agentic: INDEXNOW_ON, rows: rowsOf(), ...options });
+    registerIndexNow(fake.strapi);
+    assert.deepEqual(await updatePage(fake), { documentId: 'p1' }, `${name}: the action is unchanged`);
+    assert.equal(fake.calls.findMany.length, 0, `${name}: nothing read`);
+    assert.deepEqual(await submitted(fake), [], `${name}: nothing submitted`);
+    assert.equal(fake.calls.fetch.length, 0, `${name}: no request`);
+    await fake.services['index-now'].stop();
+  }
+
+  // The readable type next to it still counts, also when contentTypes lists both.
+  const listed = makeStrapi({
+    rows: rowsOf(),
+    publicFind: new Set([ARTICLE]),
+    agentic: { indexNow: { ...INDEXNOW_ON.indexNow, contentTypes: [PAGE, ARTICLE] } },
+  });
+  registerIndexNow(listed.strapi);
+  await updatePage(listed);
+  await run(listed, { action: 'publish', uid: ARTICLE, params: { documentId: 'a1', locale: 'en' } });
+  assert.deepEqual(await submitted(listed), [`${SITE}/articles/open`]);
+  await listed.services['index-now'].stop();
+});
+
+test('IndexNow service: URLs need their content type; the Public role is asked again before the request', async () => {
+  const fake = makeStrapi({ agentic: INDEXNOW_ON });
+  const indexNow = fake.services['index-now'];
+  assert.equal(indexNow.queue(['/pages/about']), 0, 'no content type: nothing waits');
+  assert.equal(await indexNow.allows('plugin::users-permissions.user'), false);
+  assert.equal(await indexNow.allows(PAGE), true);
+
+  indexNow.queue(['/pages/about'], PAGE);
+  indexNow.queue(['/articles/open'], ARTICLE);
+  // Public find on pages is revoked before the request (the lifecycle subscriber resets the cache).
+  fake.publicFind.delete(PAGE);
+  clearPublicAccess(fake.strapi);
+  assert.deepEqual(await indexNow.flush(), { sent: 1, status: 200 });
+  assert.deepEqual(fake.calls.fetch[0].body.urlList, [`${SITE}/articles/open`]);
+
+  const narrowed = makeStrapi({
+    agentic: { indexNow: { ...INDEXNOW_ON.indexNow, contentTypes: [ARTICLE] } },
+  });
+  assert.equal(await narrowed.services['index-now'].allows(PAGE), false, 'contentTypes narrows');
+  assert.equal(narrowed.calls.permission.length, 0, 'not listed: not even asked');
+  await indexNow.stop();
 });
 
 /* ------------------------------------------------------------------------------------------------

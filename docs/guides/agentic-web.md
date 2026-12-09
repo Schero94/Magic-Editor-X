@@ -27,7 +27,7 @@ None of these steps makes an assistant cite you; together they remove the usual 
 1. **Public, server-rendered HTML.** `curl -s https://www.example.com/articles/my-post | grep 'A sentence from the article'` must find the text without JavaScript. A page that renders its content only in the browser is empty for most crawlers.
 2. **`robots.txt` lets search agents in.** `buildRobotsTxt({ search: 'allow', training: 'disallow' })` keeps AI search and user-requested fetches allowed and opts out of training crawlers; see [robots.txt](#robotstxt-search-agents-and-training-crawlers).
 3. **A sitemap with `lastmod`.** `buildSitemap(entries.map((e) => ({ url, lastModified: e.updatedAt })))`, listed in `robots.txt` (`sitemaps` option) and submitted in Google Search Console and Bing Webmaster Tools.
-4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish; Google is not among them. See [IndexNow](#indexnow-optional).
+4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish, for content types the Public role can read; Google is not among them. See [IndexNow](#indexnow-optional).
 5. **One canonical URL.** `alternateLinks({ canonicalUrl })` on the page; `api.noindex: true` when your Content API is reachable from the internet, so the API copy is not indexed instead of the page. See [API representations](#api-representations-noindex-and-the-canonical-page).
 6. **Article JSON-LD with headline, author and dates.** `jsonLdScript(digest.agentic.structuredData)`: the server fills `headline`, `datePublished`, `dateModified` and the publisher from the entry ([Read it](#read-it)); add the author with the identity input, `renderAgentic(value, { document: { authors: [{ name, url }] } })`, or in your own JSON-LD.
 7. **Heading anchors.** `?mex=html&mexHeadingIds=true`, so an assistant can link a section (`/articles/my-post#mex-h-<blockId>`); see [Section links](#section-links-heading-anchors).
@@ -657,7 +657,7 @@ Limit the matcher to your content pages (not assets). Each matched request of a 
 
 ## IndexNow (optional)
 
-2.25, **off by default**. [IndexNow](https://www.indexnow.org) is an open protocol to tell search engines that a URL was added, changed or removed. When `agentic.indexNow` is on, publishing, unpublishing or deleting an entry with a Magic Editor X field sends its public page URL to one IndexNow endpoint. This is the only outgoing request of the agentic layer.
+2.25, **off by default**. [IndexNow](https://www.indexnow.org) is an open protocol to tell search engines that a URL was added, changed or removed. When `agentic.indexNow` is on, publishing, unpublishing or deleting an entry with a Magic Editor X field sends its public page URL to one IndexNow endpoint, **only for content types the Public role can read** (users-permissions, `find`). This is the only outgoing request of the agentic layer.
 
 ```js
 // config/plugins.js
@@ -673,7 +673,7 @@ module.exports = ({ env }) => ({
           key: env('INDEXNOW_KEY'), // 8-128 characters a-z, A-Z, 0-9, -
           // keyLocation: 'https://www.example.com/keys/indexnow.txt', // optional, same host
           // endpoint: 'https://api.indexnow.org/indexnow', // default; one of the indexnow.org endpoints
-          // contentTypes: ['api::article.article'], // default: every type with a Magic Editor X field
+          // contentTypes: ['api::article.article'], // narrows further; default: every type the Public role can read
           // timeoutMs: 5000,
         },
       },
@@ -689,9 +689,11 @@ module.exports = ({ env }) => ({
 
 With `keyLocation` in a subdirectory, only URLs below that directory may be submitted (the plugin leaves the others out); indexnow.org recommends the site root.
 
+**Which content types.** Only types the users-permissions **Public role can read** (`find` granted in Settings > Users & Permissions plugin > Roles > Public), the same rule as the sponsored feed, and only `api::` types with a Magic Editor X field. Without users-permissions nothing is sent. `contentTypes` narrows that set and never widens it: a type in `contentTypes` that the Public role cannot read is not sent. With a site-wide `links.urlPattern`, an internal type would otherwise give away its slugs (often titles) to the search engines. The answer is kept for 30 seconds and dropped at once when a Public role permission changes through Strapi (other Strapi processes notice within those 30 seconds); it is checked when a change is collected and again before the request, and a lookup that fails sends nothing.
+
 **What is sent, and when.**
 
-- Publish, unpublish and delete (Draft & Publish), and create, update and delete without Draft & Publish; `create` and `update` with `status: 'published'` too. A changed slug sends the old and the new URL (the IndexNow FAQ asks for redirected and 404 or 410 URLs as well). Drafts, `discardDraft`, content types without a Magic Editor X field and writes around the Document Service (`db.query`, raw SQL) send nothing.
+- Publish, unpublish and delete (Draft & Publish), and create, update and delete without Draft & Publish; `create` and `update` with `status: 'published'` too. A changed slug sends the old and the new URL (the IndexNow FAQ asks for redirected and 404 or 410 URLs as well). Drafts, `discardDraft`, content types without a Magic Editor X field or without Public `find`, and writes around the Document Service (`db.query`, raw SQL) send nothing.
 - The URL is the entry's page: `links.urlPattern` (else `paywall.continueUrl`) made absolute with `agentic.publicUrl`. Only `https:` URLs of that host are sent; nothing from content or requests ever chooses a host.
 - One JSON POST (`{ host, key, keyLocation?, urlList }`) to the configured endpoint, which must be one of the endpoints listed on indexnow.org; any other value fails the config check at startup. Redirects are not followed. URLs are collected for 2 seconds and sent together (at most 10,000), one request at a time, with a time limit (`timeoutMs`). Strapi's `server.proxy.fetch` or `server.proxy.global` applies.
 - Publishing never waits for the request and never fails because of it. A failed or refused request (400, 403 key not found, 422 URL not of the host, 429) is logged with its status and the number of URLs, never the key or a URL, and is **not retried**. After 429 nothing is sent until the endpoint's `Retry-After` (1 minute to 24 hours, default 10 minutes) has passed. On shutdown the waiting URLs are sent once.
@@ -751,7 +753,7 @@ Structured data never describes something that is not visible on the page. Valid
 - English fallback labels by default (`options.labels` in `renderAgentic`); prices in fallbacks are locale-neutral (`EUR 4.99`).
 - Component blocks and raw HTML are left out (the site renders them).
 - 2.24 feeds: the sponsored feed reads the default locale and top-level fields only (not components or dynamic zones) and scans at most `scanLimit` entries per type; rate limits and caches are per Strapi process.
-- 2.25: crawler counts depend on a `User-Agent` that clients choose; they are indicative only. IndexNow reaches the participating engines only (not Google) and guarantees neither crawling nor indexing; a submission that fails is not repeated. The robots.txt agent list is a snapshot of the operators' documentation (`ROBOTS_AGENTS_CHECKED`).
+- 2.25: crawler counts depend on a `User-Agent` that clients choose; they are indicative only. IndexNow covers only content types the Public role can read (a front end that reads internal types with an API token gets no IndexNow for them) and reaches the participating engines only (not Google) and guarantees neither crawling nor indexing; a submission that fails is not repeated. The robots.txt agent list is a snapshot of the operators' documentation (`ROBOTS_AGENTS_CHECKED`).
 
 ## Migration
 

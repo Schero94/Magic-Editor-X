@@ -31,12 +31,13 @@ const localized = { i18n: { localized: true } };
  * config): `api::article.article` (Draft & Publish, i18n) with paywalled editor fields at
  * the top level, in a repeatable component and in a dynamic zone, one field with the word
  * fallback, one without a paywall, `api::shelf.shelf` with a relation to articles, and a
- * `favorite` article relation on users-permissions users.
- * @param {{ agentic?: object, api?: object }} [options] - Options.
+ * `favorite` article relation on users-permissions users. With `memo` (2.25) also
+ * `api::memo.memo`: an internal type (no Draft & Publish) with a slug and an editor field.
+ * @param {{ agentic?: object, api?: object, memo?: boolean }} [options] - Options.
  * @returns {string} App directory.
  * @sideeffect Writes `.tmp/paywall-host-<id>/` in this repository.
  */
-const writeApp = ({ agentic, api } = {}) => {
+const writeApp = ({ agentic, api, memo = false } = {}) => {
   const dir = path.join(ROOT, '.tmp', `paywall-host-${randomBytes(4).toString('hex')}`);
   const file = (relative, content) => {
     mkdirSync(path.dirname(path.join(dir, relative)), { recursive: true });
@@ -154,7 +155,19 @@ const writeApp = ({ agentic, api } = {}) => {
       articles: { type: 'relation', relation: 'oneToMany', target: 'api::article.article' },
     },
   });
-  for (const api of ['article', 'shelf'])
+  if (memo)
+    file('src/api/memo/content-types/memo/schema.json', {
+      kind: 'collectionType',
+      collectionName: 'memos',
+      info: { singularName: 'memo', pluralName: 'memos', displayName: 'Memo' },
+      options: { draftAndPublish: false },
+      attributes: {
+        title: { type: 'string' },
+        slug: { type: 'uid', targetField: 'title' },
+        body: editor(),
+      },
+    });
+  for (const api of ['article', 'shelf', ...(memo ? ['memo'] : [])])
     for (const name of ['controllers', 'routes', 'services'])
       file(
         `src/api/${api}/${name}/${api}.js`,
@@ -167,16 +180,17 @@ const writeApp = ({ agentic, api } = {}) => {
 
 /**
  * Boots and starts the host.
- * @param {{ agentic?: object, api?: object }} [options] - 2.24: `agentic` config merged over the
- *   default (`{ enabled: true, publicUrl: 'https://www.example.test' }`); 2.25: `api` config.
+ * @param {{ agentic?: object, api?: object, memo?: boolean }} [options] - 2.24: `agentic` config
+ *   merged over the default (`{ enabled: true, publicUrl: 'https://www.example.test' }`); 2.25:
+ *   `api` config and the internal `api::memo.memo` type.
  * @returns {Promise<{ app: object, baseUrl: string, destroy: () => Promise<void> }>} Running host.
  * @throws {Error} When the plugin is not built or Strapi fails to start.
  * @sideeffect Writes and later deletes `.tmp/paywall-host-<id>/`; listens on 127.0.0.1.
  */
-export const startHost = async ({ agentic, api } = {}) => {
+export const startHost = async ({ agentic, api, memo } = {}) => {
   if (!existsSync(path.join(PLUGIN_DIR, 'dist/server/index.js')))
     throw new Error(`the plugin in ${PLUGIN_DIR} is not built (npm run build)`);
-  const appDir = writeApp({ agentic, api });
+  const appDir = writeApp({ agentic, api, memo });
   const { createStrapi } = require('@strapi/strapi');
   let app;
   try {

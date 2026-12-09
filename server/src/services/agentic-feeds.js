@@ -7,6 +7,7 @@ const { publicOffer, agenticOffer } = require('../../../shared/agentic/offers.mj
 const { MAW_VERSION, MAW_NAME, MAW_SPEC_URL } = require('../../../shared/agentic/constants.mjs');
 const { teaserValue, paywallFallbackOf } = require('../../../shared/paywall.mjs');
 const { isEditorAttribute } = require('../utils/editor-fields');
+const { publicCanFind } = require('../utils/public-access');
 
 /**
  * 2.24 public agentic feeds and the site manifest (`agentic.manifest`, `agentic.feeds`).
@@ -196,24 +197,6 @@ module.exports = ({ strapi }) => {
   };
 
   /**
-   * Whether the users-permissions Public role may `find` a content type. Without
-   * users-permissions nothing counts as public.
-   * @param {string} uid - Content type.
-   * @returns {Promise<boolean>} Result.
-   */
-  const publicCanFind = async (uid) => {
-    if (!strapi.plugin('users-permissions')) return false;
-    try {
-      const permission = await strapi.db
-        .query('plugin::users-permissions.permission')
-        .findOne({ where: { action: `${uid}.find`, role: { type: 'public' } } });
-      return Boolean(permission);
-    } catch {
-      return false;
-    }
-  };
-
-  /**
    * Sponsored items of one content type (anonymous view).
    * @param {string} uid - Content type.
    * @param {number} limit - Entries scanned.
@@ -221,7 +204,8 @@ module.exports = ({ strapi }) => {
    */
   const sponsoredOf = async (uid, limit) => {
     const model = strapi.getModel(uid);
-    if (!model || !(await publicCanFind(uid))) return [];
+    // Only types the Public role can read (utils/public-access.js, shared with IndexNow).
+    if (!model || !(await publicCanFind(strapi, uid))) return [];
     const fields = Object.entries(model.attributes || {})
       .filter(
         ([, attribute]) =>

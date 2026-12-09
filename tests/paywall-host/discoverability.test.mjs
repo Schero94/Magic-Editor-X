@@ -8,7 +8,9 @@
 // - `api.noindex`: `X-Robots-Tag: noindex` on `?mex=` responses, not on the stored JSON.
 // - `?mex=html&mexHeadingIds=true` and GraphQL `notesRendered(headingIds: true)`: stable anchors.
 // - IndexNow: publish and unpublish submit the public page URL to the fixed endpoint; drafts and
-//   types without a Magic Editor X field do not. The global fetch is replaced before Strapi boots:
+//   types without a Magic Editor X field do not, and neither does `api::memo.memo` while the Public
+//   role cannot `find` it (also when `contentTypes` lists it); a grant and a revoke through Strapi
+//   take effect at once. The global fetch is replaced before Strapi boots:
 //   loopback requests pass, the IndexNow endpoint is answered here (202), and every other request
 //   fails, so nothing leaves the machine.
 import test from 'node:test';
@@ -18,6 +20,7 @@ import { startHost, apiClient } from './host.mjs';
 import { reportCrawlerVisit } from '../../shared/agentic/index.mjs';
 
 const UID = 'api::article.article';
+const MEMO = 'api::memo.memo';
 const BASE = '/api/magic-editor-x/agentic';
 const KEY = 'synthetic-indexnow-key-2025';
 const ENDPOINT = 'https://api.indexnow.org/indexnow';
@@ -62,6 +65,7 @@ const flushIndexNow = async () => {
 
 test.before(async () => {
   host = await startHost({
+    memo: true,
     api: { noindex: true },
     agentic: {
       analytics: { enabled: true, retentionDays: 30, clicks: true },
@@ -186,6 +190,46 @@ test('IndexNow: publish and unpublish submit the page URL; drafts and other type
   await docs.unpublish({ documentId: draft.documentId, locale: 'en' });
   const removed = await flushIndexNow();
   assert.deepEqual(removed[0].body.urlList, ['https://www.example.test/articles/indexnow-guide']);
+  assert.deepEqual(blocked, [], 'no other outgoing request');
+});
+
+test('IndexNow: a type the Public role cannot find is never submitted, also when contentTypes lists it', async () => {
+  const memos = host.app.documents(MEMO);
+  const { config } = host.app;
+  const typesPath = 'plugin::magic-editor-x.agentic.indexNow.contentTypes';
+  const original = config.get(typesPath);
+  const save = (title) => memos.update({ documentId: memo.documentId, data: { title } });
+  const memo = await memos.create({
+    data: { title: 'Internal plan', slug: 'internal-memo-plan', body: NOTES },
+  });
+  await save('Internal plan 2');
+  assert.deepEqual(await flushIndexNow(), [], 'the Public role cannot find memos');
+
+  config.set(typesPath, [MEMO, UID]);
+  try {
+    await save('Internal plan 3');
+    assert.deepEqual(await flushIndexNow(), [], 'contentTypes never widens the rule');
+
+    // Control: a grant through Strapi counts at once (the cached answer is dropped on the write) ...
+    const permissions = host.app.db.query('plugin::users-permissions.permission');
+    const role = await host.app.db
+      .query('plugin::users-permissions.role')
+      .findOne({ where: { type: 'public' } });
+    const grant = await permissions.create({ data: { action: `${MEMO}.find`, role: role.id } });
+    await save('Internal plan 4');
+    const granted = await flushIndexNow();
+    assert.equal(granted.length, 1);
+    assert.deepEqual(granted[0].body.urlList, ['https://www.example.test/articles/internal-memo-plan']);
+
+    // ... and so does the revoke.
+    await permissions.delete({ where: { id: grant.id } });
+    await save('Internal plan 5');
+    assert.deepEqual(await flushIndexNow(), [], 'revoked: nothing is submitted');
+  } finally {
+    config.set(typesPath, original);
+  }
+  await memos.delete({ documentId: memo.documentId });
+  assert.deepEqual(await flushIndexNow(), [], 'deleting an internal entry is not announced');
   assert.deepEqual(blocked, [], 'no other outgoing request');
 });
 

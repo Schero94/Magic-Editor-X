@@ -1,6 +1,7 @@
 'use strict';
 
 const { createLogger } = require('../utils/logger');
+const { publicCanFind } = require('../utils/public-access');
 const {
   indexNowSettings,
   indexNowUrl,
@@ -13,6 +14,9 @@ const {
  * public page changed when an entry with a Magic Editor X field is published, unpublished,
  * deleted or (without Draft & Publish) saved. The only outgoing request of the agentic layer.
  *
+ * - Only content types the users-permissions Public role can `find` (utils/public-access.js, the
+ *   rule of the sponsored feed): checked when a change is collected and again right before the
+ *   request. `contentTypes` narrows that set and never widens it; a failed lookup submits nothing.
  * - Fixed endpoint: one of `INDEXNOW_ENDPOINTS` (default `https://api.indexnow.org/indexnow`);
  *   no other host is ever contacted, redirects are not followed.
  * - Only `https:` URLs of the public site's host (`agentic.publicUrl`), built from the entry's
@@ -59,7 +63,8 @@ const pauseOf = (response, now) => {
  */
 module.exports = ({ strapi }) => {
   const logger = createLogger(strapi);
-  let pending = new Set();
+  /** Waiting URLs and the content type each came from. */
+  let pending = new Map();
   let timer = null;
   let sending = null;
   let pausedUntil = 0;
@@ -75,6 +80,19 @@ module.exports = ({ strapi }) => {
     if (current.enabled && !pattern)
       return { ...current, enabled: false, problem: 'url_pattern', pattern: '' };
     return { ...current, pattern: pattern || '' };
+  };
+
+  /**
+   * Whether changes of a content type may be submitted: an `api::` type, listed in
+   * `contentTypes` when that list is set, and readable by the Public role.
+   * @param {string} uid - Content type.
+   * @param {ReturnType<typeof settings>} [current] - Settings.
+   * @returns {Promise<boolean>} Result (false when the lookup fails).
+   */
+  const allows = async (uid, current = settings()) => {
+    if (!current.enabled || typeof uid !== 'string' || !uid.startsWith('api::')) return false;
+    if (current.contentTypes.length && !current.contentTypes.includes(uid)) return false;
+    return publicCanFind(strapi, uid);
   };
 
   /**
@@ -162,7 +180,7 @@ module.exports = ({ strapi }) => {
     if (!pending.size) return { sent: 0 };
     const current = settings();
     if (!current.enabled) {
-      pending = new Set();
+      pending = new Map();
       return { sent: 0 };
     }
     const now = Date.now();
@@ -170,11 +188,19 @@ module.exports = ({ strapi }) => {
       schedule(pausedUntil - now);
       return { sent: 0, paused: true };
     }
-    // Checked again: the settings may have changed since the URLs were collected.
-    const urls = [...pending].map((url) => indexNowUrl(url, current)).filter(Boolean);
-    pending = new Set();
-    if (!urls.length) return { sent: 0 };
-    sending = submit(current, urls.slice(0, INDEXNOW_MAX_URLS));
+    const waiting = pending;
+    pending = new Map();
+    sending = (async () => {
+      // Checked again: the settings or the Public role may have changed since the URLs were collected.
+      const allowed = new Map();
+      for (const uid of new Set(waiting.values())) allowed.set(uid, await allows(uid, current));
+      const urls = [...waiting]
+        .filter(([, uid]) => allowed.get(uid) === true)
+        .map(([url]) => indexNowUrl(url, current))
+        .filter(Boolean);
+      if (!urls.length) return { sent: 0 };
+      return submit(current, urls.slice(0, INDEXNOW_MAX_URLS));
+    })();
     try {
       return await sending;
     } finally {
@@ -183,21 +209,23 @@ module.exports = ({ strapi }) => {
   };
 
   /**
-   * Collects page URLs for the next request (no-op while IndexNow is off). URLs that are not
-   * https, not on the site's host or outside the key file's directory are left out; past 10,000
-   * waiting URLs new ones are dropped.
+   * Collects page URLs of one content type for the next request (no-op while IndexNow is off or
+   * without a content type). URLs that are not https, not on the site's host or outside the key
+   * file's directory are left out; past 10,000 waiting URLs new ones are dropped. Whether the type
+   * may be submitted (`allows`) is checked before the request.
    * @param {string[]} urls - Absolute URLs or site-relative paths.
+   * @param {string} uid - Content type the pages belong to.
    * @returns {number} URLs added.
    * @sideeffect Starts the 2-second timer (unref'd).
    */
-  const queue = (urls) => {
+  const queue = (urls, uid) => {
     const current = settings();
-    if (!current.enabled || !Array.isArray(urls)) return 0;
+    if (!current.enabled || !Array.isArray(urls) || typeof uid !== 'string' || !uid) return 0;
     let added = 0;
     for (const value of urls) {
       const url = indexNowUrl(value, current);
       if (!url || pending.has(url) || pending.size >= INDEXNOW_MAX_URLS) continue;
-      pending.add(url);
+      pending.set(url, uid);
       added += 1;
     }
     if (pending.size) schedule(Math.max(DELAY_MS, pausedUntil - Date.now()));
@@ -213,8 +241,8 @@ module.exports = ({ strapi }) => {
     timer = null;
     if (sending) await sending.catch(() => {});
     if (pending.size && Date.now() >= pausedUntil) await flush().catch(() => {});
-    pending = new Set();
+    pending = new Map();
   };
 
-  return { settings, pageUrls, queue, flush, stop };
+  return { settings, allows, pageUrls, queue, flush, stop };
 };
