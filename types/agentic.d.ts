@@ -121,6 +121,11 @@ export interface MawParty {
   url?: string;
 }
 
+/** 2.29: an author of the identity input; `type: 'Organization'` marks an organisation. */
+export interface MawAuthor extends MawParty {
+  type?: 'Person' | 'Organization';
+}
+
 export interface MawImage {
   url: string;
   alt?: string;
@@ -245,7 +250,16 @@ export interface MawDocumentInfo {
   title?: string;
   description?: string;
   publisher?: MawParty | string;
-  authors?: Array<MawParty | string>;
+  /** People, or (2.29) organisations such as a news agency with `type: 'Organization'`. */
+  authors?: Array<MawAuthor | string>;
+  /**
+   * 2.29: representative images of the article for schema.org `image` (Google recommends several
+   * high-resolution crops, 16x9, 4x3 and 1x1): URLs or `{ url }` objects such as a Strapi media
+   * object, at most ten. Same URL rules as other links.
+   */
+  image?: string | { url: string } | Array<string | { url: string }>;
+  /** 2.29: the cleaned `image` URLs (output of `cleanDocumentInfo`). */
+  images?: string[];
   datePublished?: string | Date;
   dateModified?: string | Date;
   schemaType?: 'Article' | 'NewsArticle' | 'BlogPosting' | 'WebPage' | 'TechArticle' | 'Report';
@@ -349,6 +363,41 @@ export function buildSitemap(
   }>,
   options?: { baseUrl?: string; allowHttpLocalhost?: boolean }
 ): string;
+/** 2.29: namespace of Google's news sitemap extension. */
+export const NEWS_SITEMAP_NAMESPACE: 'http://www.google.com/schemas/sitemap-news/0.9';
+/** 2.29: at most this many articles per news sitemap (Google). */
+export const NEWS_SITEMAP_MAX_URLS: 1000;
+/** 2.29: only articles first published within this many hours (Google: the last two days). */
+export const NEWS_SITEMAP_MAX_AGE_HOURS: 48;
+export interface NewsSitemapEntry {
+  /** Page URL (absolute https, or site-relative with `baseUrl`). */
+  url: string;
+  /** Title as it appears on the page (no author, publication or date). */
+  title: string;
+  /** First publication (W3C Datetime: a date, or a date and time with a time zone). */
+  datePublished: string | Date;
+  /** Language of this article (ISO 639, a BCP 47 locale, `zh-cn`/`zh-tw`); default the publication's. */
+  language?: string;
+  /** Last modification for `<lastmod>`. */
+  lastModified?: string | Date;
+}
+export interface NewsSitemapOptions {
+  /** Name as it appears on news.google.com (anything in parentheses is left out) and default language. */
+  publication: { name: string; language?: string };
+  baseUrl?: string;
+  allowHttpLocalhost?: boolean;
+  /** Reference time for the 48 hours (default now). */
+  now?: Date | number | string;
+  /** 1-based page of 1,000 articles (default 1). */
+  page?: number;
+}
+/** 2.29: a Google News sitemap of the articles first published in the last 48 hours. Throws without `publication.name`. */
+export function buildNewsSitemap(entries: NewsSitemapEntry[], options: NewsSitemapOptions): string;
+/** 2.29: how many news sitemap pages the entries fill (at least 1). */
+export function newsSitemapPageCount(
+  entries: NewsSitemapEntry[],
+  options: Omit<NewsSitemapOptions, 'page'>
+): number;
 export function agenticHeaders(input?: {
   representation?: 'html' | 'markdown' | 'agent' | 'manifest' | 'feed';
   gated?: boolean;

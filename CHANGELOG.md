@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+For news sites (2.29), `magic-editor-x/agentic` gets `buildNewsSitemap`, a [Google News sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap) of the articles first published in the last 48 hours (at most 1,000 per sitemap, the required `news:` tags, W3C dates, escaped), and the NewsArticle JSON-LD can now carry every property Google recommends: lead images (`document.image`) and authors that are organisations, such as a news agency (`type: 'Organization'`), next to the headline, dates, authors and publisher it already had. Nothing is invented: a property appears only when you pass its value.
+
+### Action
+
+News sitemap and NewsArticle (2.29): nothing changes until you call `buildNewsSitemap` or pass `document.image` / `type: 'Organization'`. To use them, serve `buildNewsSitemap(entries, { publication: { name, language }, baseUrl })` at a URL such as `/news-sitemap.xml`, submit it in Search Console, set `agentic.schemaType: 'NewsArticle'`, and pass authors and lead images where you render the page; see [Google News sitemap](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#google-news-sitemap) and [what Google recommends](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#article-and-newsarticle-what-google-recommends).
+
+### Added
+
+- `buildNewsSitemap(entries, { publication, baseUrl, allowHttpLocalhost, now, page })`, `newsSitemapPageCount` and `NEWS_SITEMAP_NAMESPACE`, `NEWS_SITEMAP_MAX_URLS` (1000), `NEWS_SITEMAP_MAX_AGE_HOURS` (48) in `magic-editor-x/agentic` (2.29): only articles whose first publication is at most 48 hours old (ten minutes of clock skew ahead), newest first, one entry per URL, 1,000 per page; `news:language` from ISO 639 codes or locales (`de-DE` gives `de`, Chinese gives `zh-cn` or `zh-tw` from its script or region); `news:publication_date` only in the W3C forms Google accepts; the publication name without parenthesised parts. Types in `types/agentic.d.ts`.
+- Identity input of `renderAgentic` (2.29): `document.image` (a URL, `{ url }` such as a Strapi media object, or up to ten) becomes the schema.org `image` (as URLs, before the content's images), and authors with `type: 'Organization'` become `Organization` authors. The MAW document is unchanged: its `authors` stay `{ name, url? }`.
+- Reference front end: `/news-sitemap.xml`, and authors (a person and a news agency) and images on one fixture article.
+- Guide sections [Google News sitemap](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#google-news-sitemap) and [Article and NewsArticle: what Google recommends](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#article-and-newsarticle-what-google-recommends), each with Google's rules and where every value comes from.
+
+### Security
+
+- The news sitemap escapes every value for XML, removes characters XML does not allow (control characters, lone surrogates), and lists only URLs that pass the agentic URL rules (absolute `https`, no credentials, relative paths only with `baseUrl`). Identity images follow the same rules as links, including `actionHosts`.
+
+### Tests
+
+- `tests/news-sitemap.test.mjs` (2.29): the exact shape of Google's example, the 48-hour window (date-only values, clock skew, scheduled articles), the accepted and refused date forms, 2,345 articles over three pages, languages, the required publication name, escaping and well-formed XML (parsed with jsdom), URL rules, every recommended NewsArticle property from the identity input and nothing without it, the demo's `/news-sitemap.xml`, and `tsc` on the declarations. The golden outputs stay byte-identical.
+
 # [2.28.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.27.0...v2.28.0) (2026-12-09)
 
 ### What's in this release

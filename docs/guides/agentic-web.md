@@ -28,10 +28,10 @@ None of these steps makes an assistant cite you; together they remove the usual 
 
 1. **Public, server-rendered HTML.** `curl -s https://www.example.com/articles/my-post | grep 'A sentence from the article'` must find the text without JavaScript. A page that renders its content only in the browser is empty for most crawlers.
 2. **`robots.txt` lets search agents in.** `buildRobotsTxt({ search: 'allow', training: 'disallow' })` keeps AI search and user-requested fetches allowed and opts out of training crawlers; see [robots.txt](#robotstxt-search-agents-and-training-crawlers).
-3. **A sitemap with `lastmod`.** `buildSitemap(entries.map((e) => ({ url, lastModified: e.updatedAt })))`, listed in `robots.txt` (`sitemaps` option) and submitted in Google Search Console and Bing Webmaster Tools.
+3. **A sitemap with `lastmod`.** `buildSitemap(entries.map((e) => ({ url, lastModified: e.updatedAt })))`, listed in `robots.txt` (`sitemaps` option) and submitted in Google Search Console and Bing Webmaster Tools. A news site adds a [Google News sitemap](#google-news-sitemap) of the last 48 hours (2.29).
 4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish, for content types the Public role can read; Google is not among them. See [IndexNow](#indexnow-optional).
 5. **One canonical URL.** `alternateLinks({ canonicalUrl })` on the page; `api.noindex: true` when your Content API is reachable from the internet, so the API copy is not indexed instead of the page. See [API representations](#api-representations-noindex-and-the-canonical-page).
-6. **Article JSON-LD with headline, author and dates.** `jsonLdScript(digest.agentic.structuredData)`: the server fills `headline`, `datePublished`, `dateModified` and the publisher from the entry ([Read it](#read-it)); add the author with the identity input, `renderAgentic(value, { document: { authors: [{ name, url }] } })`, or in your own JSON-LD.
+6. **Article JSON-LD with headline, image, author and dates.** `jsonLdScript(digest.agentic.structuredData)`: the server fills `headline`, `datePublished`, `dateModified` and the publisher from the entry ([Read it](#read-it)); add authors and the lead image with the identity input, `renderAgentic(value, { document: { authors: [{ name, url }], image: [url16x9, url4x3, url1x1] } })`, or in your own JSON-LD. See [Structured data](#structured-data) for what Google recommends.
 7. **Heading anchors.** `?mex=html&mexHeadingIds=true`, so an assistant can link a section (`/articles/my-post#mex-h-<blockId>`); see [Section links](#section-links-heading-anchors).
 8. **Measure.** Turn on `agentic.analytics` and count crawler page views from your front end with `reportCrawlerVisit` ([Counting crawler visits](#counting-crawler-visits-on-a-server-rendered-site)). Counts are indicative: a `User-Agent` can be faked.
 
@@ -226,6 +226,7 @@ Strapi is your API, not your public site. The helpers below run in your front en
 | `jsonLdScript(nodes)`, `serializeJsonLd`                   | A JSON-LD script element with `<`, `>`, `&`, U+2028 and U+2029 escaped.                                                                                    |
 | `buildLlmsTxt({ title, summary, sections })`               | An [llms.txt](https://llmstxt.org/) index with escaped Markdown and checked URLs.                                                                          |
 | `buildSitemap(entries)`                                    | A sitemap with `hreflang` alternates.                                                                                                                      |
+| `buildNewsSitemap(entries, { publication })`               | 2.29: a [Google News sitemap](#google-news-sitemap) of the articles first published in the last 48 hours, at most 1,000 per sitemap.                       |
 | `agenticHeaders({ representation, gated })`                | `Content-Type`, `Vary` (`Accept`; plus `Authorization, Cookie` when gated), `Cache-Control` (`private, no-cache` when gated) and `X-Content-Type-Options`. |
 | `buildManifest({ site, ... })`                             | The experimental site manifest for `/.well-known/mex-agentic.json` (see below).                                                                            |
 | `buildRobotsTxt({ search, training, disallow, sitemaps })` | 2.25: a `robots.txt` that separates AI search agents from AI training crawlers (see [robots.txt](#robotstxt-search-agents-and-training-crawlers)).         |
@@ -389,6 +390,42 @@ const manifest = buildManifest({
 ```
 
 `/.well-known/mex-agentic.json` is an **experimental Magic Editor X convention**, not a registered well-known URI. Assistants are not known to look for it, and the same is true for custom `rel="alternate"` JSON links; `llms.txt` and Markdown alternates are followed by some tools and ignored by others. Use them as cheap additions, never instead of good HTML.
+
+### Google News sitemap
+
+2.29: `buildNewsSitemap` writes a [news sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap) the way Google describes it (page last updated 2025-12-10, checked 2026-12-09). Use it next to your normal sitemap, not instead of it.
+
+```js
+import { buildNewsSitemap, newsSitemapPageCount } from 'magic-editor-x/agentic';
+
+// articles: GET /api/articles?filters[publishedAt][$gte]=<two days ago>&sort=publishedAt:desc (per locale)
+const entries = articles.map((a) => ({
+  url: `/${a.locale}/articles/${a.slug}`,
+  title: a.title, // as on the page: no author, publication name or date
+  datePublished: a.firstPublishedAt || a.publishedAt, // first publication, not the time of the sitemap
+  language: a.locale, // optional; default publication.language
+}));
+const options = {
+  publication: { name: 'The Example Times', language: 'en' }, // the name as on news.google.com
+  baseUrl: 'https://www.example.com',
+};
+const xml = buildNewsSitemap(entries, options); // /news-sitemap.xml
+const pages = newsSitemapPageCount(entries, options); // > 1 only above 1,000 articles in 48 hours
+```
+
+| Google's rule                                                                                                                       | What `buildNewsSitemap` does                                                                                                                                                                                           |
+| ----------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Only articles created in the last two days; remove older URLs (an empty sitemap is fine).                                           | Lists articles whose `datePublished` is at most 48 hours before `now` (default the current time; up to ten minutes ahead counts, for clock skew). Older and scheduled articles are left out; the sitemap may be empty. |
+| One `news:news` per `url`, at most 1,000 per sitemap; split larger sitemaps.                                                        | One entry per URL (the newest wins), newest first, 1,000 per page: `page: 2`, `3`, ... and `newsSitemapPageCount`. List every page in `robots.txt` (`buildRobotsTxt({ sitemaps })`) or Search Console.                 |
+| Required: `news:publication` with `news:name` (exactly as on news.google.com, without anything in parentheses) and `news:language`. | `publication.name` is required (a `TypeError` otherwise) and written without parenthesised parts.                                                                                                                      |
+| `news:language`: ISO 639 (two or three letters); `zh-cn` and `zh-tw` for Chinese.                                                   | Takes ISO 639 codes and locales (`de-DE` gives `de`); `zh-Hans`, `zh-CN`, `zh-SG` give `zh-cn`, `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO` give `zh-tw`; a bare `zh` and unknown values skip the article.                    |
+| `news:publication_date`: W3C format, a date or a date and time with a time zone; the original first publication.                    | Accepts exactly those forms (and `Date` objects); a time without a time zone or an impossible date skips the article. Pass `firstPublishedAt` where you have it.                                                       |
+| `news:title`: the title as on the site, without author, publication or date.                                                        | Plain text, spaces collapsed, at most 300 characters; nothing is added to it.                                                                                                                                          |
+| General sitemap rules: UTF-8, absolute URLs, entity-escaped values.                                                                 | UTF-8 declaration, URLs checked by the [URL rules](#security) (absolute `https`, relative ones with `baseUrl`), all values XML-escaped, characters XML does not allow removed.                                         |
+
+In Strapi 5 `publishedAt` is the time of the latest publish, so an old article published again would count as new. `firstPublishedAt` keeps the first one; it exists only with Strapi's experimental flag (`config/features.js`: `future: { experimental_firstPublishedAt: true }`, checked in Strapi 5.64.0), and the server's identity already prefers it.
+
+Update the same file as you publish (Google: do not create a new sitemap for each update) and submit it once in Search Console. Neither the sitemap nor Article markup is required or sufficient for Google News features (Google: "there's no markup requirement to be eligible for Google News features like Top stories"); they help Google find the articles and understand them.
 
 ### Section links (heading anchors)
 
@@ -837,7 +874,7 @@ Limitations: the draft changes; tool names, budgets and annotations follow Chrom
 - **WebMCP (2.28):** tools answer only from the document the page rendered for the reader, never navigate or buy, carry the sponsorship disclosure and honour `Permissions-Policy: tools=()`; see [WebMCP](#security-and-privacy).
 - **Counting routes (2.25):** crawler visits are accepted only with a Content API token, only as a known crawler's short name; nothing about the visitor is sent or stored.
 - **No hidden instructions.** MAW, the manifest and the helpers never contain prompts, instructions to AI systems, hidden text or executable code; presentation values are hints.
-- **Escaping:** `jsonLdScript` escapes `<`, `>`, `&`, U+2028/U+2029; `buildLlmsTxt` escapes Markdown; `alternateLinks` escapes attributes and refuses header injection; `buildSitemap` escapes XML.
+- **Escaping:** `jsonLdScript` escapes `<`, `>`, `&`, U+2028/U+2029; `buildLlmsTxt` escapes Markdown; `alternateLinks` escapes attributes and refuses header injection; `buildSitemap` and `buildNewsSitemap` (2.29) escape XML.
 - **Caches:** responses with gated content carry `Vary: Authorization, Cookie` and `Cache-Control: private, no-cache` (Strapi does this; `agenticHeaders({ gated: true })` does it in your front end).
 - **Bounds:** at most 1000 blocks, 5000 characters per block text, 20,000 characters of code, 200 table rows and 30 columns, 200 links and media.
 
@@ -856,6 +893,45 @@ The article node in `structuredData` is complete (`@context`, `@type`, `headline
 | Dataset, WebPageElement, ReadAction, BuyAction | not emitted                 | Tables and buttons do not carry the required metadata (license, creator, target conditions) reliably.                |
 
 Structured data never describes something that is not visible on the page. Validate pages with the [Schema Markup Validator](https://validator.schema.org/) and Google's [Rich Results Test](https://search.google.com/test/rich-results).
+
+### Article and NewsArticle: what Google recommends
+
+Google's [Article structured data](https://developers.google.com/search/docs/appearance/structured-data/article) page (last updated 2026-09-08, checked 2026-12-09) has no required properties and recommends `author`, `datePublished`, `dateModified`, `headline` and `image`; its author best practices add `publisher` as an Organization. Set `agentic.schemaType: 'NewsArticle'` for news. Nothing is invented: a property appears only when its source has a value.
+
+| Property        | Google's recommendation                                                                                                                   | Where MAW takes it from                                                                                                                                                                                        |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `headline`      | The title, concise.                                                                                                                       | `document.title` (the server: the entry's `title`, `name`, `label` or `headline`). Without it there is no article node.                                                                                        |
+| `image`         | Representative images (not logos), crawlable; best several high-resolution crops (16x9, 4x3, 1x1, at least 50K pixels).                   | 2.29: `document.image` (a URL, `{ url }` such as a Strapi media object, or a list, at most ten) comes first, as URLs; then the content's images that are not decorative and not the same file (`ImageObject`). |
+| `datePublished` | First publication, ISO 8601 with a time zone.                                                                                             | `document.datePublished` (the server: `firstPublishedAt`, else `publishedAt`).                                                                                                                                 |
+| `dateModified`  | Last modification, ISO 8601 with a time zone.                                                                                             | `document.dateModified` (the server: `updatedAt`).                                                                                                                                                             |
+| `author`        | Every author in their own entry; `Person` or `Organization`; only the name in `name`; `url` (or `sameAs`) to a page that identifies them. | `document.authors`: `{ name, url }` is a `Person`; 2.29: `type: 'Organization'` for a news agency or an editorial team. The server does not know your author relation, so pass authors from your front end.    |
+| `publisher`     | The publisher as an Organization (author best practices).                                                                                 | `agentic.publisher` in the plugin config, or `document.publisher`.                                                                                                                                             |
+
+The server's `?mex=agent` and the digest's `agentic` key fill headline, dates and publisher; authors and images live in relations and media fields the plugin cannot know, so add them where you render the page:
+
+```js
+const doc = renderAgentic(article.body, {
+  baseUrl: 'https://www.example.com',
+  document: {
+    canonicalUrl: `/articles/${article.slug}`,
+    title: article.title,
+    schemaType: 'NewsArticle',
+    publisher: { name: 'The Example Times', url: 'https://www.example.com' },
+    authors: [
+      ...article.authors.map((person) => ({ name: person.name, url: `/staff/${person.slug}` })),
+      { name: 'Example News Agency', type: 'Organization', url: 'https://agency.example.com' },
+    ],
+    image: [article.cover?.formats?.large, article.cover].filter(Boolean), // { url } objects work
+    datePublished: article.firstPublishedAt || article.publishedAt,
+    dateModified: article.updatedAt,
+  },
+});
+const head = jsonLdScript(doc.structuredData);
+```
+
+Relative image paths are resolved against `baseUrl`, your public site. Strapi's local upload provider returns paths relative to Strapi (`/uploads/...`), so make them absolute with Strapi's URL first, or serve the uploads under your site. Image URLs follow the same rules as links (https, and `actionHosts` when you set it, so list your CDN there).
+
+MAW 1.0 keeps `authors` as `{ name, url? }`; the organisation type and the identity images go only into the schema.org node, so the MAW schema is unchanged.
 
 ## Provider compatibility
 
@@ -876,9 +952,10 @@ Structured data never describes something that is not visible on the page. Valid
 - English fallback labels by default (`options.labels` in `renderAgentic`); prices in fallbacks are locale-neutral (`EUR 4.99`).
 - Component blocks and raw HTML are left out (the site renders them).
 - 2.24 feeds: the sponsored feed reads the default locale and top-level fields only (not components or dynamic zones) and scans at most `scanLimit` entries per type; rate limits and caches are per Strapi process.
+- 2.29 news: the server's identity has no authors or images (it does not know which relation or media field holds them); pass them with `document.authors` and `document.image`. `buildNewsSitemap` does not check that `publication.name` matches your Google News publication.
 - 2.28 WebMCP: a Draft Community Group Report with origin trials in Chrome and Edge and no implementation in Firefox or Safari; tested in headless Chromium with the testing switch and the polyfill, not with a real agent.
 - 2.25: crawler counts depend on a `User-Agent` that clients choose; they are indicative only. IndexNow covers only content types the Public role can read (a front end that reads internal types with an API token gets no IndexNow for them) and reaches the participating engines only (not Google) and guarantees neither crawling nor indexing; a submission that fails is not repeated. The robots.txt agent list is a snapshot of the operators' documentation (`ROBOTS_AGENTS_CHECKED`).
 
 ## Migration
 
-Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else. 2.25: `api.noindex`, `agentic.indexNow` and `mexHeadingIds` are off unless you set them; the visits route answers 404 while analytics is off, and `buildRobotsTxt` and `reportCrawlerVisit` run only where you call them. 2.28: WebMCP runs only where you call `registerWebMcpTools` or set the `webmcp` prop; without it the React and Vue output is unchanged.
+Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else. 2.25: `api.noindex`, `agentic.indexNow` and `mexHeadingIds` are off unless you set them; the visits route answers 404 while analytics is off, and `buildRobotsTxt` and `reportCrawlerVisit` run only where you call them. 2.28: WebMCP runs only where you call `registerWebMcpTools` or set the `webmcp` prop; without it the React and Vue output is unchanged. 2.29: `buildNewsSitemap` runs only where you call it; `document.image` and `type: 'Organization'` change the article node only when you pass them.

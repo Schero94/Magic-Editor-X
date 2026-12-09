@@ -8,7 +8,8 @@
  * site fetches that response instead (see README.md).
  *
  * Routes: `/` (index), `/articles/<slug>` (HTML, or Markdown / MAW JSON by `Accept`),
- * `/articles/<slug>.md`, `/articles/<slug>.agent.json`, `/llms.txt`, `/sitemap.xml`, the
+ * `/articles/<slug>.md`, `/articles/<slug>.agent.json`, `/llms.txt`, `/sitemap.xml`,
+ * `/news-sitemap.xml` (2.29: Google News sitemap of the last 48 hours), the
  * experimental `/.well-known/mex-agentic.json`, and (2.24) the feeds `/feeds/offers.json` and
  * `/feeds/sponsored.json` (what Strapi's `/api/magic-editor-x/agentic/feeds/...` returns) and the
  * publisher-side click routes `/go/offer/<id>` and `/go/sponsored/<campaignId>`, which count a click
@@ -65,7 +66,7 @@ const escape = (text) =>
  * @param {object} deps - Dependencies.
  * @param {typeof import('magic-editor-x/agentic')} deps.agentic - `magic-editor-x/agentic`.
  * @param {typeof import('magic-editor-x/render')} deps.render - `magic-editor-x/render`.
- * @param {Array<{ slug: string, title: string, summary: string, locale: string, publishedAt: string, updatedAt: string, body: object }>} deps.entries - Articles.
+ * @param {Array<{ slug: string, title: string, summary: string, locale: string, publishedAt: string, updatedAt: string, body: object, authors?: Array<object>, image?: string[] }>} deps.entries - Articles.
  * @param {string} deps.baseUrl - Public origin, for example `https://www.example.test`.
  * @param {string} [deps.siteName] - Site name.
  * @param {Array<object>} [deps.offers] - Offer definitions (as `paywall.offers`).
@@ -104,6 +105,9 @@ export const createSite = ({
           title: entry.title,
           description: entry.summary,
           publisher,
+          // 2.29: authors (a person and a news agency) and representative images, when known.
+          ...(entry.authors ? { authors: entry.authors } : {}),
+          ...(entry.image ? { image: entry.image } : {}),
           datePublished: entry.publishedAt,
           dateModified: entry.updatedAt,
         },
@@ -338,6 +342,22 @@ export const createSite = ({
             lastModified: entry.updatedAt.slice(0, 10),
           })),
           { baseUrl }
+        ),
+        'application/xml; charset=utf-8'
+      );
+    // 2.29: Google News sitemap: only articles first published in the last 48 hours.
+    if (path === '/news-sitemap.xml')
+      return text(
+        200,
+        agentic.buildNewsSitemap(
+          entries.map((entry) => ({
+            url: `/articles/${entry.slug}`,
+            title: entry.title,
+            datePublished: entry.publishedAt,
+            lastModified: entry.updatedAt,
+            language: entry.locale,
+          })),
+          { publication: { name: siteName, language: 'en' }, baseUrl, now: now() }
         ),
         'application/xml; charset=utf-8'
       );

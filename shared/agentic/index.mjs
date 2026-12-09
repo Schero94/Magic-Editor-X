@@ -15,6 +15,8 @@
  * - Discoverability (2.25): `buildRobotsTxt` with the verified `ROBOTS_AGENTS`,
  *   `reportCrawlerVisit` / `crawlerVisitRequest` (count crawler page views of a server-rendered
  *   site), and the IndexNow rules the server uses (`indexNowSettings`, `indexNowUrl`, ...).
+ * - News (2.29): `buildNewsSitemap` and `newsSitemapPageCount` (Google News sitemap: articles of
+ *   the last 48 hours, at most 1,000 per sitemap).
  *
  * Framework-free, no dependencies, no Node built-ins.
  */
@@ -74,6 +76,11 @@ export {
   jsonLdScript,
   buildLlmsTxt,
   buildSitemap,
+  buildNewsSitemap,
+  newsSitemapPageCount,
+  NEWS_SITEMAP_NAMESPACE,
+  NEWS_SITEMAP_MAX_URLS,
+  NEWS_SITEMAP_MAX_AGE_HOURS,
   agenticHeaders,
   buildManifest,
   REPRESENTATION_TYPES,
