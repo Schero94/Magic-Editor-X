@@ -50,7 +50,11 @@ updates:
       # instead of HTML. Stay on 2.x until Editor.js 3 is stable.
       - dependency-name: '@editorjs/paragraph'
         versions: ['>=3.0.0']
-      # Keep the Design System on the minor the Strapi admin ships (2.3.x in Strapi 5.62 and 5.63).
+      # open-graph-scraper 6.14.0 requires Node >=22.19.0 (it moved to undici 8), but the plugin
+      # supports Node 22.12. Stay on 6.13.x until the plugin raises its Node floor.
+      - dependency-name: 'open-graph-scraper'
+        versions: ['>=6.14.0']
+      # Keep the Design System on the minor the Strapi admin ships (2.5.x in Strapi 5.66).
       - dependency-name: '@strapi/design-system'
         update-types: ['version-update:semver-major', 'version-update:semver-minor']
       - dependency-name: '@strapi/icons'

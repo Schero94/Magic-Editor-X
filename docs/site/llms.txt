@@ -4,7 +4,7 @@
 
 Current version: __PACKAGE_VERSION__ (npm).
 
-Requirements: Strapi `^5.38.0` (CI builds and tests 5.38.0 and 5.63.0), Node.js `>=22.12.0 <=26.x.x`, SQLite, PostgreSQL or MySQL/MariaDB. Install with `npm install magic-editor-x`; the current version is on npm.
+Requirements: Strapi `^5.38.0` (CI builds and tests 5.38.0 and 5.66.0), Node.js `>=22.12.0 <=26.x.x`, SQLite, PostgreSQL or MySQL/MariaDB. Install with `npm install magic-editor-x`; the current version is on npm.
 
 Key facts for code generation:
 
