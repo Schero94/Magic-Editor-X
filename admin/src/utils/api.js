@@ -83,6 +83,9 @@ export const API = {
   migrationJob: (id) => `/magic-editor-x/migration/jobs/${encodeURIComponent(id)}`,
   migrationNext: (id) => `/magic-editor-x/migration/jobs/${encodeURIComponent(id)}/next`,
   migrationCancel: (id) => `/magic-editor-x/migration/jobs/${encodeURIComponent(id)}/cancel`,
+  // 2.26 Settings > AI & Agentic Web.
+  agenticStatus: '/magic-editor-x/agentic/status',
+  agenticAnalytics: '/magic-editor-x/agentic/analytics',
 };
 
 /**

@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+A new settings page, Settings > Magic Editor X > AI & Agentic Web, shows which agentic features are on and what is missing, without editing `config/plugins.js` blind: one item per feature (agent-readable output, site manifest, offer and sponsored feeds, analytics, IndexNow, paywall, `api.noindex`) with its state, its current values, a copyable `config/plugins.js` example and a link to its guide. An Analytics tab shows the aggregate counters (requests per day, crawlers, offer and campaign clicks and conversions), and a robots.txt helper builds a file to copy into your front end.
+
+### Action
+
+Nothing is required. The page needs "Read settings" (`plugin::magic-editor-x.settings.read`) for the overview and the robots.txt helper, and "Read agentic analytics" (`plugin::magic-editor-x.analytics.read`) for the Analytics tab; give these to the roles that should see them. The agentic options stay in `config/plugins.js` and apply after a restart: the page shows their state and saves nothing.
+
+### Added
+
+- Settings > Magic Editor X > AI & Agentic Web (2.26): an Overview tab with a summary (features that need attention) and one collapsed item per feature with its state (On, Off, Check setup), what is missing (for example `agentic.publicUrl` or an IndexNow key that is not set), its current values and an example for `config/plugins.js` with a Copy button; an Analytics tab (requests per day as a bar chart with a table of the numbers, totals, crawlers with API requests and reported page views, offers and campaigns; an empty state that explains how to turn analytics on); a robots.txt tab built on `buildRobotsTxt` (allow or block AI search and training crawlers, a sitemap URL with inline validation, closed paths under More options). Every text in English, German, French, Spanish and Portuguese.
+- Admin route `GET /magic-editor-x/agentic/status` (`settings.read`, strict empty query): the state of every agentic feature with the same normalisation the features use at runtime, the problems per feature and counts of the editor fields that use the paywall or opt out of agent output.
+
+### Security
+
+- The status route never returns the IndexNow key (only whether one is set), the paywall roles or API token types (counts only), the `isEntitled` hook (only whether one is set), or offer prices and URLs. No agentic option became editable at runtime: they are read at startup and on every Content API request, and the paywall and IndexNow options are security-relevant.
+
+### Tests
+
+- `tests/agentic-status.test.mjs`: the route and its RBAC action, the defaults, every problem code, a working setup, no secrets in the answer, the strict query. `tests/agentic-admin-logic.test.mjs`: feature states, snippets, the analytics series. `tests/admin/agentic-page.test.jsx` in React StrictMode: the overview, the Analytics tab with only `analytics.read`, the analytics empty state, the robots.txt helper with inline validation, and no access without either permission.
+
 # [2.25.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.24.0...v2.25.0) (2026-12-09)
 
 ### What's in this release

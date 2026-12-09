@@ -2,48 +2,14 @@ import { useRef, useState } from 'react';
 import { Alert, Box, IconButton, Typography } from '@strapi/design-system';
 import { Duplicate } from '@strapi/icons';
 import { useClipboard, useNotification } from '@strapi/strapi/admin';
-import styled from 'styled-components';
-import { useT, SectionCard, PropertyList, CollapsibleDetails } from '../../components/ui';
-
-/**
- * Scrollable, keyboard-focusable code block. Colours and sizes come from the
- * theme so it follows light and dark mode; long lines scroll inside the block
- * instead of widening the page.
- */
-const CodeBlock = styled.pre`
-  margin: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  padding: ${({ theme }) => theme.spaces[4]};
-  border: 1px solid ${({ theme }) => theme.colors.neutral200};
-  border-radius: ${({ theme }) => theme.borderRadius};
-  background: ${({ theme }) => theme.colors.neutral100};
-  color: ${({ theme }) => theme.colors.neutral800};
-  font-family: 'SF Mono', SFMono-Regular, ui-monospace, Menlo, Consolas, monospace;
-  font-size: ${({ theme }) => theme.fontSizes[1]};
-  line-height: 1.6;
-  white-space: pre;
-
-  &:focus-visible {
-    outline: 2px solid ${({ theme }) => theme.colors.primary600};
-    outline-offset: 2px;
-  }
-`;
-
-/**
- * Selects the text of an element so it can be copied by hand.
- * @param {HTMLElement|null} node - Element.
- * @returns {void}
- */
-const selectText = (node) => {
-  if (!node || typeof window.getSelection !== 'function') return;
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  const selection = window.getSelection();
-  selection.removeAllRanges();
-  selection.addRange(range);
-  node.focus();
-};
+import {
+  useT,
+  SectionCard,
+  PropertyList,
+  CollapsibleDetails,
+  CodeBlock,
+  selectText,
+} from '../../components/ui';
 
 /**
  * Notice for admin CSP sources the editor preview misses (embeds, external
