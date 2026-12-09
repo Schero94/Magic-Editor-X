@@ -118,6 +118,7 @@ export const buildAgenticSchema = () => ({
         termsUrl: ref('url'),
         tax: obj({ included: { type: 'boolean' }, note: str(200) }),
         image: ref('image'),
+        actionLabel: str(120),
         summary: str(600),
         text: str(4000),
       },

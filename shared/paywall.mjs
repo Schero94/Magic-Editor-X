@@ -25,6 +25,7 @@
 import { normalizeEditorDataSafe, isPlainObject } from './editor-data.mjs';
 import { isMarkedBuiltIn, BUILT_IN_MARKER, BUILT_IN_MARKER_VERSION } from './built-in-marker.mjs';
 import { inlineToText, escapeHtml } from './render/inline.mjs';
+import { cleanPublicOffer, OFFER_ID } from './agentic/offers.mjs';
 
 /** Block type of the paywall break. */
 export const PAYWALL_TYPE = 'paywall';
@@ -327,7 +328,29 @@ export const teaserMetaOf = (value) => {
     ...(typeof meta.continueLabel === 'string'
       ? { continueLabel: cleanText(meta.continueLabel, PAYWALL_LIMITS.label, CONTINUE_LABEL) }
       : {}),
+    ...offerPart(meta.offer),
   };
+};
+
+/**
+ * `{ offer }` when a candidate is a usable public offer (2.21), else `{}`.
+ * @param {unknown} candidate - Offer from a teaser value or the renderer option.
+ * @returns {{ offer?: object }} Part.
+ */
+const offerPart = (candidate) => {
+  const offer = candidate === undefined ? null : cleanPublicOffer(candidate);
+  return offer ? { offer } : {};
+};
+
+/**
+ * Offer id of a value's break block (`data.offer`, 2.21), or ''.
+ * @param {Array<object>} blocks - Flat blocks.
+ * @returns {string} Id or ''.
+ */
+export const breakOfferId = (blocks) => {
+  const block = (Array.isArray(blocks) ? blocks : []).find(isPaywallBlock);
+  const id = block && isPlainObject(block.data) ? block.data.offer : '';
+  return typeof id === 'string' && OFFER_ID.test(id) ? id : '';
 };
 
 /**
@@ -342,6 +365,7 @@ export const cleanTeaserOption = (value) => {
     marker: cleanText(value.marker, PAYWALL_LIMITS.marker, TEASER_MARKER),
     continueLabel: cleanText(value.continueLabel, PAYWALL_LIMITS.label, CONTINUE_LABEL),
     ...(typeof value.continueUrl === 'string' && value.continueUrl ? { continueUrl: value.continueUrl } : {}),
+    ...offerPart(value.offer),
   };
 };
 
@@ -362,7 +386,7 @@ export const isGatedValue = (value, fallback) => {
  * break that the fallback does not cut is returned unchanged with `info: null`. A value that is
  * already a teaser is returned unchanged with its info.
  * @param {unknown} value - Field value (stored, or resolved for output).
- * @param {{ fallback?: { blocks?: number, words?: number }|null, marker?: string, continueUrl?: string|null, continueLabel?: string }} [options] - Settings.
+ * @param {{ fallback?: { blocks?: number, words?: number }|null, marker?: string, continueUrl?: string|null, continueLabel?: string, offer?: string, offers?: (id: string) => object|null }} [options] - Settings (2.21: `offer` is the field's default offer id, `offers` resolves an id to a public offer).
  * @returns {{ value: unknown, info: { gated: true, marker: string, preview: { blocks: number, words: number }, continueUrl?: string, continueLabel?: string }|null }} Result.
  */
 export const teaserValue = (value, options = {}) => {
@@ -373,6 +397,9 @@ export const teaserValue = (value, options = {}) => {
   const plan = planPaywall(data.blocks, options.fallback || null);
   if (!plan) return { value, info: null };
   const blocks = teaserBlocks(data.blocks, plan);
+  // 2.21: the offer of the break block, else the field's default offer, resolved by the host.
+  const offerId = breakOfferId(data.blocks) || (typeof options.offer === 'string' ? options.offer : '');
+  const offer = offerId && typeof options.offers === 'function' ? offerPart(options.offers(offerId)) : {};
   const info = {
     gated: /** @type {true} */ (true),
     marker: cleanText(options.marker, PAYWALL_LIMITS.marker, TEASER_MARKER),
@@ -383,6 +410,7 @@ export const teaserValue = (value, options = {}) => {
     ...(typeof options.continueLabel === 'string'
       ? { continueLabel: cleanText(options.continueLabel, PAYWALL_LIMITS.label, CONTINUE_LABEL) }
       : {}),
+    ...offer,
   };
   const out = { time: data.time, blocks, version: data.version };
   if (data.fieldKey) out.fieldKey = data.fieldKey;

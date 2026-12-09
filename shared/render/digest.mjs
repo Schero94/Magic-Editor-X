@@ -310,6 +310,8 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
         gated: true,
         preview: { blocks, words },
         ...(teaser.continueUrl ? { continueUrl: teaser.continueUrl } : {}),
+        // 2.21: the public paywall offer (config `paywall.offers`), as the teaser carries it.
+        ...(teaser.offer ? { offer: teaser.offer } : {}),
       }
     : paywalled
       ? { gated: false }

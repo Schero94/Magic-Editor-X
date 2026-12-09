@@ -80,6 +80,16 @@ const writeApp = () => {
         roles: ['premium'],
         apiTokens: ['full-access'],
         continueUrl: '/articles/{slug}',
+        offers: [
+          {
+            id: 'monthly-pass',
+            title: 'Monthly pass',
+            billingModel: 'subscription',
+            billingInterval: { unit: 'month', count: 1 },
+            price: { amount: '4.99', currency: 'EUR' },
+            url: '/subscribe?plan=monthly',
+          },
+        ],
         isEntitled: ({ ctx, entry, entitled }) => {
           if (ctx && ctx.get && ctx.get('x-mex-test-hook') === 'throw') throw new Error('synthetic hook failure');
           if (entry && entry.attributes && entry.attributes.free === true) return true;
@@ -120,7 +130,7 @@ const writeApp = () => {
       title: { type: 'string', pluginOptions: localized },
       slug: { type: 'uid', targetField: 'title' },
       free: { type: 'boolean', default: false },
-      body: { ...editor({ paywall: 'break' }), pluginOptions: localized },
+      body: { ...editor({ paywall: 'break', paywallOffer: 'monthly-pass' }), pluginOptions: localized },
       summary: { ...editor({ paywall: 'words', paywallPreview: 5 }), pluginOptions: localized },
       notes: { ...editor(), pluginOptions: localized },
       sections: {

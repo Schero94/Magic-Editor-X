@@ -1,5 +1,36 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+Paywall offers: a teaser can now say how to read on, for example "Monthly pass: EUR 4.99 per month (incl. tax)" with a Subscribe link. You describe offers once in `paywall.offers`; HTML, Markdown, text, the digest, Schema.org and the Magic Agentic Web document all show the same offer, with prices in integer minor units and nothing invented.
+
+### Action
+
+Nothing unless you want offers. To add one, list it in `paywall.offers` in `config/plugins.js` and pick it per break block (`data.offer`) or per field (option `paywallOffer`); see docs/guides/agentic-commerce.md. Offers are links: keep granting access only through `paywall.roles`, `paywall.apiTokens` or `paywall.isEntitled`, from a server-side, verified source.
+
+### Added
+
+- Config `paywall.offers` (at most 50): id, title, description, billing model (`one_time`, `subscription`, `free_registration`, `external_access`, `custom`), price as a decimal string or integer minor units with an ISO 4217 currency, billing interval, checkout or registration URL, terms URL, availability, valid from/until, tax, publisher, brand, SKU, image and action label. Strapi refuses to start with an invalid offer and names the index and field, never the value.
+- Paywall break blocks can name an offer (`data.offer`, kept when the block is edited in the editor); the field option `paywallOffer` is the default for values without one and for fallback cuts.
+- Teasers carry `paywall.offer` (only while the offer is valid and available) in the raw output, `?mex=json` and the digest. HTML adds `div.mex-offer` (title, price line, description, `rel="nofollow"` links to the offer and the terms), Markdown and text add the same lines.
+- MAW document: `offers`, `access.type` (`subscription_required`, `payment_required`, `registration_required`), the offer action first (with `offerId`) and an `Offer` (with `UnitPriceSpecification` for subscriptions) in the Article's `offers`.
+- `magic-editor-x/agentic`: `cleanOfferDefinition`, `publicOffer`, `cleanPublicOffer`, `offerState`, `offerPriceText`, `offerPriceLine`, `offerJsonLd`, `agenticOffer`; the renderer option `teaser` accepts `offer`.
+
+### Security
+
+- Offer text is plain text, escaped in HTML and Markdown. Offer URLs are site-relative paths or https (http only for localhost with `agentic.allowHttpLocalhost`), never protocol-relative or with credentials, and absolute ones can be limited to `agentic.actionHosts`.
+- Offers never grant access and never appear for callers who read the full text. The paywall host suite checks REST, every `?mex=` format, the MAW document and GraphQL with an offer configured.
+
+### Migration
+
+- None. Without `paywall.offers` every output stays the same. A break block with `data.offer` but no matching, active offer renders as before.
+
+### Tests
+
+- `tests/agentic-offers.test.mjs` (definitions, minor units per currency, states, every format, the MAW document, Schema.org, the config validator and the gate) and offer checks in `tests/paywall-host`.
+
 # [2.21.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.20.0...v2.21.0) (2026-12-08)
 
 ### What's in this release

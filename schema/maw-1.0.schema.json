@@ -293,6 +293,10 @@
         "image": {
           "$ref": "#/$defs/image"
         },
+        "actionLabel": {
+          "type": "string",
+          "maxLength": 120
+        },
         "summary": {
           "type": "string",
           "maxLength": 600

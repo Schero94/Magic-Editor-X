@@ -24,6 +24,22 @@ export { renderDigest } from './digest.mjs';
 export { registerAgenticMapping, unregisterAgenticMapping, MAPPED_TYPES } from './mapping.mjs';
 export { cleanActionUrl, cleanBaseUrl, cleanHostList, actionUrlProblem } from './urls.mjs';
 export {
+  cleanOfferDefinition,
+  publicOffer,
+  cleanPublicOffer,
+  offerState,
+  offerPriceText,
+  offerPriceLine,
+  offerActionType,
+  accessTypeOf,
+  agenticOffer,
+  offerJsonLd,
+  OFFER_ID,
+  OFFER_KINDS,
+  MAX_OFFERS,
+  DEFAULT_OFFER_LABELS,
+} from './offers.mjs';
+export {
   cleanCurrency,
   cleanPrice,
   currencyDigits,

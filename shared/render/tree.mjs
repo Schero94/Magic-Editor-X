@@ -38,6 +38,7 @@ import {
 } from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
 import { PAYWALL_TYPE, PAYWALLED_CLASS, TEASER_CLASS, CONTINUE_LABEL } from '../paywall.mjs';
+import { offerPriceLine } from '../agentic/offers.mjs';
 import { annotateBlockSources, blockIdOptions } from './source.mjs';
 import { tableLayout, isBlankInlineHtml } from '../table.mjs';
 import { groupColumnItems } from '../columns.mjs';
@@ -689,8 +690,31 @@ const RENDERERS = {
     const href = b.teaser.continueUrl
       ? sanitizeUrl(b.teaser.continueUrl, { schemes: ['http', 'https'] })
       : '';
+    // 2.21: the paywall offer (title, price, description, action link, terms) after the marker.
+    const offer = b.teaser.offer || null;
+    const offerHref = offer && offer.url ? sanitizeUrl(offer.url, { schemes: ['http', 'https'] }) : '';
+    const termsHref =
+      offer && offer.termsUrl ? sanitizeUrl(offer.termsUrl, { schemes: ['http', 'https'] }) : '';
+    const priceLine = offerPriceLine(offer);
     return el('div', { class: TEASER_CLASS }, [
       el('p', { class: 'mex-teaser-marker' }, b.teaser.marker),
+      offer
+        ? el('div', { class: 'mex-offer' }, [
+            el('p', { class: 'mex-offer-title' }, [el('strong', {}, offer.title)]),
+            priceLine ? el('p', { class: 'mex-offer-price' }, priceLine) : null,
+            offer.description ? el('p', { class: 'mex-offer-description' }, offer.description) : null,
+            offerHref
+              ? el('p', { class: 'mex-offer-action' }, [
+                  el('a', { href: offerHref, rel: 'nofollow' }, offer.actionLabel),
+                ])
+              : null,
+            termsHref
+              ? el('p', { class: 'mex-offer-terms' }, [
+                  el('a', { href: termsHref, rel: 'nofollow' }, 'Terms'),
+                ])
+              : null,
+          ])
+        : null,
       href
         ? el('p', { class: 'mex-teaser-continue' }, [
             el('a', { href }, b.teaser.continueLabel || CONTINUE_LABEL),

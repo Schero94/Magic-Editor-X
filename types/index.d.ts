@@ -290,6 +290,8 @@ export type DelimiterData = Record<string, never>;
 /** Paywall break (2.20): the free preview ends here. No settings; the built-in marker only. */
 export interface PaywallData {
   _mex: number;
+  /** 2.21: id of the offer shown to callers without access (config `paywall.offers`). */
+  offer?: string;
 }
 /** Table of contents: entries are built from the headings when the content is rendered. */
 export interface TocData {
