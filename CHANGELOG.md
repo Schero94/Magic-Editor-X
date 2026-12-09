@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.23.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.22.0...v2.23.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 Sponsored content: a new "Sponsored content" block places a clearly labelled advertisement in an article (advertiser, headline, description, landing page, call to action, optional image and price, campaign dates, on/off). The label is in every output: HTML, Markdown, text, the digest, Strapi Blocks and the Magic Agentic Web document, and links carry `rel="sponsored"`. Campaigns that are off, not started or ended render as nothing.
 
-### Action
+### Do I need to do anything?
 
 None. The block is new and opt-in; existing content and every existing output stay the same. To use it, pick "Sponsored content" in the block menu of a field whose preset allows all blocks (or add `sponsored` to a field's block list). If a Settings custom block is already named `sponsored`, it keeps working under its name; new custom blocks cannot take the name. Guide: docs/guides/sponsored-content.md.
+
+### Features
+
+* **sponsored:** Sponsored Content block with a disclosure in every output ([#84](https://github.com/Schero94/Magic-Editor-X/issues/84)) ([a4640a2](https://github.com/Schero94/Magic-Editor-X/commit/a4640a2b95d432a777228384bafa7902e489bb4d))
 
 ### Added
 
