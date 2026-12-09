@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.29.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.28.0...v2.29.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 For news sites (2.29), `magic-editor-x/agentic` gets `buildNewsSitemap`, a [Google News sitemap](https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap) of the articles first published in the last 48 hours (at most 1,000 per sitemap, the required `news:` tags, W3C dates, escaped), and the NewsArticle JSON-LD can now carry every property Google recommends: lead images (`document.image`) and authors that are organisations, such as a news agency (`type: 'Organization'`), next to the headline, dates, authors and publisher it already had. Nothing is invented: a property appears only when you pass its value.
 
-### Action
+### Do I need to do anything?
 
 News sitemap and NewsArticle (2.29): nothing changes until you call `buildNewsSitemap` or pass `document.image` / `type: 'Organization'`. To use them, serve `buildNewsSitemap(entries, { publication: { name, language }, baseUrl })` at a URL such as `/news-sitemap.xml`, submit it in Search Console, set `agentic.schemaType: 'NewsArticle'`, and pass authors and lead images where you render the page; see [Google News sitemap](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#google-news-sitemap) and [what Google recommends](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#article-and-newsarticle-what-google-recommends).
+
+### Features
+
+* **agentic:** Google News sitemap and complete NewsArticle JSON-LD ([#91](https://github.com/Schero94/Magic-Editor-X/issues/91)) ([05d5b75](https://github.com/Schero94/Magic-Editor-X/commit/05d5b75436135c6519526f5dfd192f8403d41230))
 
 ### Added
 
