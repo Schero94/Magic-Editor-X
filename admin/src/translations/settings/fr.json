@@ -912,7 +912,7 @@
   "settings.agentic.loadError": "L'état des fonctions agentiques n'a pas pu être chargé.",
   "settings.agentic.subtitle": "Comment les agents IA et les moteurs de recherche peuvent lire votre contenu. Les options se trouvent dans config/plugins.js ; cette page montre leur état et aide à les configurer.",
   "settings.agentic.tabs": "Vues IA & Web agentique",
-  "settings.agentic.tab.overview": "Vue d'ensemble",
+  "settings.agentic.tab.overview": "État",
   "settings.agentic.tab.analytics": "Statistiques",
   "settings.agentic.tab.robots": "robots.txt"
 }
