@@ -192,6 +192,8 @@ const configStrapi = (version) => {
     media: { isPrivate: async () => false },
     'link-schedule': { settings: () => ({ enabled: false }) },
     blocks: { summaries: () => [], annotationSummaries: () => [] },
+    agentic: { enabled: () => false },
+    paywall: { settings: () => ({ offers: new Map() }) },
   };
   return {
     components: {},

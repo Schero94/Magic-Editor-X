@@ -18,7 +18,14 @@ import {
   HyperlinkTool,
   AiInlineTool,
 } from './inline';
-import { AiBlockTune, AlignmentTune, CopyBlockTune, TextVariantTune } from './tunes';
+import {
+  AGENTIC_TUNE_GROUPS,
+  AgenticTune,
+  AiBlockTune,
+  AlignmentTune,
+  CopyBlockTune,
+  TextVariantTune,
+} from './tunes';
 import {
   AlertTool,
   DelimiterTool,
@@ -294,7 +301,15 @@ export function buildTools(ctx) {
     delimiter: { class: DelimiterTool, shortcut: 'CMD+SHIFT+D', config: shared },
     toc: { class: markedTool(TocTool, 'toc'), config: { t, levels } },
     // 2.20: paywall break; the toolbox offers it only where the field option "Paywall" is on.
-    paywall: { class: markedTool(PaywallTool, 'paywall'), config: { t } },
+    // 2.26: the break's offer select where offers can be loaded (`ctx.loadOffers`, `ctx.offerCount`).
+    paywall: {
+      class: markedTool(PaywallTool, 'paywall'),
+      config: {
+        t,
+        loadOffers: typeof ctx.loadOffers === 'function' ? ctx.loadOffers : null,
+        hasOffers: ctx.offerCount > 0,
+      },
+    },
     // 2.23: sponsored content (a disclosed advertisement; public campaign facts only).
     sponsored: { class: markedTool(SponsoredTool, 'sponsored'), config: { t } },
     // Math block (2.4): TeX with a live preview (Temml, loaded on demand).
@@ -509,6 +524,17 @@ export function buildTools(ctx) {
       tools[name] = { ...tool, tunes: [...(Array.isArray(tool.tunes) ? tool.tunes : []), 'aiBlockTune'] };
     }
   }
+  // 2.26: "Show to AI agents as" (and a button's action) for the block types with a choice, while
+  // the agentic output is on. Custom blocks that kept a built-in name do not get it.
+  if (ctx.agentic === true) {
+    tools.agenticTune = { class: AgenticTune, config: { t } };
+    for (const name of Object.keys(AGENTIC_TUNE_GROUPS)) {
+      const tool = tools[name];
+      const customTool = LEGACY_CUSTOM_NAMES.has(name) && Object.prototype.hasOwnProperty.call(custom, name);
+      if (!tool || typeof tool !== 'object' || !tool.class || customTool) continue;
+      tools[name] = { ...tool, tunes: [...(Array.isArray(tool.tunes) ? tool.tunes : []), 'agenticTune'] };
+    }
+  }
   // 2.5: "Copy block" in every block's menu: the block with all its data goes to the clipboard
   // and can be pasted into any Magic Editor X field (other entries and tabs too).
   if (typeof ctx.onCopyBlock === 'function') {
@@ -536,6 +562,7 @@ const NOT_BLOCKS = new Set([
   COMMENT_TOOL,
   'aiBlockTune',
   'copyBlockTune',
+  'agenticTune',
   'alignmentTune',
   'textVariant',
   'indentTune',

@@ -86,6 +86,9 @@ export const API = {
   // 2.26 Settings > AI & Agentic Web.
   agenticStatus: '/magic-editor-x/agentic/status',
   agenticAnalytics: '/magic-editor-x/agentic/analytics',
+  // 2.26 editor: paywall offers for the break block and the agent preview.
+  agenticOffers: '/magic-editor-x/agentic/offers',
+  agenticPreview: '/magic-editor-x/agentic/preview',
 };
 
 /**

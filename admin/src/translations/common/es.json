@@ -70,5 +70,21 @@
   "field.options.paywall.blocks": "Corte o, si no, los primeros bloques",
   "field.options.paywall.words": "Corte o, si no, las primeras palabras",
   "field.options.paywallPreview.label": "Vista previa gratuita sin corte",
-  "field.options.paywallPreview.description": "Cuántos bloques o palabras muestran las entradas sin corte. Vacío: 3 bloques o 150 palabras."
+  "field.options.paywallPreview.description": "Cuántos bloques o palabras muestran las entradas sin corte. Vacío: 3 bloques o 150 palabras.",
+  "field.options.paywallOffer.clear": "Sin oferta predeterminada",
+  "field.options.paywallOffer.placeholder": "Sin oferta predeterminada",
+  "field.options.paywallOffer.loadError": "No se pudieron cargar las ofertas.",
+  "field.options.paywallOffer.none": "Aún no hay ofertas. Añádalas a paywall.offers en config/plugins.js (consulte Ajustes > AI & Agentic Web).",
+  "field.options.paywallOffer.inactive": "Los lectores no ven ninguna oferta mientras esta no esté activa. Elija otra oferta o vacíe el campo.",
+  "field.options.paywallOffer.scheduled": "{title} (programada)",
+  "field.options.paywallOffer.expired": "{title} (caducada)",
+  "field.options.paywallOffer.unavailable": "{title} (no disponible)",
+  "field.options.paywallOffer.unknown": "{title} (no configurada)",
+  "field.options.paywallOffer.label": "Oferta predeterminada",
+  "field.options.paywallOffer.description": "Se muestra con la vista previa gratuita, por ejemplo una suscripción con su precio y enlace. Un corte de paywall puede elegir otra oferta.",
+  "field.options.agentic.section": "Salida para agentes",
+  "field.options.agentic.label": "Incluir este campo en la salida para agentes de IA",
+  "field.options.agentic.description": "Se usa cuando la salida para agentes está activada en config/plugins.js (?mex=agent). Desactívelo para notas internas.",
+  "field.options.agenticActions.label": "Ofrecer los enlaces como acciones",
+  "field.options.agenticActions.description": "Los botones, ofertas y descargas se convierten en acciones que un agente puede sugerir a su usuario. Desactivado: siguen siendo texto simple."
 }

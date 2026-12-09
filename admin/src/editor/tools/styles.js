@@ -1413,6 +1413,24 @@ export const editorStyles = css`
       overflow-wrap: anywhere;
     }
 
+    /* 2.26: the "Offer shown to readers" select below the hint */
+    .mex-paywall__offer {
+      width: min(100%, 36rem);
+      margin: ${s(3)} auto 0;
+      text-align: start;
+    }
+
+    .mex-paywall__offer-note {
+      margin: 0;
+      color: ${c('warning700')};
+      font-size: ${f(1)};
+      overflow-wrap: anywhere;
+
+      &:empty {
+        display: none;
+      }
+    }
+
     /* 2.23: sponsored content (disclosure badge, state line, short form, more options) */
     .mex-sponsored-tool {
       border: 1px solid ${c('neutral200')};

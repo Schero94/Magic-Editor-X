@@ -9,7 +9,8 @@ import { PaywallTool } from '../../admin/src/editor/tools/paywall.js';
 test('the break keeps a valid offer id through render and save', () => {
   const tool = new PaywallTool({ data: { offer: 'monthly-pass', _mex: 1 }, config: {}, readOnly: false });
   const node = tool.render();
-  assert.equal(node.getAttribute('role'), 'separator');
+  // 2.26: the separator role sits on the line, so the offer select below it is not inside a separator.
+  assert.equal(node.querySelector('.mex-paywall__line').getAttribute('role'), 'separator');
   assert.deepEqual(tool.save(), { offer: 'monthly-pass' });
 });
 

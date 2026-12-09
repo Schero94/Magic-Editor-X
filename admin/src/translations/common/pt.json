@@ -70,5 +70,21 @@
   "field.options.paywall.blocks": "Quebra, senão os primeiros blocos",
   "field.options.paywall.words": "Quebra, senão as primeiras palavras",
   "field.options.paywallPreview.label": "Pré-visualização gratuita sem quebra",
-  "field.options.paywallPreview.description": "Quantos blocos ou palavras mostram as entradas sem quebra. Vazio: 3 blocos ou 150 palavras."
+  "field.options.paywallPreview.description": "Quantos blocos ou palavras mostram as entradas sem quebra. Vazio: 3 blocos ou 150 palavras.",
+  "field.options.paywallOffer.clear": "Sem oferta predefinida",
+  "field.options.paywallOffer.placeholder": "Sem oferta predefinida",
+  "field.options.paywallOffer.loadError": "Não foi possível carregar as ofertas.",
+  "field.options.paywallOffer.none": "Ainda não há ofertas. Adicione-as a paywall.offers em config/plugins.js (consulte Definições > AI & Agentic Web).",
+  "field.options.paywallOffer.inactive": "Os leitores não veem nenhuma oferta enquanto esta não estiver ativa. Escolha outra oferta ou limpe o campo.",
+  "field.options.paywallOffer.scheduled": "{title} (agendada)",
+  "field.options.paywallOffer.expired": "{title} (expirada)",
+  "field.options.paywallOffer.unavailable": "{title} (indisponível)",
+  "field.options.paywallOffer.unknown": "{title} (não configurada)",
+  "field.options.paywallOffer.label": "Oferta predefinida",
+  "field.options.paywallOffer.description": "Mostrada com a pré-visualização gratuita, por exemplo uma subscrição com o preço e a ligação. Uma quebra de paywall pode escolher outra oferta.",
+  "field.options.agentic.section": "Saída para agentes",
+  "field.options.agentic.label": "Incluir este campo na saída para agentes de IA",
+  "field.options.agentic.description": "Usado quando a saída para agentes está ativada em config/plugins.js (?mex=agent). Desative-o para notas internas.",
+  "field.options.agenticActions.label": "Oferecer as ligações como ações",
+  "field.options.agenticActions.description": "Botões, ofertas e transferências tornam-se ações que um agente pode sugerir ao seu utilizador. Desativado: ficam como texto simples."
 }

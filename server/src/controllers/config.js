@@ -129,6 +129,12 @@ module.exports = ({ strapi }) => ({
           enabled: conf('lazyInit.enabled', true) !== false,
           marginPx: conf('lazyInit.marginPx', 800),
         },
+        // 2.26: the agentic layer in the editor (agent preview, the block menu's agent hints) and how
+        // many paywall offers exist (the break block's offer picker loads them when there are any).
+        agentic: {
+          enabled: service(strapi, 'agentic').enabled(),
+          offers: service(strapi, 'paywall').settings().offers.size,
+        },
       },
     };
   },

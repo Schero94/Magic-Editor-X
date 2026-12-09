@@ -5,6 +5,7 @@ import {
   Check,
   Code,
   Duplicate,
+  Earth,
   GridFour,
   GridNine,
   Image,
@@ -83,4 +84,6 @@ export const DS_ICONS = Object.freeze({
   component: dsIcon(PuzzlePiece),
   table: dsIcon(GridNine),
   color: dsIcon(Palette),
+  // 2.26: the block menu's hints for AI agents.
+  agent: dsIcon(Earth),
 });

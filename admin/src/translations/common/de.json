@@ -70,5 +70,21 @@
   "field.options.paywall.blocks": "Grenze, sonst die ersten Blöcke",
   "field.options.paywall.words": "Grenze, sonst die ersten Wörter",
   "field.options.paywallPreview.label": "Kostenlose Vorschau ohne Grenze",
-  "field.options.paywallPreview.description": "Wie viele Blöcke oder Wörter Einträge ohne Grenze zeigen. Leer: 3 Blöcke oder 150 Wörter."
+  "field.options.paywallPreview.description": "Wie viele Blöcke oder Wörter Einträge ohne Grenze zeigen. Leer: 3 Blöcke oder 150 Wörter.",
+  "field.options.paywallOffer.clear": "Kein Standardangebot",
+  "field.options.paywallOffer.placeholder": "Kein Standardangebot",
+  "field.options.paywallOffer.loadError": "Die Angebote konnten nicht geladen werden.",
+  "field.options.paywallOffer.none": "Noch keine Angebote. Legen Sie sie unter paywall.offers in config/plugins.js an (siehe Einstellungen > AI & Agentic Web).",
+  "field.options.paywallOffer.inactive": "Solange dieses Angebot nicht aktiv ist, sehen Leser kein Angebot. Wählen Sie ein anderes Angebot oder leeren Sie das Feld.",
+  "field.options.paywallOffer.scheduled": "{title} (geplant)",
+  "field.options.paywallOffer.expired": "{title} (abgelaufen)",
+  "field.options.paywallOffer.unavailable": "{title} (nicht verfügbar)",
+  "field.options.paywallOffer.unknown": "{title} (nicht konfiguriert)",
+  "field.options.paywallOffer.label": "Standardangebot",
+  "field.options.paywallOffer.description": "Wird mit der kostenlosen Vorschau gezeigt, zum Beispiel ein Abo mit Preis und Link. Ein Paywall-Umbruch kann ein anderes Angebot wählen.",
+  "field.options.agentic.section": "Ausgabe für Agenten",
+  "field.options.agentic.label": "Dieses Feld in die Ausgabe für KI-Agenten aufnehmen",
+  "field.options.agentic.description": "Gilt, wenn die Agenten-Ausgabe in config/plugins.js eingeschaltet ist (?mex=agent). Schalten Sie es für interne Notizen aus.",
+  "field.options.agenticActions.label": "Links als Aktionen anbieten",
+  "field.options.agenticActions.description": "Buttons, Angebote und Downloads werden zu Aktionen, die ein Agent seinem Nutzer vorschlagen kann. Aus: Sie bleiben einfacher Text."
 }

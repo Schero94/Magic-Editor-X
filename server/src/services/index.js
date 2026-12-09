@@ -47,4 +47,6 @@ module.exports = {
   'index-now': require('./index-now'),
   // 2.26: read-only status of the agentic features (Settings > AI & Agentic Web)
   'agentic-status': require('./agentic-status'),
+  // 2.26: paywall offers for the editor's picker and the agent preview of unsaved content
+  'agentic-editor': require('./agentic-editor'),
 };

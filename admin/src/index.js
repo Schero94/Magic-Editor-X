@@ -12,9 +12,13 @@ import { createSessionMiddleware } from './editor/session-state.mjs';
 import { createSessionGuardMiddleware, createSignInTabCloser } from './editor/session-guard.mjs';
 import { clearDrafts } from './editor/draft-store';
 import { AllowedComponentsInput } from './components/AllowedComponentsInput';
+import { AgenticSwitchInput, PaywallOfferInput } from './components/AgenticOptionInputs';
 
 /** Content-Type Builder input type of the "Component blocks" field option (2.5). */
 const ALLOWED_COMPONENTS_INPUT = 'magic-editor-x-allowed-components';
+/** 2.26: Content-Type Builder inputs of the default paywall offer and the agent output switches. */
+const PAYWALL_OFFER_INPUT = 'magic-editor-x-paywall-offer';
+const AGENTIC_SWITCH_INPUT = 'magic-editor-x-agentic-switch';
 
 /**
  * Translations are split by area (common, editor, tools, settings); each
@@ -350,6 +354,56 @@ export default {
                 name: 'options.paywallPreview',
                 type: 'number',
               },
+              // 2.26: the field's default offer (config `paywall.offers`); a break block can name another.
+              {
+                intlLabel: {
+                  id: getTranslation('field.options.paywallOffer.label'),
+                  defaultMessage: 'Default offer',
+                },
+                description: {
+                  id: getTranslation('field.options.paywallOffer.description'),
+                  defaultMessage:
+                    'Shown with the free preview, for example a subscription with its price and link. A paywall break can pick another offer.',
+                },
+                name: 'options.paywallOffer',
+                type: PAYWALL_OFFER_INPUT,
+              },
+            ],
+          },
+          // 2.26: Magic Agentic Web per field (on by default; the server reads `agentic: 'off'` and
+          // `agenticActions: false`).
+          {
+            sectionTitle: {
+              id: getTranslation('field.options.agentic.section'),
+              defaultMessage: 'Agent output',
+            },
+            items: [
+              {
+                intlLabel: {
+                  id: getTranslation('field.options.agentic.label'),
+                  defaultMessage: 'Include this field in the output for AI agents',
+                },
+                description: {
+                  id: getTranslation('field.options.agentic.description'),
+                  defaultMessage:
+                    'Used when the agentic output is turned on in config/plugins.js (?mex=agent). Turn it off for internal notes.',
+                },
+                name: 'options.agentic',
+                type: AGENTIC_SWITCH_INPUT,
+              },
+              {
+                intlLabel: {
+                  id: getTranslation('field.options.agenticActions.label'),
+                  defaultMessage: 'Offer links as actions',
+                },
+                description: {
+                  id: getTranslation('field.options.agenticActions.description'),
+                  defaultMessage:
+                    'Buttons, offers and downloads become actions an agent can suggest to its user. Off: they stay plain text.',
+                },
+                name: 'options.agenticActions',
+                type: AGENTIC_SWITCH_INPUT,
+              },
             ],
           },
           // 2.5: extra inline formatting, off unless turned on here.
@@ -594,8 +648,12 @@ export default {
     // `apis.forms.components.add`, as the i18n plugin does for its inputs).
     const ctb = app.getPlugin && app.getPlugin('content-type-builder');
     const forms = ctb && ctb.apis && ctb.apis.forms;
-    if (forms && forms.components && typeof forms.components.add === 'function')
+    if (forms && forms.components && typeof forms.components.add === 'function') {
       forms.components.add({ id: ALLOWED_COMPONENTS_INPUT, component: AllowedComponentsInput });
+      // 2.26: default paywall offer and the agent output switches.
+      forms.components.add({ id: PAYWALL_OFFER_INPUT, component: PaywallOfferInput });
+      forms.components.add({ id: AGENTIC_SWITCH_INPUT, component: AgenticSwitchInput });
+    }
   },
 
   /**

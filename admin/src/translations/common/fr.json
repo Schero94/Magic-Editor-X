@@ -70,5 +70,21 @@
   "field.options.paywall.blocks": "Limite, sinon les premiers blocs",
   "field.options.paywall.words": "Limite, sinon les premiers mots",
   "field.options.paywallPreview.label": "Aperçu gratuit sans limite",
-  "field.options.paywallPreview.description": "Nombre de blocs ou de mots affichés par les entrées sans limite. Vide : 3 blocs ou 150 mots."
+  "field.options.paywallPreview.description": "Nombre de blocs ou de mots affichés par les entrées sans limite. Vide : 3 blocs ou 150 mots.",
+  "field.options.paywallOffer.clear": "Aucune offre par défaut",
+  "field.options.paywallOffer.placeholder": "Aucune offre par défaut",
+  "field.options.paywallOffer.loadError": "Les offres n’ont pas pu être chargées.",
+  "field.options.paywallOffer.none": "Aucune offre pour l’instant. Ajoutez-les à paywall.offers dans config/plugins.js (voir Paramètres > AI & Agentic Web).",
+  "field.options.paywallOffer.inactive": "Les lecteurs ne voient aucune offre tant que celle-ci n’est pas active. Choisissez une autre offre ou videz le champ.",
+  "field.options.paywallOffer.scheduled": "{title} (programmée)",
+  "field.options.paywallOffer.expired": "{title} (expirée)",
+  "field.options.paywallOffer.unavailable": "{title} (indisponible)",
+  "field.options.paywallOffer.unknown": "{title} (non configurée)",
+  "field.options.paywallOffer.label": "Offre par défaut",
+  "field.options.paywallOffer.description": "Affichée avec l’aperçu gratuit, par exemple un abonnement avec son prix et son lien. Une coupure paywall peut choisir une autre offre.",
+  "field.options.agentic.section": "Sortie pour agents",
+  "field.options.agentic.label": "Inclure ce champ dans la sortie pour les agents IA",
+  "field.options.agentic.description": "Utilisé lorsque la sortie pour agents est activée dans config/plugins.js (?mex=agent). Désactivez-le pour les notes internes.",
+  "field.options.agenticActions.label": "Proposer les liens comme actions",
+  "field.options.agenticActions.description": "Les boutons, offres et téléchargements deviennent des actions qu’un agent peut suggérer à son utilisateur. Désactivé : ils restent du texte simple."
 }
