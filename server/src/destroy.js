@@ -39,6 +39,12 @@ module.exports = async ({ strapi }) => {
   } catch (error) {
     createLogger(strapi).error('agentic analytics shutdown failed', error);
   }
+  // 2.25: send the IndexNow URLs that are still waiting (bounded by the request time limit).
+  try {
+    await strapi.plugin('magic-editor-x').service('index-now').stop();
+  } catch (error) {
+    createLogger(strapi).error('IndexNow shutdown failed', error);
+  }
   try {
     strapi.plugin('magic-editor-x').service('link-schedule').stop();
   } catch (error) {

@@ -4,7 +4,7 @@ const { createHash, randomBytes } = require('node:crypto');
 const { service } = require('./helpers');
 const { z, errors, parseOrThrow } = require('../utils/validation');
 const { createRateLimiter } = require('../utils/rate-limit');
-const { crawlerOf } = require('../../../shared/agentic/crawlers.mjs');
+const { crawlerOf, KNOWN_CRAWLERS } = require('../../../shared/agentic/crawlers.mjs');
 const { OFFER_ID } = require('../../../shared/agentic/offers.mjs');
 const { CAMPAIGN_ID } = require('../../../shared/agentic/sponsored.mjs');
 
@@ -40,6 +40,11 @@ const conversionSchema = z
   })
   .refine((value) => !(value.offer && value.campaign), { message: 'Name an offer or a campaign, not both' });
 
+/** Crawler visit reported by the public front end (2.25): a known crawler's short name only. */
+const visitSchema = z.strictObject({
+  crawler: z.enum(KNOWN_CRAWLERS.map((crawler) => crawler.name)),
+});
+
 /** `GET /agentic/analytics` query. */
 const analyticsSchema = z.strictObject({ days: z.coerce.number().int().min(1).max(366).default(30) });
 
@@ -53,6 +58,19 @@ const clientKey = (ctx) => {
   let ip = String(ctx.ip || '');
   if (ip.includes(':') && !ip.startsWith('::ffff:')) ip = ip.split(':').slice(0, 4).join(':');
   return createHash('sha256').update(SALT).update(ip).digest('hex').slice(0, 24);
+};
+
+/**
+ * Refuses every caller that did not authenticate with a Content API token (users-permissions
+ * users included). Strapi has already checked the token and its permission for the route.
+ * @param {object} ctx - Koa context.
+ * @param {string} message - Error message.
+ * @throws {errors.ForbiddenError} Without an API token.
+ */
+const requireApiToken = (ctx, message) => {
+  const strategy = ctx.state && ctx.state.auth && ctx.state.auth.strategy;
+  if (!strategy || !['api-token', 'content-api-token'].includes(strategy.name))
+    throw new errors.ForbiddenError(message);
 };
 
 /**
@@ -210,9 +228,7 @@ module.exports = ({ strapi }) => {
      */
     async conversion(ctx) {
       if (!analytics().settings().enabled) return ctx.notFound();
-      const strategy = ctx.state && ctx.state.auth && ctx.state.auth.strategy;
-      if (!strategy || !['api-token', 'content-api-token'].includes(strategy.name))
-        throw new errors.ForbiddenError('Conversions can only be reported with an API token');
+      requireApiToken(ctx, 'Conversions can only be reported with an API token');
       const body = parseOrThrow(conversionSchema, ctx.request.body || {});
       const detail = body.offer
         ? `offer.${body.offer}`
@@ -220,6 +236,29 @@ module.exports = ({ strapi }) => {
           ? `campaign.${body.campaign}`
           : undefined;
       analytics().count(body.type, detail);
+      ctx.status = 204;
+      ctx.body = null;
+      return undefined;
+    },
+
+    /**
+     * Page view by a known crawler, reported by the public front end (2.25; `reportCrawlerVisit`
+     * in `magic-editor-x/agentic`). The front end classifies the `User-Agent` itself and sends
+     * only the crawler's short name; Strapi never sees the header, the page or the visitor.
+     * @route POST /api/magic-editor-x/agentic/visits
+     * @auth Content API token only (full-access, or custom with
+     *   `plugin::magic-editor-x.agentic.visit`); users-permissions users get 403. A request
+     *   header is never trusted for this count: only the token holder decides what is reported.
+     * @access 404 unless analytics is on.
+     * @sideeffect Counts `crawler_visit` with the crawler name.
+     * @throws {errors.ForbiddenError} Without an API token.
+     * @throws {errors.ValidationError} For an unknown crawler or any other body field.
+     */
+    async visit(ctx) {
+      if (!analytics().settings().enabled) return ctx.notFound();
+      requireApiToken(ctx, 'Crawler visits can only be reported with an API token');
+      const body = parseOrThrow(visitSchema, ctx.request.body || {});
+      analytics().count('crawler_visit', body.crawler);
       ctx.status = 204;
       ctx.body = null;
       return undefined;

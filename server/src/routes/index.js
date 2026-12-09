@@ -175,8 +175,9 @@ const adminRoutes = [
  * 2.24 Content API routes (served at /api/magic-editor-x/...), each off (404) until its switch in
  * `agentic` is on. The manifest, the feeds and the click beacon are public (`auth: false`): they
  * return only what an anonymous reader may see (or count a click) and are rate limited per client.
- * Conversions need an API token (`auth: {}`: full-access, or custom with the action
- * `plugin::magic-editor-x.agentic.conversion`); the handler refuses users-permissions users.
+ * Conversions and (2.25) crawler visits need an API token (`auth: {}`: full-access, or custom with
+ * the action `plugin::magic-editor-x.agentic.conversion` or `plugin::magic-editor-x.agentic.visit`);
+ * the handlers refuse users-permissions users.
  */
 const contentApiRoutes = [
   ['GET', '/agentic/manifest', 'agentic.manifest', false],
@@ -184,6 +185,7 @@ const contentApiRoutes = [
   ['GET', '/agentic/feeds/sponsored', 'agentic.sponsored', false],
   ['POST', '/agentic/events', 'agentic.event', false],
   ['POST', '/agentic/conversions', 'agentic.conversion', {}],
+  ['POST', '/agentic/visits', 'agentic.visit', {}],
 ].map(([method, path, handler, auth]) => ({ method, path, handler, config: { auth } }));
 
 module.exports = {

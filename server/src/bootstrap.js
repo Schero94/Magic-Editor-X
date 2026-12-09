@@ -100,6 +100,16 @@ module.exports = async ({ strapi }) => {
     strapi.server.use(plugin.middleware('parse-editor-fields')({}, { strapi }));
   }
 
+  // 2.25: IndexNow is requested but cannot send; the message names the missing piece, never a value.
+  try {
+    const indexNow = plugin.service('index-now').settings();
+    if (indexNow.requested && !indexNow.enabled)
+      logger.warn(`IndexNow is on but not ready (${indexNow.problem}); no page URLs are submitted`);
+    else if (indexNow.enabled) logger.info('IndexNow: changed public pages are submitted');
+  } catch (error) {
+    logger.error('the IndexNow settings could not be read', error);
+  }
+
   try {
     // Opt-in scheduled external link check (one process per fire time, see services/link-schedule.js).
     if (plugin.service('link-schedule').schedule()) logger.info('scheduled link check is on');

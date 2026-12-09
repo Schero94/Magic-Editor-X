@@ -2,9 +2,34 @@
 
 ## [Unreleased]
 
+### Summary
+
+Help ChatGPT, Claude, Perplexity and other assistants find what you publish (everything off or unused until you set it up): a `robots.txt` helper that keeps AI search agents allowed and opts out of training crawlers, counting of crawler page views on server-rendered sites, optional IndexNow notifications when you publish, stable heading anchors on request, `X-Robots-Tag: noindex` for API copies of your pages, and a checklist in the agentic web guide.
+
+### Action
+
+None. Nothing changes until you use it. To count crawler page views, turn on `agentic.analytics` and call `reportCrawlerVisit` from your front end with a custom API token that has only `plugin::magic-editor-x.agentic.visit`. For IndexNow, set `agentic.indexNow.enabled` and `key`, serve the key at `https://<your site>/<key>.txt` and make sure `agentic.publicUrl` (https) and `links.urlPattern` are set; Strapi then needs outgoing HTTPS to `api.indexnow.org` (or the endpoint you chose). If your Content API is reachable from the internet, consider `api.noindex: true`. See docs/guides/agentic-web.md#checklist.
+
+### Added
+
+- `magic-editor-x/agentic`: `buildRobotsTxt` with `ROBOTS_AGENTS` (AI search agents: OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User; training and dataset crawlers: GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot; each with its operator's documentation, checked 2026-12-09, `ROBOTS_AGENTS_CHECKED`). Every group repeats your `disallow` paths (RFC 9309 group rules) and the sitemaps come last.
+- Crawler visits: `reportCrawlerVisit` and `crawlerVisitRequest` classify the `User-Agent` in your front end and post only a known crawler's short name to the new Content API route `POST /api/magic-editor-x/agentic/visits` (API token only, action `plugin::magic-editor-x.agentic.visit`, 404 while analytics is off). New counter kind `crawler_visit`; the analytics summary has `crawlerVisits`. Guide examples for Next.js 16 `proxy.js` and Nuxt server middleware with `event.waitUntil`.
+- IndexNow (`agentic.indexNow`, off by default): on publish, unpublish and delete of entries with a Magic Editor X field (and on saves without Draft & Publish), the public page URL (`links.urlPattern`, else `paywall.continueUrl`, with the https `agentic.publicUrl`) goes to one IndexNow endpoint from the fixed indexnow.org list; old and new URL when the slug changes. Options `key`, `keyLocation`, `endpoint`, `contentTypes`, `timeoutMs`. `magic-editor-x/agentic` exports the rules (`indexNowSettings`, `indexNowUrl`, `indexNowPayload`, `INDEXNOW_ENDPOINTS`).
+- `?mex=html&mexHeadingIds=true|false` and GraphQL `<field>Rendered(headingIds: Boolean)`: every heading gets its stable anchor `id="mex-h-<blockId>"` (the table-of-contents anchor) on request; without the parameter the output is unchanged.
+- `api.noindex` (default `false`): `X-Robots-Tag: noindex` on successful `?mex=` responses, so search engines index your page (the canonical URL) instead of the API copy.
+
+### Security
+
+- The visits route accepts Content API tokens only (users-permissions users and other tokens get 403) and only a known crawler name (strict body, 400 otherwise); no header from the visitor's request is trusted or forwarded, and no `User-Agent`, IP address, URL or cookie is sent or stored. The counts are indicative, because a `User-Agent` can be faked.
+- IndexNow is the only outgoing request of the agentic layer: opt-in, one endpoint from the fixed list (any other value fails the config check), no redirects, a time limit, one batched request at a time, no retries, a pause after 429, `https:` URLs of the configured site host only. Logs carry the HTTP status and the number of URLs, never the key or a URL. Publishing never waits for it or fails because of it.
+
+### Tests
+
+- `tests/discoverability.test.mjs`: robots.txt against an RFC 9309 evaluator (group fallback, longest match, `*` and `$`, injection-proof paths), the visit helper with a fake fetch, the IndexNow rules, service (batching, endpoint allowlist, 400/403/422/429, timeouts, no retry, no secrets in logs) and Document Service trigger (publish, unpublish, delete, slug changes, drafts, types without editor fields, failures that must not block), the visits controller, `mexHeadingIds` and `api.noindex`. `tests/paywall-host/discoverability.test.mjs` on a real Strapi: the visits route's auth matrix and counters, `X-Robots-Tag`, heading anchors over REST and GraphQL, and IndexNow on publish and unpublish against an intercepted endpoint (no request leaves the machine).
+
 ### Documentation
 
-- Agentic web guide and README: a new section, "How agents find your content", explains that Magic Editor X does not index or submit content anywhere, that assistants find pages through ordinary search engines, and what Magic Editor X adds once a page is found.
+- Agentic web guide and README: a new section, "How agents find your content", explains that Magic Editor X does not index or crawl content (IndexNow, opt-in, is the only notification it can send), that assistants find pages through ordinary search engines, and what Magic Editor X adds once a page is found. 2.25 adds a checklist, robots.txt guidance with a verified agent table, crawler-visit counting, IndexNow (with the participating engines and what it does not guarantee), heading anchors and `api.noindex`.
 
 # [2.24.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.23.0...v2.24.0) (2026-12-09)
 

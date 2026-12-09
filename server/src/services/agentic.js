@@ -85,6 +85,20 @@ module.exports = ({ strapi }) => {
   };
 
   /**
+   * Link pattern of an entry's public page: `links.urlPattern`, else the paywall's
+   * continue-reading pattern (both are link patterns such as `/articles/{slug}`), else ''.
+   * Also used for IndexNow (2.25).
+   * @returns {string} Pattern.
+   */
+  const pagePattern = () => {
+    const paywallConfig = strapi.config.get('plugin::magic-editor-x.paywall');
+    return (
+      strapi.config.get('plugin::magic-editor-x.links.urlPattern') ||
+      (paywallConfig && typeof paywallConfig.continueUrl === 'string' ? paywallConfig.continueUrl : '')
+    );
+  };
+
+  /**
    * Render options of one value for `renderAgentic` / `renderDigest({ agentic })`.
    * @param {{ entry: { uid: string|null, documentId: string|null, locale: string|null, attributes: object|null }, options?: object }} input - The entry that holds the value (response object) and the field options.
    * @returns {object|false} Options, or false when the field opted out.
@@ -94,12 +108,8 @@ module.exports = ({ strapi }) => {
     const current = settings();
     const attributes =
       entry && entry.attributes && typeof entry.attributes === 'object' ? entry.attributes : null;
-    // The public page of the entry: `links.urlPattern`, else the paywall's continue-reading pattern
-    // (both are link patterns such as `/articles/{slug}`).
-    const paywallConfig = strapi.config.get('plugin::magic-editor-x.paywall');
-    const pattern =
-      strapi.config.get('plugin::magic-editor-x.links.urlPattern') ||
-      (paywallConfig && typeof paywallConfig.continueUrl === 'string' ? paywallConfig.continueUrl : '');
+    // The public page of the entry.
+    const pattern = pagePattern();
     let canonicalUrl = '';
     if (pattern && entry && entry.documentId) {
       try {
@@ -137,5 +147,5 @@ module.exports = ({ strapi }) => {
     };
   };
 
-  return { settings, enabled, fieldEnabled, renderOptions };
+  return { settings, enabled, fieldEnabled, pagePattern, renderOptions };
 };

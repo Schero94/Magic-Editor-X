@@ -6,6 +6,11 @@ const { isValidLinkPattern, MAX_LINK_PATTERN_LENGTH } = require('../../../shared
 const { isListablePrivateOrigin } = require('../utils/url-security');
 const { TOKEN_PATTERN, PALETTE_LIMITS } = require('../../../shared/inline-format.mjs');
 const { cleanOfferDefinition, MAX_OFFERS } = require('../../../shared/agentic/offers.mjs');
+const {
+  INDEXNOW_ENDPOINTS,
+  INDEXNOW_KEY,
+  INDEXNOW_TIMEOUT,
+} = require('../../../shared/agentic/index-now.mjs');
 
 /**
  * Plugin configuration (config/plugins.js -> 'magic-editor-x': { config: {...} }).
@@ -44,6 +49,13 @@ const defaults = {
   api: {
     /** Parse 1.x JSON strings into objects in Content API responses. */
     autoParseJSON: true,
+    /**
+     * 2.25: `X-Robots-Tag: noindex` on successful `?mex=` responses (html, markdown, text, json,
+     * blocks, digest, agent), so search engines index the site's own page (the canonical URL)
+     * instead of the API representation. Off by default, so responses stay as they were; turn it
+     * on when the Content API is reachable from the internet.
+     */
+    noindex: false,
   },
   ai: {
     /** Allow AI base URLs on private or loopback hosts (local models). Owner opt-in only. */
@@ -388,6 +400,31 @@ const defaults = {
       /** Accept anonymous click beacons at `POST /api/magic-editor-x/agentic/events`. */
       clicks: true,
     },
+    /**
+     * 2.25: IndexNow (https://www.indexnow.org). Off by default. When on, publishing, unpublishing
+     * or deleting an entry with a Magic Editor X field (and saving one without Draft & Publish)
+     * sends its public page URL to one fixed IndexNow endpoint, which shares it with the other
+     * participating search engines. The only outgoing request of the agentic layer. Needs
+     * `enabled`, an https `publicUrl` and a page pattern (`links.urlPattern`, else
+     * `paywall.continueUrl`). It guarantees neither crawling nor indexing, and no AI assistant
+     * is notified.
+     */
+    indexNow: {
+      enabled: false,
+      /**
+       * 8 to 128 characters `a-z`, `A-Z`, `0-9`, `-` (for example `env('INDEXNOW_KEY')`). Your
+       * site must serve it as `https://<site>/<key>.txt` (or at `keyLocation`).
+       */
+      key: '',
+      /** Key file elsewhere on the site's host (https); only URLs below its directory are sent. */
+      keyLocation: '',
+      /** One of the endpoints listed on indexnow.org; no other host is accepted. */
+      endpoint: 'https://api.indexnow.org/indexnow',
+      /** Content types that take part (`api::article.article`); empty: every type with a field. */
+      contentTypes: [],
+      /** Time limit of one request in milliseconds (1000 to 30000). */
+      timeoutMs: 5000,
+    },
   },
   reuse: {
     /**
@@ -472,7 +509,7 @@ const configSchema = z.looseObject({
     allowPrivateOrigins: z.array(z.string().max(300).refine(isOrigin)).max(20),
   }),
   linkPreview: z.looseObject({ enabled: z.boolean(), timeoutMs: z.number().int().min(1000).max(30000) }),
-  api: z.looseObject({ autoParseJSON: z.boolean() }),
+  api: z.looseObject({ autoParseJSON: z.boolean(), noindex: z.boolean().optional() }),
   ai: z.looseObject({
     allowPrivateBaseUrl: z.boolean(),
     apiKey: z.string().min(1).max(500).optional(),
@@ -709,6 +746,27 @@ const configSchema = z.looseObject({
           enabled: z.boolean().optional(),
           retentionDays: positiveInt(730).optional(),
           clicks: z.boolean().optional(),
+        })
+        .optional(),
+      // 2.25: IndexNow (off by default). The key may be empty while it is off.
+      indexNow: z
+        .looseObject({
+          enabled: z.boolean().optional(),
+          key: z
+            .string()
+            .refine((value) => value === '' || INDEXNOW_KEY.test(value))
+            .optional(),
+          keyLocation: z
+            .string()
+            .max(2048)
+            .refine((value) => !value || /^(?:https:\/\/|\/)/i.test(value))
+            .optional(),
+          endpoint: z.enum(INDEXNOW_ENDPOINTS).optional(),
+          contentTypes: z
+            .array(z.string().regex(/^api::[a-z0-9-]+\.[a-z0-9-]+$/))
+            .max(200)
+            .optional(),
+          timeoutMs: z.number().int().min(INDEXNOW_TIMEOUT.min).max(INDEXNOW_TIMEOUT.max).optional(),
         })
         .optional(),
     })

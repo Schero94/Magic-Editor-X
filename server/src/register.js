@@ -11,6 +11,7 @@ const { registerReleaseReadiness } = require('./utils/release-readiness');
 const { formErrorDetails } = require('./utils/form-errors');
 const { registerCommentRetention } = require('./utils/comment-retention');
 const { registerAuditTrail } = require('./utils/audit-trail');
+const { registerIndexNow } = require('./utils/index-now-hook');
 const { OUTPUT_FORMATS, AGENT_FORMAT } = require('../../shared/resolve-references.mjs');
 const { agenticEnabled } = require('./utils/agentic-config');
 const { registerGraphql } = require('./graphql');
@@ -160,6 +161,8 @@ const registerOutputParam = (strapi) => {
     mexBlockIds: { schema: (z) => z.enum(['true', 'false']).optional(), matchRoute },
     // 2.13: extension nodes in `?mex=blocks` output.
     mexExtensions: { schema: (z) => z.enum(['true', 'false']).optional(), matchRoute },
+    // 2.25: heading anchors in `?mex=html` output.
+    mexHeadingIds: { schema: (z) => z.enum(['true', 'false']).optional(), matchRoute },
   });
 };
 
@@ -320,6 +323,8 @@ module.exports = ({ strapi }) => {
   registerGraphql(strapi);
   registerCommentRetention(strapi);
   registerAuditTrail(strapi);
+  // 2.25: IndexNow notifications of changed public pages (off unless `agentic.indexNow.enabled`).
+  registerIndexNow(strapi);
   // 2.5: MCP tools for AI clients (off unless `mcp.enabled` and Strapi's MCP server are on).
   registerMcp(strapi);
   // 2.5: after the audit trail, so its "after" read of a discarded draft sees the kept keys.

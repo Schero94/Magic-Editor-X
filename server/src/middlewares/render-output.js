@@ -10,6 +10,9 @@ const { crawlerOf } = require('../../../shared/agentic/crawlers.mjs');
 /**
  * Content API output transform (`?mex=html|text|markdown|json|blocks|digest`, 2.21 `agent`).
  *
+ * 2.25: `api.noindex` adds `X-Robots-Tag: noindex` to every successful `?mex` response, so search
+ * engines index the site's page instead of the API representation.
+ *
  * 2.13: `blocks` replaces each value with Strapi Blocks JSON (an array of nodes, `[]` when
  * empty) for `@strapi/blocks-react-renderer`; `&mexExtensions=true` keeps blocks without a
  * Blocks form as `magic-editor-x/<type>` nodes instead of their fallback.
@@ -49,6 +52,31 @@ const IDS_PARAM = 'mexBlockIds';
 const IDS_VALUES = Object.freeze(['true', 'false']);
 /** 2.13: `?mex=blocks&mexExtensions=true` (other formats ignore it). Same values as `mexBlockIds`. */
 const EXTENSIONS_PARAM = 'mexExtensions';
+/**
+ * 2.25: `?mex=html&mexHeadingIds=true` gives every heading its stable anchor `id="mex-h-<blockId>"`
+ * (renderer option `headingIds`, the ids the table of contents and the digest outline use);
+ * `false` turns them off also when the value has a table of contents. Without it the default
+ * stays (ids only with a `toc` block). Other formats ignore it. Same values as `mexBlockIds`.
+ */
+const HEADING_IDS_PARAM = 'mexHeadingIds';
+
+/**
+ * Throws Strapi's 400 for an invalid `true`/`false` query parameter.
+ * @param {object} query - `ctx.query`.
+ * @param {string} name - Parameter.
+ * @throws {errors.ValidationError} When the value is present and not `true` or `false`.
+ */
+const checkSwitch = (query, name) => {
+  const value = query[name];
+  if (value !== undefined && (typeof value !== 'string' || !IDS_VALUES.includes(value))) {
+    throw new errors.ValidationError(`Invalid query param ${name}`, {
+      key: name,
+      path: null,
+      source: 'query',
+      param: name,
+    });
+  }
+};
 
 /**
  * @param {object} strapi - Strapi instance.
@@ -175,27 +203,13 @@ const middleware = (_config, { strapi }) => {
           param: PARAM,
         });
       }
-      const ids = query[IDS_PARAM];
-      if (ids !== undefined && (typeof ids !== 'string' || !IDS_VALUES.includes(ids))) {
-        throw new errors.ValidationError(`Invalid query param ${IDS_PARAM}`, {
-          key: IDS_PARAM,
-          path: null,
-          source: 'query',
-          param: IDS_PARAM,
-        });
-      }
-      const extensionsValue = query[EXTENSIONS_PARAM];
-      if (
-        extensionsValue !== undefined &&
-        (typeof extensionsValue !== 'string' || !IDS_VALUES.includes(extensionsValue))
-      ) {
-        throw new errors.ValidationError(`Invalid query param ${EXTENSIONS_PARAM}`, {
-          key: EXTENSIONS_PARAM,
-          path: null,
-          source: 'query',
-          param: EXTENSIONS_PARAM,
-        });
-      }
+      checkSwitch(query, IDS_PARAM);
+      checkSwitch(query, EXTENSIONS_PARAM);
+      checkSwitch(query, HEADING_IDS_PARAM);
+      // 2.25 (`api.noindex`, off by default): the site's own HTML is the page search engines
+      // should index (`alternateLinks` canonical), not this API representation of it.
+      if (ctx.status === 200 && strapi.config.get('plugin::magic-editor-x.api.noindex') === true)
+        ctx.set('X-Robots-Tag', 'noindex');
     }
     // 2.24: aggregate counters (agentic.analytics, off by default): the kind only, never the caller.
     if (ctx.method === 'GET' && ctx.status === 200) countRead(ctx, wantsOutput ? format : null);
@@ -263,11 +277,14 @@ const middleware = (_config, { strapi }) => {
     const withExtensions = query[EXTENSIONS_PARAM] === 'true' && format === 'blocks';
     const withIds = ids === 'true' && format === 'html';
     const withSource = withIds && Boolean(ctx.headers) && ctx.headers['strapi-encode-source-maps'] === 'true';
+    const headingIds = format === 'html' ? query[HEADING_IDS_PARAM] : undefined;
     for (const target of targets) {
       if (withIds)
         target.render = {
           blockIds: { field: target.where.path, ...(withSource ? { strapiSource: target.where.entry } : {}) },
         };
+      if (headingIds !== undefined)
+        target.render = { ...(target.render || {}), headingIds: headingIds === 'true' };
       if (withExtensions) target.render = { extensions: true };
       // 2.21: entry identity and URL rules for `?mex=agent` and the digest's `agentic` key.
       if (agenticOn && (format === AGENT_FORMAT || format === 'digest'))
@@ -319,3 +336,4 @@ module.exports.PARAM = PARAM;
 module.exports.IDS_PARAM = IDS_PARAM;
 module.exports.IDS_VALUES = IDS_VALUES;
 module.exports.EXTENSIONS_PARAM = EXTENSIONS_PARAM;
+module.exports.HEADING_IDS_PARAM = HEADING_IDS_PARAM;
