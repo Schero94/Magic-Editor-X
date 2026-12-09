@@ -5,7 +5,7 @@
  */
 
 import { inlineToText as plainText, nodesToText } from './inline.mjs';
-import { prepareBlocks, overrideFor, scalarFields, annotateHeadings } from './common.mjs';
+import { prepareBlocks, overrideFor, scalarFields, annotateHeadings, withLabel } from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
 import { sanitizeUrl } from '../sanitize-policy.mjs';
 import { CONTINUE_LABEL } from '../paywall.mjs';
@@ -254,14 +254,18 @@ export const renderText = (value, options = {}) => {
   notes = { numbers: createFootnoteNumbers(), items: [] };
   try {
     const text = renderContent(value, opts);
-    if (!notes.items.length) return text;
+    if (!notes.items.length) return withLabel(text, opts, (label) => label);
     const list = notes.items.map((item) =>
       `[${item.n}] ${nodesToText(item.note)
         .replace(/\u00a0/g, ' ')
         .trim()
         .replace(/\n/g, '\n    ')}`.trimEnd()
     );
-    return [text, [footnoteOptions(opts).label, ...list].join('\n')].filter(Boolean).join('\n\n');
+    return withLabel(
+      [text, [footnoteOptions(opts).label, ...list].join('\n')].filter(Boolean).join('\n\n'),
+      opts,
+      (label) => label
+    );
   } finally {
     notes = previous;
   }

@@ -65,6 +65,14 @@ export interface WebMcpSponsorshipDisclosure {
     note: string;
     placements: Array<{ disclosure: string; advertiser: string; affiliate?: true }>;
   };
+  /** 2.30: on every answer of an article whose MAW document carries the publisher's AI provenance. */
+  provenance?: {
+    origin: 'human' | 'ai-assisted' | 'ai-generated';
+    editoriallyReviewed: boolean;
+    reviewedAt?: string;
+    /** The visible label, when the site shows one. */
+    label?: string;
+  };
 }
 
 /** A tool definition (a WebMCP `ModelContextTool`), ready for `document.modelContext.registerTool()`. */

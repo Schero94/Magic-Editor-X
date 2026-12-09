@@ -10,6 +10,7 @@
 import { BUILT_IN_MARKER, MARKED_BLOCKS, AGENTIC_TUNE_PRESENTATIONS } from './sanitize-policy.mjs';
 import { BUTTON_ACTIONS } from './agentic/constants.mjs';
 import { FIELD_KEY_PATTERN } from './field-identity.mjs';
+import { PROVENANCE_ORIGINS, PROVENANCE_SOURCES } from './provenance.mjs';
 import { TABLE_ALIGNS, TABLE_LIMITS } from './table.mjs';
 import { COMPONENT_ATTRIBUTE, COMPONENT_LIMITS, COMPONENT_UID } from './components.mjs';
 import {
@@ -568,6 +569,20 @@ export const buildEditorSchema = () => ({
       pattern: FIELD_KEY_PATTERN.source,
       description:
         'Since 2.4: stable identity of a value inside a repeatable component or dynamic zone (random, URL-safe). Set by the server on save; renderers ignore it. Absent on top-level fields.',
+    },
+    provenance: {
+      type: 'object',
+      description:
+        'Since 2.30 (only where the site turned on `provenance.enabled`): how AI contributed to the text. `origin` human, ai-assisted or ai-generated; `editoriallyReviewed` and `reviewedAt` (date) when a person reviewed it; `updatedAt` and `updatedBy` (editor, ai or agent) say when and through which path the record last changed. No personal data.',
+      properties: {
+        origin: { type: 'string', enum: [...PROVENANCE_ORIGINS] },
+        editoriallyReviewed: { type: 'boolean' },
+        reviewedAt: { type: 'string', format: 'date', maxLength: 10 },
+        updatedAt: { type: 'string', format: 'date-time', maxLength: 30 },
+        updatedBy: { type: 'string', enum: [...PROVENANCE_SOURCES] },
+      },
+      required: ['origin', 'editoriallyReviewed'],
+      additionalProperties: false,
     },
   },
   required: ['time', 'blocks', 'version'],

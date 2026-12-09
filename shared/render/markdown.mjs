@@ -12,7 +12,14 @@ import {
   isFootnoteNode,
   nodesToText,
 } from './inline.mjs';
-import { prepareBlocks, resolveMedia, overrideFor, scalarFields, annotateHeadings } from './common.mjs';
+import {
+  prepareBlocks,
+  resolveMedia,
+  overrideFor,
+  scalarFields,
+  annotateHeadings,
+  withLabel,
+} from './common.mjs';
 import { buildTocTree } from '../toc.mjs';
 import { sanitizeUrl } from '../sanitize-policy.mjs';
 import { CONTINUE_LABEL } from '../paywall.mjs';
@@ -795,12 +802,16 @@ export const renderMarkdown = (value, options = {}) => {
   notes = { numbers: createFootnoteNumbers(), items: [], prefix };
   try {
     const markdown = renderContent(value, opts);
-    if (!notes.items.length) return markdown;
+    if (!notes.items.length) return withLabel(markdown, opts, (text) => `*${escapeMarkdown(text)}*`);
     const definitions = notes.items.map((item) => {
       const body = inlineMarkdown(item.note, opts).trim().replace(/\n/g, '\n    ');
       return `[^${item.label}]: ${body}`.trimEnd();
     });
-    return [markdown, definitions.join('\n')].filter(Boolean).join('\n\n');
+    return withLabel(
+      [markdown, definitions.join('\n')].filter(Boolean).join('\n\n'),
+      opts,
+      (text) => `*${escapeMarkdown(text)}*`
+    );
   } finally {
     notes = previous;
   }

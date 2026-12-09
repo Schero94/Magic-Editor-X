@@ -88,11 +88,14 @@ const OPTION_SETS = {
 
 /**
  * Every output of the golden set.
+ * @param {(value: unknown) => unknown} [mapValue] - Changes each stored value first (2.30: adds an
+ *   AI provenance record, which must change no output without the `provenance` option).
  * @returns {Record<string, unknown>} Output by `<value>/<options>/<format>`.
  */
-export const goldenOutputs = () => {
+export const goldenOutputs = (mapValue = (value) => value) => {
   const out = {};
-  for (const [name, value] of Object.entries(goldenValues())) {
+  for (const [name, stored] of Object.entries(goldenValues())) {
+    const value = mapValue(stored);
     for (const [set, options] of Object.entries(OPTION_SETS)) {
       const key = `${name}/${set}`;
       out[`${key}/html`] = renderHtml(value, options);

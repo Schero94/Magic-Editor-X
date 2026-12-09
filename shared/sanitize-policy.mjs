@@ -791,6 +791,8 @@ export const sanitizeEditorData = (data, options) => {
   const out = { time: data.time, blocks, version: data.version };
   // 2.4: the field key (identity of a positional field) is kept as normalised.
   if (typeof data.fieldKey === 'string') out.fieldKey = data.fieldKey;
+  // 2.30: the AI provenance record, cleaned by `normalizeEditorData`.
+  if (data.provenance && typeof data.provenance === 'object') out.provenance = { ...data.provenance };
   return out;
 };
 

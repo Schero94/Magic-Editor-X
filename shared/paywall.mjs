@@ -414,5 +414,7 @@ export const teaserValue = (value, options = {}) => {
   };
   const out = { time: data.time, blocks, version: data.version };
   if (data.fieldKey) out.fieldKey = data.fieldKey;
+  // 2.30: the AI provenance record describes the whole text, so the teaser keeps it.
+  if (data.provenance) out.provenance = data.provenance;
   return { value: { ...out, paywall: info }, info };
 };

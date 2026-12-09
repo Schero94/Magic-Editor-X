@@ -236,6 +236,8 @@ export interface MawDocument {
   offers: MawOffer[];
   actions: MawAction[];
   sponsorships: MawSponsorship[];
+  /** 2.30 (MAW extension): how AI contributed, present only where the site records it. */
+  provenance?: import('./render.js').MagicEditorXProvenanceInfo;
   structuredData: Array<Record<string, unknown>>;
   fallback: { text: string; markdown: string; actionLabel?: string; actionUrl?: string };
   stats: { blocks: number; words: number; readingMinutes: number; approxTokens: number };

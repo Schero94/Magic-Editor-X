@@ -498,6 +498,14 @@ export interface MagicEditorXData {
    * (16-32 URL-safe characters, set by the server on save). Renderers ignore it.
    */
   fieldKey?: string;
+  /** Since 2.30: how AI contributed to the text (only where `provenance.enabled` is on). */
+  provenance?: {
+    origin: 'human' | 'ai-assisted' | 'ai-generated';
+    editoriallyReviewed: boolean;
+    reviewedAt?: string;
+    updatedAt?: string;
+    updatedBy?: 'editor' | 'ai' | 'agent';
+  };
 }
 
 export type MagicEditorXValue = MagicEditorXData | null;

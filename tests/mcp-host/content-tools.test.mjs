@@ -692,3 +692,50 @@ test('2.19: an entry without a field identity can be read but not changed', asyn
   assert.equal(codeOf(await call(keys.writer, 'mex_edit_field', edit)), 'FIELD_KEY_REQUIRED');
   assert.equal(codeOf(await call(keys.writer, 'mex_suggest_edits', edit)), 'FIELD_KEY_REQUIRED');
 });
+
+test('2.30: with provenance on, an agent edit marks the field and later saves never lower it silently', async () => {
+  const off = host.app.config.get('plugin::magic-editor-x.provenance');
+  host.app.config.set('plugin::magic-editor-x.provenance', {
+    enabled: true,
+    label: { enabled: true, position: 'start', text: {} },
+  });
+  try {
+    const documentId = await createArticle({ body: value(para('a', 'Alpha')) });
+    const target = { uid: UID, documentId, field: 'body' };
+    const { revision } = (await call(keys.writer, 'mex_read_field', target)).structuredContent;
+    const saved = await call(keys.writer, 'mex_edit_field', {
+      ...target,
+      revision,
+      edits: [{ op: 'insert', markdown: 'Beta' }],
+    });
+    assert.equal(saved.structuredContent.saved, true, JSON.stringify(saved));
+    const marked = (await readArticle(documentId)).body.provenance;
+    assert.equal(marked.origin, 'ai-assisted');
+    assert.equal(marked.editoriallyReviewed, false);
+    assert.equal(marked.updatedBy, 'agent');
+    // A client that writes the content back without the record keeps it.
+    await host.app.documents(UID).update({ documentId, data: { body: value(para('a', 'Alpha edited')) } });
+    const kept = (await readArticle(documentId)).body;
+    assert.equal(kept.blocks[0].data.text, 'Alpha edited');
+    assert.deepEqual(kept.provenance, marked);
+    // An older record (a stale copy) does not lower it; a newer decision replaces it.
+    const stale = { origin: 'human', editoriallyReviewed: false, updatedAt: '2026-01-01T00:00:00.000Z' };
+    await host.app
+      .documents(UID)
+      .update({ documentId, data: { body: { ...value(para('a', 'Alpha')), provenance: stale } } });
+    assert.deepEqual((await readArticle(documentId)).body.provenance, marked);
+    const decision = {
+      origin: 'ai-assisted',
+      editoriallyReviewed: true,
+      reviewedAt: '2026-12-09',
+      updatedAt: new Date(Date.parse(marked.updatedAt) + 1000).toISOString(),
+      updatedBy: 'editor',
+    };
+    await host.app
+      .documents(UID)
+      .update({ documentId, data: { body: { ...value(para('a', 'Alpha')), provenance: decision } } });
+    assert.deepEqual((await readArticle(documentId)).body.provenance, decision);
+  } finally {
+    host.app.config.set('plugin::magic-editor-x.provenance', off);
+  }
+});

@@ -19,6 +19,7 @@ import {
   ACCESS_STATUS,
   ACCESS_TYPES,
 } from './constants.mjs';
+import { PROVENANCE_ORIGINS, PROVENANCE_LABEL_MAX } from '../provenance.mjs';
 
 const str = (max, extra = {}) => ({ type: 'string', maxLength: max, ...extra });
 const enumOf = (values) => ({ type: 'string', enum: [...values] });
@@ -270,6 +271,21 @@ export const buildAgenticSchema = () => ({
         offers: list(ref('offer'), 200),
         actions: list(ref('action'), 400),
         sponsorships: list(ref('sponsorship'), 200),
+        // 2.30: optional, present only where the site records AI provenance.
+        provenance: {
+          ...obj(
+            {
+              origin: enumOf(PROVENANCE_ORIGINS),
+              editoriallyReviewed: { type: 'boolean' },
+              reviewedAt: str(10, { format: 'date' }),
+              digitalSourceType: str(200, { format: 'uri' }),
+              label: str(PROVENANCE_LABEL_MAX),
+            },
+            ['origin', 'editoriallyReviewed']
+          ),
+          description:
+            'Magic Editor X extension (2.30): how AI contributed to the text, as the publisher recorded it. `origin` is Magic Editor X vocabulary (human, ai-assisted, ai-generated); `digitalSourceType` is the closest IPTC Digital Source Type term (defined for media; no adopted term set for text exists); `label` is the visible label when the site shows one.',
+        },
         structuredData: list({ type: 'object', required: ['@type'] }, 400),
         fallback: ref('fallback'),
         stats: obj(

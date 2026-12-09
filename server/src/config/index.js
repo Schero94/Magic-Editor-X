@@ -7,6 +7,11 @@ const { isListablePrivateOrigin } = require('../utils/url-security');
 const { TOKEN_PATTERN, PALETTE_LIMITS } = require('../../../shared/inline-format.mjs');
 const { cleanOfferDefinition, MAX_OFFERS } = require('../../../shared/agentic/offers.mjs');
 const {
+  PROVENANCE_POSITIONS,
+  PROVENANCE_LABEL_KEYS,
+  isValidLabelText,
+} = require('../../../shared/provenance.mjs');
+const {
   INDEXNOW_ENDPOINTS,
   INDEXNOW_KEY,
   INDEXNOW_TIMEOUT,
@@ -426,6 +431,32 @@ const defaults = {
       timeoutMs: 5000,
     },
   },
+  /**
+   * 2.30 AI provenance. Off by default; nothing is recorded or output until it is on.
+   * `enabled`: editors record per field how AI contributed (More tools > AI labelling: written
+   * by people, AI-assisted, AI-generated, editorially reviewed with date). Accepted AI and agent
+   * (MCP) changes mark the field AI-assisted and reset a review; nothing automatic lowers it. The
+   * record is stored in the value and output as data: `provenance` in `?mex=digest` and the MAW
+   * document, schema.org `digitalSourceType` in their structured data. Not legal advice: whether
+   * content must be labelled is the publisher's decision (docs/guides/ai-provenance.md).
+   */
+  provenance: {
+    enabled: false,
+    /**
+     * Visible label in the HTML, Markdown and text output (also inside `?mex=digest`, the MAW
+     * fallback and WebMCP answers) of AI-assisted and AI-generated values. Off by default.
+     */
+    label: {
+      enabled: false,
+      /** 'start' (above the text, as the EU Code of Practice suggests) or 'end'. */
+      position: 'start',
+      /**
+       * Texts per state: a string, or an object by locale code (`{ de: 'Mit KI erstellt,
+       * redaktionell geprüft', en: '…' }`). Missing keys and locales use the English defaults.
+       */
+      text: {},
+    },
+  },
   reuse: {
     /**
      * 2.5 "Insert from another entry" in the field's More tools (needs Content Manager read on
@@ -678,6 +709,25 @@ const configSchema = z.looseObject({
               ctx.addIssue({ code: 'custom', path: [index, 'id'], message: 'duplicate' });
             if (offer) ids.add(offer.id);
           });
+        })
+        .optional(),
+    })
+    .optional(),
+  // 2.30: optional so an older configuration validated without the defaults merged stays valid.
+  provenance: z
+    .looseObject({
+      enabled: z.boolean().optional(),
+      label: z
+        .looseObject({
+          enabled: z.boolean().optional(),
+          position: z.enum(PROVENANCE_POSITIONS).optional(),
+          text: z
+            .strictObject(
+              Object.fromEntries(
+                PROVENANCE_LABEL_KEYS.map((key) => [key, z.unknown().refine(isValidLabelText).optional()])
+              )
+            )
+            .optional(),
         })
         .optional(),
     })

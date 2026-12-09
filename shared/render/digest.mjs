@@ -31,6 +31,7 @@ import { createSlugAllocator, HEADING_ID_PREFIX } from '../toc.mjs';
 import { PAYWALL_TYPE, PAYWALLED_CLASS } from '../paywall.mjs';
 import { sponsoredDisclosure } from '../agentic/sponsored.mjs';
 import { HIDE_TEASER_END } from './common.mjs';
+import { cleanProvenance, renderLabelOf, schemaOrgSourceType, DIGITAL_SOURCE_TYPES } from '../provenance.mjs';
 
 /** Shape version of the digest object; raised only for incompatible changes. */
 export const DIGEST_VERSION = 1;
@@ -151,6 +152,24 @@ const linkKind = (href) => {
 const isoMinutes = (minutes) => `PT${minutes}M`;
 
 /**
+ * The `provenance` key of a digest (2.30) from the render option: origin, review, the IPTC term
+ * and the visible label when the site shows one. Null without an origin.
+ * @param {unknown} option - `options.provenance` (a `describeProvenance` result).
+ * @returns {{ origin: string, editoriallyReviewed: boolean, reviewedAt?: string, digitalSourceType?: string, label?: string }|null} Key.
+ */
+const digestProvenance = (option) => {
+  const record = cleanProvenance(option);
+  if (!record) return null;
+  const out = { origin: record.origin, editoriallyReviewed: record.editoriallyReviewed };
+  if (record.reviewedAt) out.reviewedAt = record.reviewedAt;
+  const source = DIGITAL_SOURCE_TYPES[record.origin];
+  if (source) out.digitalSourceType = source.iptc;
+  const label = renderLabelOf(option);
+  if (label) out.label = label.label;
+  return out;
+};
+
+/**
  * Builds the digest of a stored field value (the core; `renderDigest` in
  * `../agentic/digest.mjs` adds the optional 2.21 `agentic` key on top).
  * @param {unknown} value - Stored field value (or a `?mex=json` value).
@@ -169,16 +188,18 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
       : WORDS_PER_MINUTE;
   const markdown = renderMarkdown(value, { ...renderOptions, ...(perFormat.markdown || {}) });
   const text = renderText(value, { ...renderOptions, ...(perFormat.text || {}) });
-  // 2.20: counts leave out the teaser end (marker and continue link).
+  // 2.20: counts leave out the teaser end (marker and continue link); 2.30: and the AI label.
   const countedText = renderText(value, {
     ...renderOptions,
     ...(perFormat.text || {}),
+    provenance: undefined,
     [HIDE_TEASER_END]: true,
   });
   // Heading ids always on, so the outline anchors match `renderHtml(value, { headingIds: true })`.
   const { nodes } = createTreeBuilder(value, {
     ...renderOptions,
     ...(perFormat.tree || {}),
+    provenance: undefined,
     headingIds: true,
   });
 
@@ -314,6 +335,10 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
     article.wordCount = words;
     article.timeRequired = isoMinutes(readingMinutes);
   }
+  // 2.30: how AI contributed (option `provenance`: the server's description of the value).
+  const provenance = digestProvenance(base.provenance);
+  const sourceType = schemaOrgSourceType(provenance);
+  if (sourceType) article.digitalSourceType = sourceType;
   if (images.length)
     article.image = images.map((item) => ({
       '@type': 'ImageObject',
@@ -359,6 +384,7 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
     faq,
     paywall,
     ...(sponsored.length ? { sponsored } : {}),
+    ...(provenance ? { provenance } : {}),
     structuredData: {
       article,
       faqPage: faq.length
