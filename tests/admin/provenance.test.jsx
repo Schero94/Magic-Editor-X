@@ -193,14 +193,14 @@ const PROVENANCE_CONFIG = editorConfig({
 
 /**
  * The field inside the Content Manager form; `changes` collects what it hands to the form.
- * @param {{ changes: Array<unknown> }} props - Props.
+ * @param {{ changes: Array<unknown>, value?: object }} props - Props.
  * @returns {JSX.Element} Field.
  */
-const Field = ({ changes }) => (
-  <Form method="PUT" initialValues={{ documentId: DOCUMENT_ID, title: 'Harness article', [FIELD]: VALUE }}>
+const Field = ({ changes, value = VALUE }) => (
+  <Form method="PUT" initialValues={{ documentId: DOCUMENT_ID, title: 'Harness article', [FIELD]: value }}>
     <EditorField
       name={FIELD}
-      value={VALUE}
+      value={value}
       onChange={(_name, next) => changes.push(next)}
       attribute={ATTRIBUTE}
       label="Body"
@@ -222,23 +222,11 @@ const openMenu = async () => {
   await waitFor(() => document.querySelector('[role="menu"]'), 'the More tools menu');
 };
 
-test('field: More tools > AI labelling shows the state, hands the record to the form and to the Agent preview', async () => {
+test('field: More tools > AI labelling shows the state and hands the record to the form', async () => {
   resetEditorConfigCache();
   contentManagerRoutes();
   editorRoutes({ config: PROVENANCE_CONFIG });
   fieldRoutes();
-  const previews = [];
-  network.on('POST', '/magic-editor-x/agentic/preview', (call) => {
-    previews.push(call.json());
-    return {
-      data: {
-        gated: false,
-        agentic: true,
-        fieldOptedOut: false,
-        formats: { html: '<p>Synthetic.</p>', markdown: 'Synthetic.', text: 'Synthetic.', agent: null },
-      },
-    };
-  });
   const changes = [];
   await checkStrictEntry(<Field changes={changes} />, {
     path: EDIT_PATH,
@@ -259,16 +247,8 @@ test('field: More tools > AI labelling shows the state, hands the record to the 
       await click(radio('AI-assisted', dialog()));
       await click(dialog().querySelector('[data-testid="mex-provenance-apply"]'));
       await waitFor(() => changes.some((value) => value && value.provenance), 'the value with the record');
-      // The Agent preview renders the unsaved content with its record, as agents would get it.
-      await waitFor(() => !dialog(), 'the AI labelling dialog to close');
-      await openMenu();
-      await act(async () => {
-        document.querySelector('[data-testid="mex-tool-agentView"]').click();
-      });
-      await waitFor(() => previews.length === 1, 'the Agent preview request');
     },
   });
-  assert.equal(previews[0].value.provenance.origin, 'ai-assisted');
   const value = changes.filter((item) => item && item.provenance).at(-1);
   assert.equal(value.blocks.length, 2, 'the content travels with the record');
   assert.equal(value.provenance.origin, 'ai-assisted');
@@ -281,6 +261,54 @@ test('field: More tools > AI labelling shows the state, hands the record to the 
     'updatedAt',
     'updatedBy',
   ]);
+  assert.equal(liveEditors.size, 0);
+});
+
+test('field: More tools > Agent preview renders the content with its AI record, as agents get it', async () => {
+  resetEditorConfigCache();
+  contentManagerRoutes();
+  editorRoutes({ config: PROVENANCE_CONFIG });
+  fieldRoutes();
+  const previews = [];
+  network.on('POST', '/magic-editor-x/agentic/preview', (call) => {
+    previews.push(call.json());
+    return {
+      data: {
+        gated: false,
+        agentic: true,
+        fieldOptedOut: false,
+        formats: { html: '<p>Synthetic.</p>', markdown: 'Synthetic.', text: 'Synthetic.', agent: null },
+      },
+    };
+  });
+  const stored = {
+    ...VALUE,
+    provenance: {
+      origin: 'ai-generated',
+      editoriallyReviewed: true,
+      reviewedAt: '2026-12-09',
+      updatedAt: '2026-12-09T08:00:00.000Z',
+      updatedBy: 'editor',
+    },
+  };
+  await checkStrictEntry(<Field changes={[]} value={stored} />, {
+    path: EDIT_PATH,
+    routePath: EDIT_ROUTE,
+    permissions: ALL,
+    allowLeaks: TOASTS,
+    async whileMounted(handle) {
+      await waitFor(() => /2 blocks/.test(handle.container.textContent), 'Editor.js to render the value');
+      await openMenu();
+      const item = document.querySelector('[data-testid="mex-tool-agentView"]');
+      assert.ok(item, 'the Agent preview entry');
+      await act(async () => {
+        item.click();
+      });
+      await waitFor(() => previews.length === 1, 'the Agent preview request');
+    },
+  });
+  assert.equal(previews[0].value.blocks.length, 2, 'the content travels with the record');
+  assert.deepEqual(previews[0].value.provenance, stored.provenance);
   assert.equal(liveEditors.size, 0);
 });
 
