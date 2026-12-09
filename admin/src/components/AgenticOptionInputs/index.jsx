@@ -109,7 +109,7 @@ export const PaywallOfferInput = ({ name, value, onChange, intlLabel, descriptio
         </Typography>
       ) : null}
       {chosenState && chosenState !== 'active' ? (
-        <Typography variant="pi" textColor="warning700" data-testid="mex-paywall-offer-state">
+        <Typography variant="pi" textColor="neutral800" data-testid="mex-paywall-offer-state">
           {t(
             'field.options.paywallOffer.inactive',
             'Readers see no offer while this one is not active. Choose another offer or clear the field.'

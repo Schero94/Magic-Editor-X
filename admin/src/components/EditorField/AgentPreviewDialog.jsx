@@ -131,7 +131,7 @@ export const AgentPreviewDialog = ({ t, readContent, post, target, field, onClos
                 {t('editor.agentView.badge', 'Anonymous reader view')}
               </Badge>
               {data && data.gated ? (
-                <Badge backgroundColor="warning100" textColor="warning700" data-testid="mex-agent-view-gated">
+                <Badge backgroundColor="warning100" textColor="neutral800" data-testid="mex-agent-view-gated">
                   {t('editor.agentView.gatedBadge', 'Paywall applied')}
                 </Badge>
               ) : null}
