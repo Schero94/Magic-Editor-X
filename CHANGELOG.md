@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.24.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.23.0...v2.24.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 Agentic feeds and analytics (all off by default): a public site manifest to publish at `/.well-known/mex-agentic.json`, a feed of your available offers, a feed of active sponsored content, and aggregate counters of agent, Markdown, feed and crawler requests, clicks and server-reported conversions, without storing any personal data.
 
-### Action
+### Do I need to do anything?
 
 None. Every new route answers 404 until you turn it on under `agentic.manifest`, `agentic.feeds` and `agentic.analytics` (docs/guides/agentic-web.md#feeds-manifest-and-analytics). Behind a proxy or CDN, set Strapi's `server.proxy` so the per-client rate limit sees the real client. Give roles that should read the numbers the new action `plugin::magic-editor-x.analytics.read`.
+
+### Features
+
+* **agentic:** site manifest, offer and sponsored feeds, and aggregate analytics ([#85](https://github.com/Schero94/Magic-Editor-X/issues/85)) ([814e26f](https://github.com/Schero94/Magic-Editor-X/commit/814e26f07364c6a496a9ff3afd09e0f6955f1ed7))
 
 ### Added
 
