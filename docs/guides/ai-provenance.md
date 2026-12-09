@@ -12,7 +12,7 @@ What it does:
 
 What it does not do:
 
-- It does not detect AI text. It records what happened in the editor and through the plugin's own AI and agent tools. Text pasted from another tool counts as written by people until an editor changes the record.
+- It does not detect AI text. It records what happened in the editor and through the plugin's own AI and agent tools. Text pasted from another tool is not marked until an editor records it.
 - It does not mark images, audio or video. Article 50(2) and the media parts of Article 50(4) are about those, and they need marking in the media files (for example C2PA or IPTC metadata). That is outside a text editor.
 - It does not store who reviewed a text. The record has no names, emails or user IDs.
 - It does not publish who holds editorial responsibility for your site. That belongs in your imprint or legal notice (see [Guidelines, paragraph 138](#sources)).
@@ -27,7 +27,7 @@ Short summary with references. Read the sources themselves before you decide any
 - **Commission Guidelines on Article 50, C(2026) 7702 final, 5 November 2026:**
   - Paragraph 134 describes human review as a person deliberately examining the substance of the text, with fact-checking as a minimum. Editorial control means a responsible editorial entity that can approve, change or reject the text.
   - Paragraph 135: spell-checking, grammar correction, automated review and cursory approval are not enough.
-  - Paragraph 136: if AI changes the text after the editorial sign-off, the result counts as AI-generated or manipulated again, and "the exception [becomes] void".
+  - Paragraph 136: if AI changes the text after the editorial sign-off, the result counts as AI-generated or manipulated again. Any substantive AI intervention after the review "will therefore cause the exception to become void".
   - Paragraph 138: the person or company with editorial responsibility should be named, with contact details, in an easy-to-find place.
   - Paragraph 90 explains "standard editing" (small edits for readability, grammar and format that do not create new content). It does so for the providers' exception in Article 50(2), not for Article 50(4).
 - **Code of Practice on Transparency of AI-Generated Content (final, 10 June 2026; voluntary):**
@@ -44,7 +44,7 @@ How Magic Editor X uses this:
 
 - Every AI change resets the review, as paragraph 136 describes.
 - The default label position is the start of the text, as the Code describes for published text.
-- The label text says "AI-assisted" or "generated", in line with the Code's "modified"/"generated" layer.
+- The default texts tell AI assistance apart from AI generation, in line with the Code's "modified"/"generated" layer.
 - The machine-readable form uses the IPTC terms with a caveat: there is no adopted vocabulary for AI involvement in text.
 
 ## Turn it on
@@ -122,7 +122,7 @@ These actions do not mark the field:
 
 - No automatic action lowers the origin.
 - A save keeps the stored record if the write has no record or has an older one. Older is compared by `updatedAt`. This covers an API client that sends only `blocks`, or a second browser tab with an old copy of the entry.
-- Only an explicit choice in the dialog lowers the origin.
+- Only an explicit decision lowers the origin: a choice in the dialog, or an API client that sends a newer record on purpose.
 - Every decision is stamped later than the record it starts from, so a record whose time is ahead of your clock (another device, an API client) cannot block later decisions.
 
 ## What is stored
