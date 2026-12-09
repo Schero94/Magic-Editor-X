@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.26.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.25.0...v2.26.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 A new settings page, Settings > Magic Editor X > AI & Agentic Web, shows which agentic features are on and what is missing, without editing `config/plugins.js` blind: one item per feature (agent-readable output, site manifest, offer and sponsored feeds, analytics, IndexNow, paywall, `api.noindex`) with its state, its current values, a copyable `config/plugins.js` example and a link to its guide. An Analytics tab shows the aggregate counters (requests per day, crawlers, offer and campaign clicks and conversions), and a robots.txt helper builds a file to copy into your front end.
 
-### Action
+### Do I need to do anything?
 
 Nothing is required. The page needs "Read settings" (`plugin::magic-editor-x.settings.read`) for the overview and the robots.txt helper, and "Read agentic analytics" (`plugin::magic-editor-x.analytics.read`) for the Analytics tab; give these to the roles that should see them. The agentic options stay in `config/plugins.js` and apply after a restart: the page shows their state and saves nothing.
+
+### Features
+
+* **admin:** AI & Agentic Web settings page with feature status, analytics and robots.txt helper ([#88](https://github.com/Schero94/Magic-Editor-X/issues/88)) ([337db27](https://github.com/Schero94/Magic-Editor-X/commit/337db276e6c2ac376f20f54e70cd06936d47cc4b))
 
 ### Added
 
