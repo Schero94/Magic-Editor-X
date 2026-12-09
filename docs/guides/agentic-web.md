@@ -27,7 +27,7 @@ None of these steps makes an assistant cite you; together they remove the usual 
 1. **Public, server-rendered HTML.** `curl -s https://www.example.com/articles/my-post | grep 'A sentence from the article'` must find the text without JavaScript. A page that renders its content only in the browser is empty for most crawlers.
 2. **`robots.txt` lets search agents in.** `buildRobotsTxt({ search: 'allow', training: 'disallow' })` keeps AI search and user-requested fetches allowed and opts out of training crawlers; see [robots.txt](#robotstxt-search-agents-and-training-crawlers).
 3. **A sitemap with `lastmod`.** `buildSitemap(entries.map((e) => ({ url, lastModified: e.updatedAt })))`, listed in `robots.txt` (`sitemaps` option) and submitted in Google Search Console and Bing Webmaster Tools.
-4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish; Google does not take part. See [IndexNow](#indexnow-optional).
+4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish; Google is not among them. See [IndexNow](#indexnow-optional).
 5. **One canonical URL.** `alternateLinks({ canonicalUrl })` on the page; `api.noindex: true` when your Content API is reachable from the internet, so the API copy is not indexed instead of the page. See [API representations](#api-representations-noindex-and-the-canonical-page).
 6. **Article JSON-LD with headline, author and dates.** `jsonLdScript(digest.agentic.structuredData)`: the server fills `headline`, `datePublished`, `dateModified` and the publisher from the entry ([Read it](#read-it)); add the author with the identity input, `renderAgentic(value, { document: { authors: [{ name, url }] } })`, or in your own JSON-LD.
 7. **Heading anchors.** `?mex=html&mexHeadingIds=true`, so an assistant can link a section (`/articles/my-post#mex-h-<blockId>`); see [Section links](#section-links-heading-anchors).
@@ -449,7 +449,7 @@ Read this before you rely on it:
 
 - Operators rename, add and retire agents. Check the sources above when you deploy, and update the plugin to get a newer list.
 - Search engines themselves (Googlebot, bingbot, Applebot) are not named: they serve people and assistants alike and follow the `*` group. Closing `search` does not keep a page out of a search engine's index that an assistant may also use.
-- Opting out of training does not remove content that was already collected, and other crawlers may ignore the file.
+- robots.txt applies to future fetches; whether content collected earlier is deleted is up to each operator. Crawlers that are not listed, or that ignore the file, are not affected.
 
 ## Feeds, manifest and analytics
 
@@ -691,7 +691,7 @@ With `keyLocation` in a subdirectory, only URLs below that directory may be subm
 
 **What is sent, and when.**
 
-- Publish, unpublish and delete (Draft & Publish), and create, update and delete without Draft & Publish; `create` and `update` with `status: 'published'` too. A changed slug sends the old and the new URL (the old one now answers 404, which IndexNow wants to hear about as well). Drafts, `discardDraft`, content types without a Magic Editor X field and writes around the Document Service (`db.query`, raw SQL) send nothing.
+- Publish, unpublish and delete (Draft & Publish), and create, update and delete without Draft & Publish; `create` and `update` with `status: 'published'` too. A changed slug sends the old and the new URL (the IndexNow FAQ asks for redirected and 404 or 410 URLs as well). Drafts, `discardDraft`, content types without a Magic Editor X field and writes around the Document Service (`db.query`, raw SQL) send nothing.
 - The URL is the entry's page: `links.urlPattern` (else `paywall.continueUrl`) made absolute with `agentic.publicUrl`. Only `https:` URLs of that host are sent; nothing from content or requests ever chooses a host.
 - One JSON POST (`{ host, key, keyLocation?, urlList }`) to the configured endpoint, which must be one of the endpoints listed on indexnow.org; any other value fails the config check at startup. Redirects are not followed. URLs are collected for 2 seconds and sent together (at most 10,000), one request at a time, with a time limit (`timeoutMs`). Strapi's `server.proxy.fetch` or `server.proxy.global` applies.
 - Publishing never waits for the request and never fails because of it. A failed or refused request (400, 403 key not found, 422 URL not of the host, 429) is logged with its status and the number of URLs, never the key or a URL, and is **not retried**. After 429 nothing is sent until the endpoint's `Retry-After` (1 minute to 24 hours, default 10 minutes) has passed. On shutdown the waiting URLs are sent once.
@@ -701,7 +701,7 @@ If something is missing, Strapi logs `IndexNow is on but not ready (<problem>)` 
 
 **What it does and does not do** (indexnow.org documentation and FAQ, checked 2026-12-09):
 
-- The FAQ lists Amazon, Bing, Naver, Seznam.cz, Yandex and Yep as participants, and submitted URLs are shared with all of them, so one endpoint is enough; indexnow.org's engine list also names the Internet Archive. **Google does not take part**; for Google, keep your sitemap up to date.
+- The FAQ lists Amazon, Bing, Naver, Seznam.cz, Yandex and Yep as participants, and submitted URLs are shared with all of them, so one endpoint is enough; indexnow.org's engine list also names the Internet Archive. **Google is not on either list**; for Google, keep your sitemap up to date.
 - A submission says only that a URL changed. "Submitting a URL does not guarantee immediate indexing": the engine decides whether to crawl it, and a 200 "only indicates that the search engine has received your URL".
 - No AI assistant is notified. Whether an assistant ever finds the page still depends on the search index it uses and on its own crawler.
 
