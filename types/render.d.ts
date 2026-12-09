@@ -159,6 +159,13 @@ export interface RenderOptions {
   /** 2.20: the field's fallback cut when the value has no `paywall` block (the field option `paywall`). */
   paywall?: { blocks: number } | { words: number };
   /**
+   * 2.30: AI provenance. With a `label`, the HTML, Markdown and text output get it as their first
+   * (`position: 'start'`, default) or last paragraph (`<p class="mex-provenance"
+   * data-mex-provenance="ai-assisted">`); `renderDigest` and `renderAgentic` also add the
+   * `provenance` key and schema.org `digitalSourceType`. Pass `describeProvenance(...)`.
+   */
+  provenance?: MagicEditorXProvenanceDescription | MagicEditorXProvenanceLabel;
+  /**
    * 2.23: the time sponsored content campaigns are checked against (status, `startsAt`, `endsAt`);
    * default: the current time. Inactive, scheduled and expired campaigns render as nothing.
    */
@@ -374,6 +381,8 @@ export interface MagicEditorXDigest {
    * `{ gated: false }` for full output of a paywalled value.
    */
   paywall: MagicEditorXPaywallInfo | { gated: false } | null;
+  /** 2.30: how AI contributed (key present only with the `provenance` option). */
+  provenance?: MagicEditorXProvenanceInfo;
   /** 2.23: active sponsored content blocks (key present only when there is one). */
   sponsored?: Array<{
     blockId: string | null;
@@ -513,6 +522,82 @@ export function renderStrapiBlocks(
 export const BLOCKS_FALLBACKS: Readonly<Record<string, string>>;
 /** 2.13: `'magic-editor-x/'`, the type prefix of extension nodes. */
 export const EXTENSION_PREFIX: 'magic-editor-x/';
+/** 2.30: how AI contributed to a text. */
+export type MagicEditorXProvenanceOrigin = 'human' | 'ai-assisted' | 'ai-generated';
+
+/** 2.30: the `provenance` record stored in a value (no personal data). */
+export interface MagicEditorXProvenance {
+  origin: MagicEditorXProvenanceOrigin;
+  editoriallyReviewed: boolean;
+  /** `YYYY-MM-DD`, only while `editoriallyReviewed` is true. */
+  reviewedAt?: string;
+  /** ISO time of the last change of the record. */
+  updatedAt?: string;
+  /** Path of the last change: the editor in the field dialog, an accepted AI suggestion, an MCP agent. */
+  updatedBy?: 'editor' | 'ai' | 'agent';
+}
+
+/** 2.30: the `provenance` key of a digest and a MAW document. */
+export interface MagicEditorXProvenanceInfo {
+  origin: MagicEditorXProvenanceOrigin;
+  editoriallyReviewed: boolean;
+  reviewedAt?: string;
+  /** IPTC Digital Source Type term (`ai-assisted`, `ai-generated` only). */
+  digitalSourceType?: string;
+  /** The visible label, when the site shows one. */
+  label?: string;
+}
+
+/** 2.30: what `describeProvenance` returns (also accepted as the `provenance` render option). */
+export interface MagicEditorXProvenanceDescription extends MagicEditorXProvenanceInfo {
+  position?: 'start' | 'end';
+}
+
+/** 2.30: the minimal `provenance` render option: a label and where it goes. */
+export interface MagicEditorXProvenanceLabel {
+  label: string;
+  origin?: MagicEditorXProvenanceOrigin;
+  position?: 'start' | 'end';
+}
+
+/** 2.30: label texts per state: a string, or an object by locale code. */
+export interface MagicEditorXProvenanceLabelTexts {
+  aiAssisted?: string | Record<string, string>;
+  aiAssistedReviewed?: string | Record<string, string>;
+  aiGenerated?: string | Record<string, string>;
+  aiGeneratedReviewed?: string | Record<string, string>;
+}
+
+/** 2.30: the record of a stored value (object or JSON string), or null. */
+export function provenanceOfValue(value: unknown): MagicEditorXProvenance | null;
+/** 2.30: a cleaned record (unknown keys and invalid values dropped), or null. */
+export function cleanProvenance(input: unknown): MagicEditorXProvenance | null;
+/** 2.30: the visible label of a record ('' for `human` or no record). */
+export function provenanceLabel(
+  record: unknown,
+  options?: { text?: MagicEditorXProvenanceLabelTexts; locale?: string | null }
+): string;
+/**
+ * 2.30: the output description of a record (null without one): pass it as the `provenance`
+ * render option. `label: true` adds the visible label in the content locale.
+ */
+export function describeProvenance(
+  record: unknown,
+  options?: {
+    label?: boolean;
+    text?: MagicEditorXProvenanceLabelTexts;
+    locale?: string | null;
+    position?: 'start' | 'end';
+  }
+): MagicEditorXProvenanceDescription | null;
+export const PROVENANCE_ORIGINS: readonly MagicEditorXProvenanceOrigin[];
+export const DEFAULT_PROVENANCE_LABELS: Readonly<
+  Required<Record<keyof MagicEditorXProvenanceLabelTexts, string>>
+>;
+export const DIGITAL_SOURCE_TYPES: Readonly<
+  Record<'ai-assisted' | 'ai-generated', { iptc: string; schemaOrg: string }>
+>;
+
 export function escapeHtml(text: unknown): string;
 export function escapeMarkdown(text: string): string;
 export function inlineToHtml(html: unknown, options?: Pick<RenderOptions, 'links'>): string;

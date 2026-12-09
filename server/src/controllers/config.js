@@ -6,6 +6,21 @@ const { paletteOf } = require('../utils/inline-policy');
 const { createComponentLookup } = require('../utils/component-blocks');
 const { MAX_INSTRUCTION_CHARS, REVIEW_KINDS } = require('../../../shared/ai-actions.mjs');
 const { ASSET_EDITOR_MIN_VERSION, isVersionAtLeast } = require('../../../shared/media-library.mjs');
+const { provenanceSettings } = require('../utils/provenance');
+
+/**
+ * The AI provenance part of the payload (2.30): off, or on with the label settings.
+ * @param {object} strapi - Strapi instance.
+ * @returns {{ enabled: boolean, label?: { enabled: boolean, position: string, text: object } }} Settings.
+ */
+const provenanceOf = (strapi) => {
+  const settings = provenanceSettings(strapi);
+  if (!settings.enabled) return { enabled: false };
+  return {
+    enabled: true,
+    label: { enabled: settings.label, position: settings.position, text: settings.text },
+  };
+};
 
 /**
  * @route GET /magic-editor-x/config
@@ -135,6 +150,8 @@ module.exports = ({ strapi }) => ({
           enabled: service(strapi, 'agentic').enabled(),
           offers: service(strapi, 'paywall').settings().offers.size,
         },
+        // 2.30: AI labelling in the field's More tools, and the site label texts for its preview.
+        provenance: provenanceOf(strapi),
       },
     };
   },

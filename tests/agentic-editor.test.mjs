@@ -80,9 +80,10 @@ const OPEN_VALUE = {
  * @param {{ agentic?: object, paywall?: object, can?: { read?: boolean, create?: boolean, field?: boolean }, checkField?: Function }} [overrides] - Config and permissions.
  * @returns {{ strapi: object, services: object, calls: object }} Fake.
  */
-const makeStrapi = ({ agentic = {}, paywall = {}, can = {}, checkField } = {}) => {
+const makeStrapi = ({ agentic = {}, paywall = {}, can = {}, checkField, provenance } = {}) => {
   const plugin = {
     ...config.default,
+    ...(provenance ? { provenance } : {}),
     agentic: { ...config.default.agentic, ...agentic },
     paywall: { ...config.default.paywall, ...paywall },
     links: { ...config.default.links, urlPattern: '/articles/{slug}' },
@@ -406,4 +407,32 @@ test('config: the editor learns whether the agentic layer is on and how many off
   const ctx = { state: { userAbility: { can: () => false } } };
   await controller.get(ctx);
   assert.deepEqual(ctx.body.data.agentic, { enabled: true, offers: 2 });
+});
+
+test('preview (2.30): the AI provenance of the editor shows as agents get it while the label is on', async () => {
+  const value = {
+    ...OPEN_VALUE,
+    provenance: { origin: 'ai-assisted', editoriallyReviewed: false, updatedBy: 'ai' },
+  };
+  const input = { userAbility: ABILITY, uid: ARTICLE, field: 'open', value };
+  const off = await makeStrapi().services['agentic-editor'].preview(input);
+  assert.equal(off.formats.html.includes('mex-provenance'), false, 'off by default');
+  const on = makeStrapi({
+    agentic: { enabled: true, publicUrl: BASE },
+    provenance: { enabled: true, label: { enabled: true, position: 'start', text: {} } },
+  });
+  const result = await on.services['agentic-editor'].preview({
+    ...input,
+    attributes: { title: 'Synthetic title' },
+  });
+  assert.match(
+    result.formats.html,
+    /^<p class="mex-provenance" data-mex-provenance="ai-assisted">Created with AI assistance\.<\/p>/
+  );
+  assert.ok(result.formats.markdown.startsWith('*Created with AI assistance.*\n\n'));
+  assert.equal(result.formats.agent.provenance.origin, 'ai-assisted');
+  assert.equal(
+    result.formats.agent.structuredData[0].digitalSourceType,
+    'https://schema.org/CompositeWithTrainedAlgorithmicMediaDigitalSource'
+  );
 });

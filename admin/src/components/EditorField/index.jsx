@@ -37,7 +37,7 @@ import {
 } from '@strapi/icons';
 import { useAuth, useNotification, useStrapiApp } from '@strapi/strapi/admin';
 import { useFetchClient } from '../../utils/fetch-client';
-import { ArrowRight, Earth, Lightbulb, ListSearch, Pencil } from '@strapi/icons';
+import { ArrowRight, Earth, Lightbulb, ListSearch, Magic, Pencil } from '@strapi/icons';
 import styled, { createGlobalStyle, useTheme } from 'styled-components';
 import { buildTools, disposeTools, editorI18n, createUndoManager, createDragDrop } from '../../editor/tools';
 import { editorStyles } from '../../editor/tools/styles';
@@ -115,6 +115,8 @@ import { Download, Upload } from '@strapi/icons';
 import { ImportDialog } from './ImportDialog';
 import { ExportDialog } from './ExportDialog';
 import { AgentPreviewDialog } from './AgentPreviewDialog';
+import { ProvenanceDialog } from './ProvenanceDialog';
+import { useProvenance } from './useProvenance';
 import { loadOffers } from '../../editor/offers-store';
 import { planReuseInsertion, spliceReuse } from '../../../../shared/reuse.mjs';
 import { createMarkdownShortcuts } from '../../editor/markdown-shortcuts';
@@ -506,6 +508,38 @@ const restoreCaret = (ref, fallback) => {
  */
 const contentKey = (data) => stableStringifyBlocks(data && Array.isArray(data.blocks) ? data.blocks : []);
 
+/**
+ * What the field last handed to the form (2.30): the content and, for non-empty content, the AI
+ * provenance record, so a changed record alone is a change of the value too.
+ * @param {object|null} data - Editor data.
+ * @param {object|null} record - AI provenance record.
+ * @returns {string} Fingerprint.
+ */
+const emitKey = (data, record) => {
+  const blocks = data && Array.isArray(data.blocks) ? data.blocks : [];
+  return `${contentKey(data)}|${blocks.length && record ? JSON.stringify(record) : ''}`;
+};
+
+/**
+ * Second line of the "AI labelling" entry in More tools (2.30): the field's current state.
+ * @param {Function} t - Translator.
+ * @param {{ origin: string, editoriallyReviewed: boolean }|null} record - AI provenance record.
+ * @param {boolean} hasContent - The field has content.
+ * @returns {string} Description.
+ */
+const provenanceSummary = (t, record, hasContent) => {
+  if (!hasContent) return t('editor.provenance.stateEmpty', 'Available once the field has content');
+  if (!record) return t('editor.provenance.stateNone', 'Not recorded yet');
+  if (record.origin === 'human') return t('editor.provenance.stateHuman', 'Written by people');
+  if (record.origin === 'ai-generated')
+    return record.editoriallyReviewed
+      ? t('editor.provenance.stateGeneratedReviewed', 'AI-generated, editorially reviewed')
+      : t('editor.provenance.stateGenerated', 'AI-generated, not reviewed');
+  return record.editoriallyReviewed
+    ? t('editor.provenance.stateAssistedReviewed', 'AI-assisted, editorially reviewed')
+    : t('editor.provenance.stateAssisted', 'AI-assisted, not reviewed');
+};
+
 /** Tools that work while suggest mode shows its own editor (2.7.8): the others act on the hidden field. */
 const SUGGEST_MODE_TOOLS = ['shortcuts'];
 
@@ -609,6 +643,43 @@ const EditorFieldBody = ({
   const lastEmittedSourceRef = useRef(null);
   const lastEmittedValueRef = useRef(undefined);
   const lastEmittedRawRef = useRef(null);
+  // 2.30: AI provenance of the value (saved with it); accepted AI and agent changes mark it.
+  const provenanceOn = Boolean(config && config.provenance && config.provenance.enabled);
+  const announceAutoMark = useCallback(
+    ({ raised, reviewReset }) => {
+      if (!raised && !reviewReset) return;
+      toggleNotification({
+        type: reviewReset ? 'warning' : 'info',
+        message: reviewReset
+          ? t(
+              'editor.provenance.reviewReset',
+              'AI changed the text after the editorial review, so the review was reset. Review it again under More tools, AI labelling.'
+            )
+          : t(
+              'editor.provenance.marked',
+              'Marked as AI-assisted. You can change this under More tools, AI labelling.'
+            ),
+      });
+    },
+    [t, toggleNotification]
+  );
+  const provenanceRef = useRef(null);
+  const {
+    record: provenanceRecord,
+    markAi,
+    choose: chooseProvenance,
+  } = useProvenance({
+    enabled: provenanceOn,
+    value,
+    ref: provenanceRef,
+    lastEmittedValueRef,
+    onAutoMark: announceAutoMark,
+  });
+  // The editor's tools are built once; they reach the current mark function through this ref.
+  const markAiRef = useRef(markAi);
+  useEffect(() => {
+    markAiRef.current = markAi;
+  }, [markAi]);
   const applyingRef = useRef(false);
   const saveTimerRef = useRef(null);
   // 2.7.4: the running editor.save() of a scheduled save (the submit guard waits for it).
@@ -726,6 +797,8 @@ const EditorFieldBody = ({
   const [exportOpen, setExportOpen] = useState(false);
   // 2.27 "Agent preview" (More tools > View).
   const [agentViewOpen, setAgentViewOpen] = useState(false);
+  // 2.30 "AI labelling" (More tools > Review).
+  const [provenanceOpen, setProvenanceOpen] = useState(false);
   const [importHasContent, setImportHasContent] = useState(false);
   // 2.13: the field has the image tool (its preset allows images) when the import dialog opens.
   const [importImages, setImportImages] = useState(false);
@@ -892,7 +965,8 @@ const EditorFieldBody = ({
             String((block.data && block.data.text) || '').replace(/<br\s*\/?>|&nbsp;|\s/g, '') !== ''
         );
       const next = meaningful ? data : null;
-      const key = contentKey(next);
+      // 2.30: a changed AI provenance record is a change of the value too.
+      const key = emitKey(next, provenanceRef.current);
       if (key === lastEmittedRawRef.current) return;
       lastEmittedRawRef.current = key;
       // 2.7.8: the rendered key (a full sanitise) is computed only when a different value arrives.
@@ -914,6 +988,8 @@ const EditorFieldBody = ({
         }
         copy.fieldKey = key;
       }
+      // 2.30: the AI provenance record travels with the content.
+      if (copy && provenanceRef.current) copy.provenance = { ...provenanceRef.current };
       lastEmittedValueRef.current = copy;
       onChangeRef.current(name, copy);
     },
@@ -1191,7 +1267,7 @@ const EditorFieldBody = ({
         if (emitToForm) emit(data);
         else {
           const shown = data && data.blocks && data.blocks.length ? data : null;
-          lastEmittedRawRef.current = contentKey(shown);
+          lastEmittedRawRef.current = emitKey(shown, provenanceRef.current);
           lastEmittedRef.current = renderedKey(shown);
         }
       } finally {
@@ -1279,7 +1355,7 @@ const EditorFieldBody = ({
               : { kind: 'remote', previous: shownBefore, focus: false }
           );
           // The form goes back to the stored value itself, so it is no longer marked as changed.
-          lastEmittedRawRef.current = contentKey(shown || shared);
+          lastEmittedRawRef.current = emitKey(shown || shared, provenanceRef.current);
           onChangeRef.current(name, savedValueRef.current === undefined ? null : savedValueRef.current);
           userTouchedRef.current = false;
         }
@@ -1627,7 +1703,7 @@ const EditorFieldBody = ({
     const initial = prepared.data;
     viewRef.current = initial || { blocks: [] };
     lastEmittedRef.current = contentKey(initial);
-    lastEmittedRawRef.current = contentKey(initial);
+    lastEmittedRawRef.current = emitKey(initial, provenanceRef.current);
     rememberBlocks(knownRef.current, initial || { blocks: [] });
     setStats(computeStats(initial));
     setCurrentData(initial || null);
@@ -1658,11 +1734,15 @@ const EditorFieldBody = ({
       onBlockAi: target.uid ? onBlockAiRequest : undefined,
       aiEnabled: Boolean(config.ai.enabled && permissions.ai && preset.ai),
       suggestAltText: altTextAllowed
-        ? createAltTextSuggester({
-            post,
-            getTarget: () => targetRef.current,
-            getLocale: () => contentLocaleRef.current || adminLocale || null,
-          })
+        ? Object.assign(
+            createAltTextSuggester({
+              post,
+              getTarget: () => targetRef.current,
+              getLocale: () => contentLocaleRef.current || adminLocale || null,
+            }),
+            // 2.30: a used AI alternative text marks the field AI-assisted (when AI provenance is on).
+            { onUsed: () => markAiRef.current('ai') }
+          )
         : undefined,
       preset: preset.restricted ? preset : null,
       canUpload: Boolean(permissions.upload),
@@ -2637,6 +2717,22 @@ const EditorFieldBody = ({
     [readOnly, scheduleSave]
   );
 
+  /** 2.30: "AI for this field" results: the field is marked AI-assisted before the text is applied. */
+  const replaceWithAi = useCallback(
+    (data) => {
+      markAi('ai');
+      return replaceContent(data);
+    },
+    [markAi, replaceContent]
+  );
+  const insertAiParagraph = useCallback(
+    (text) => {
+      markAi('ai');
+      insertParagraph(text);
+    },
+    [markAi, insertParagraph]
+  );
+
   const closeQuality = useCallback(() => {
     setQualityOpen(false);
     setMenuPanel(null);
@@ -3115,13 +3211,17 @@ const EditorFieldBody = ({
         const result = applySuggestions(prepared, decided, { pendingInserts: pendingInsertsOf(others) });
         applied = result.applied.length;
         const next = prepareEditorValue(result.data).data;
+        // 2.30: accepted suggestions written by AI (AI review) or an agent (MCP) mark the field.
+        const appliedIds = new Set(result.applied);
+        const machine = decided.filter((item) => appliedIds.has(item.id) && (item.ai || item.agent));
+        if (applied && next && machine.length) markAi(machine.every((item) => item.agent) ? 'agent' : 'ai');
         if (applied && next) await replaceContent(next);
       }
       suggestions.refresh();
       if (failure) throw failure;
       return applied;
     },
-    [readOnly, replaceContent, suggestions]
+    [readOnly, replaceContent, suggestions, markAi]
   );
 
   /**
@@ -3637,6 +3737,14 @@ const EditorFieldBody = ({
     return { value, synced };
   }, [get, preset]);
 
+  /** 2.30: "Agent preview" reads the content with its AI provenance, so the label shows as agents get it. */
+  const readAgentContent = useCallback(async () => {
+    const content = await readExportContent();
+    if (content.value && provenanceRef.current)
+      return { ...content, value: { ...content.value, provenance: { ...provenanceRef.current } } };
+    return content;
+  }, [readExportContent]);
+
   const closeExport = useCallback(() => {
     setExportOpen(false);
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusToolsMenu()));
@@ -3647,6 +3755,33 @@ const EditorFieldBody = ({
     setAgentViewOpen(false);
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusToolsMenu()));
   }, [focusToolsMenu]);
+
+  /** 2.30: closes "AI labelling" and returns focus to the More tools menu. */
+  const closeProvenance = useCallback(() => {
+    setProvenanceOpen(false);
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => focusToolsMenu()));
+  }, [focusToolsMenu]);
+
+  /**
+   * 2.30: applies the editor's choice in "AI labelling" to the form value (saved with the entry).
+   * @param {{ origin: string, editoriallyReviewed: boolean }} choice - Origin and review.
+   * @returns {Promise<void>}
+   */
+  const applyProvenance = useCallback(
+    async (choice) => {
+      closeProvenance();
+      if (!chooseProvenance(choice)) return;
+      userTouchedRef.current = true;
+      const editor = editorRef.current;
+      const data = editor ? await editor.save().catch(() => null) : null;
+      if (data) emit(data);
+      toggleNotification({
+        type: 'success',
+        message: t('editor.provenance.applied', 'AI labelling changed. Save the entry to keep it.'),
+      });
+    },
+    [closeProvenance, chooseProvenance, emit, toggleNotification, t]
+  );
 
   /** "Save as pattern" from the block selection bar (template managers). */
   const saveSelection = useCallback(async (ids) => {
@@ -3758,6 +3893,19 @@ const EditorFieldBody = ({
       movesFocus: true,
       visible: Boolean(target.uid && target.documentId && identityReady),
       onSelect: () => setHistoryOpen(true),
+    },
+    // 2.30: how AI contributed to this field (shown where the site records AI provenance).
+    {
+      id: 'provenance',
+      group: 'review',
+      order: 4.5,
+      label: t('editor.provenance.title', 'AI labelling'),
+      description: provenanceSummary(t, provenanceRecord, Boolean(value)),
+      icon: <Magic />,
+      movesFocus: true,
+      visible: provenanceOn,
+      disabled: !ready || !value,
+      onSelect: () => setProvenanceOpen(true),
     },
     // 2.12: marks blocks added, changed or removed since the published version (off by default).
     {
@@ -4491,6 +4639,8 @@ const EditorFieldBody = ({
           recent={recentInstructions}
           onInstructionUsed={rememberInstruction}
           onApply={(html) => {
+            // 2.30: an accepted AI text marks the field AI-assisted (when AI provenance is on).
+            markAi('ai');
             applyAi(html, aiRequest);
             setAiRequest(null);
           }}
@@ -4507,6 +4657,7 @@ const EditorFieldBody = ({
           preset={preset}
           getData={readForFind}
           onApply={async (data, count) => {
+            markAi('ai');
             await replaceContent(data);
             toggleNotification({
               type: 'success',
@@ -4532,8 +4683,8 @@ const EditorFieldBody = ({
           config={config.ai}
           target={{ uid: target.uid, field: target.field }}
           getData={readForFind}
-          onReplace={replaceContent}
-          onInsertParagraph={insertParagraph}
+          onReplace={replaceWithAi}
+          onInsertParagraph={insertAiParagraph}
           onClose={() => setFieldAiOpen(false)}
           readOnly={readOnly}
           returnFocus={focusToolsMenu}
@@ -4660,11 +4811,22 @@ const EditorFieldBody = ({
       {agentViewOpen ? (
         <AgentPreviewDialog
           t={t}
-          readContent={readExportContent}
+          readContent={readAgentContent}
           post={post}
           target={target}
           field={target.field}
           onClose={closeAgentView}
+        />
+      ) : null}
+      {provenanceOpen ? (
+        <ProvenanceDialog
+          t={t}
+          record={provenanceRecord}
+          label={config && config.provenance ? config.provenance.label : null}
+          locale={target.locale || null}
+          readOnly={readOnly}
+          onApply={applyProvenance}
+          onClose={closeProvenance}
         />
       ) : null}
       {footnoteEdit ? (

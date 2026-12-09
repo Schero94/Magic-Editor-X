@@ -28,6 +28,7 @@ import {
   isPaywallBlock,
 } from '../paywall.mjs';
 import { SPONSORED_TYPE, isSponsoredActive, nowOf } from '../agentic/sponsored.mjs';
+import { renderLabelOf } from '../provenance.mjs';
 
 /**
  * @typedef {object} PreparedBlock
@@ -343,4 +344,18 @@ export const annotateHeadings = (blocks, options = {}) => {
     toc.linkHeadings = enabled;
   }
   return blocks;
+};
+
+/**
+ * Adds the AI provenance label (option `provenance`, 2.30) above or below non-empty output.
+ * @param {string} output - Rendered content.
+ * @param {object} opts - Render options.
+ * @param {(text: string) => string} format - Formats the label line.
+ * @returns {string} Output with the label.
+ */
+export const withLabel = (output, opts, format) => {
+  const label = output ? renderLabelOf(opts && opts.provenance) : null;
+  if (!label) return output;
+  const line = format(label.label);
+  return label.position === 'end' ? `${output}\n\n${line}` : `${line}\n\n${output}`;
 };

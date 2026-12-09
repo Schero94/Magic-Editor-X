@@ -24,6 +24,35 @@
       "type": "string",
       "pattern": "^[A-Za-z0-9_-]{16,32}$",
       "description": "Since 2.4: stable identity of a value inside a repeatable component or dynamic zone (random, URL-safe). Set by the server on save; renderers ignore it. Absent on top-level fields."
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Since 2.30 (only where the site turned on `provenance.enabled`): how AI contributed to the text. `origin` human, ai-assisted or ai-generated; `editoriallyReviewed` and `reviewedAt` (date) when a person reviewed it; `updatedAt` and `updatedBy` (editor, ai or agent) say when and through which path the record last changed. No personal data.",
+      "properties": {
+        "origin": {
+          "type": "string",
+          "enum": ["human", "ai-assisted", "ai-generated"]
+        },
+        "editoriallyReviewed": {
+          "type": "boolean"
+        },
+        "reviewedAt": {
+          "type": "string",
+          "format": "date",
+          "maxLength": 10
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "maxLength": 30
+        },
+        "updatedBy": {
+          "type": "string",
+          "enum": ["editor", "ai", "agent"]
+        }
+      },
+      "required": ["origin", "editoriallyReviewed"],
+      "additionalProperties": false
     }
   },
   "required": ["time", "blocks", "version"],

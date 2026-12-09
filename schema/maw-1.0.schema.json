@@ -837,6 +837,35 @@
           },
           "maxItems": 200
         },
+        "provenance": {
+          "type": "object",
+          "properties": {
+            "origin": {
+              "type": "string",
+              "enum": ["human", "ai-assisted", "ai-generated"]
+            },
+            "editoriallyReviewed": {
+              "type": "boolean"
+            },
+            "reviewedAt": {
+              "type": "string",
+              "maxLength": 10,
+              "format": "date"
+            },
+            "digitalSourceType": {
+              "type": "string",
+              "maxLength": 200,
+              "format": "uri"
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "required": ["origin", "editoriallyReviewed"],
+          "additionalProperties": false,
+          "description": "Magic Editor X extension (2.30): how AI contributed to the text, as the publisher recorded it. `origin` is Magic Editor X vocabulary (human, ai-assisted, ai-generated); `digitalSourceType` is the closest IPTC Digital Source Type term (defined for media; no adopted term set for text exists); `label` is the visible label when the site shows one."
+        },
         "structuredData": {
           "type": "array",
           "items": {

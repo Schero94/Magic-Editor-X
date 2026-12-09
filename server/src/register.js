@@ -19,6 +19,7 @@ const { createPaywallFilterGuard } = require('./utils/paywall-filters');
 const { createComponentChecker } = require('./utils/component-blocks');
 const { isBuiltInBlock } = require('../../shared/sanitize-policy.mjs');
 const { registerMcp } = require('./mcp');
+const { guardProvenance } = require('./utils/provenance');
 const {
   readPositionalEntries,
   rememberedKeysOf,
@@ -307,6 +308,9 @@ module.exports = ({ strapi }) => {
         return entry ? entry.fieldKey : null;
       },
     });
+    // 2.30: a write without the AI provenance record, or with an older one, keeps the stored record
+    // (only while `provenance.enabled`; one draft read per written field path).
+    await guardProvenance(strapi, ctx, items, logger);
     const result = await next();
     await updateRememberedKeys(strapi, ctx, items, stored, logger);
     return result;

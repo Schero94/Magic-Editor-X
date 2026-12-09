@@ -17,6 +17,7 @@ const {
 } = require('../../../shared/resolve-references.mjs');
 const { createLogger } = require('../utils/logger');
 const { teaserValue } = require('../../../shared/paywall.mjs');
+const { provenanceSettings, outputProvenance } = require('../utils/provenance');
 const { createComponentOutput } = require('../utils/component-blocks');
 const { signForOutput } = require('../utils/media-signing');
 const { inlineStrings } = require('../../../shared/quality.mjs');
@@ -607,6 +608,8 @@ module.exports = ({ strapi }) => {
     );
     // 2.5: inline annotations with a `resolve` function (rendered formats only; JSON keeps the stored form).
     const formats = items.map((item) => item.format || format);
+    // 2.30: the AI provenance of each value (label and data), read from the value as stored.
+    const provenance = provenanceSettings(strapi);
     // `blocks` (2.13) keeps annotations as their text, like `json` keeps the stored form.
     const rendered = (value) => value !== 'json' && value !== 'blocks';
     const annotationValues = formats.some(rendered)
@@ -641,6 +644,11 @@ module.exports = ({ strapi }) => {
       // 2.21: Magic Agentic Web options (`?mex=agent`, the `agentic` key of `?mex=digest`); false = field opted out.
       if ((outputFormat === 'digest' || outputFormat === 'agent') && render && render.agentic !== undefined)
         extras.agentic = render.agentic;
+      // 2.30: AI provenance label (HTML, Markdown, text) and data (digest, MAW); JSON and Blocks keep the stored form.
+      if (outputFormat !== 'json' && outputFormat !== 'blocks') {
+        const description = outputProvenance(provenance, items[index].value, locale);
+        if (description) extras.provenance = description;
+      }
       if (annotationValues.size)
         extras.resolveAnnotation = ({ name, attrs }) =>
           annotationValues.get(annotationKey(name, attrs, locale));

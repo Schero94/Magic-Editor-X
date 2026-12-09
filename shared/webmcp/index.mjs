@@ -19,7 +19,8 @@
  * Rules: opt-in and browser only (nothing runs at import; without `document.modelContext` every
  * call returns at once and no polyfill is loaded), outputs bounded (parts of about 1,200
  * characters, lists of 20), the sponsorship disclosure in every answer of a page with paid
- * placements, input checked against each tool's `inputSchema`, tools registered all at once or not
+ * placements (and, 2.30, the publisher's AI provenance where the document has it), input checked
+ * against each tool's `inputSchema`, tools registered all at once or not
  * at all, an `AbortSignal` unregisters them (single-page app navigation), `Permissions-Policy:
  * tools=()` is respected, cross-origin frames see the tools only through `exposedTo`.
  *
@@ -237,6 +238,7 @@ const pageOf = (doc) => {
     }))
     .filter((item) => item.advertiser);
   const sponsoredBlocks = new Set(sponsorships.map((item) => item.blockId).filter(Boolean));
+  const provenance = provenanceOf(doc.provenance);
   const offers = (Array.isArray(doc.offers) ? doc.offers : [])
     .filter(isObject)
     .slice(0, 20)
@@ -301,7 +303,30 @@ const pageOf = (doc) => {
     items,
     known,
     sponsorships,
+    provenance,
   };
+};
+
+/** 2.30: origins of the MAW `provenance` key. */
+const ORIGINS = ['human', 'ai-assisted', 'ai-generated'];
+
+/**
+ * The publisher's AI provenance of the article (MAW `provenance`, 2.30), cleaned, or null.
+ * @param {unknown} value - MAW `provenance`.
+ * @returns {{ origin: string, editoriallyReviewed: boolean, reviewedAt?: string, label?: string }|null} Provenance.
+ */
+const provenanceOf = (value) => {
+  if (!isObject(value) || !ORIGINS.includes(value.origin)) return null;
+  const out = { origin: value.origin, editoriallyReviewed: value.editoriallyReviewed === true };
+  if (
+    out.editoriallyReviewed &&
+    typeof value.reviewedAt === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value.reviewedAt)
+  )
+    out.reviewedAt = value.reviewedAt;
+  const label = line(value.label, 200);
+  if (label) out.label = label;
+  return out;
 };
 
 /**
@@ -460,18 +485,22 @@ export const webMcpArticleTools = (doc, options = {}) => {
 
   // Every answer of a page with paid placements says so (`advertising`); sponsored items are also
   // marked one by one (`sponsored: true`).
-  const disclosure = page.sponsorships.length
-    ? {
-        advertising: {
-          note: labels.sponsoredNote,
-          placements: page.sponsorships.map(({ disclosure: label, advertiser, affiliate }) => ({
-            disclosure: label,
-            advertiser,
-            ...(affiliate ? { affiliate } : {}),
-          })),
-        },
-      }
-    : {};
+  // 2.30: and every answer of an article with recorded AI provenance carries it (`provenance`).
+  const disclosure = {
+    ...(page.sponsorships.length
+      ? {
+          advertising: {
+            note: labels.sponsoredNote,
+            placements: page.sponsorships.map(({ disclosure: label, advertiser, affiliate }) => ({
+              disclosure: label,
+              advertiser,
+              ...(affiliate ? { affiliate } : {}),
+            })),
+          },
+        }
+      : {}),
+    ...(page.provenance ? { provenance: page.provenance } : {}),
+  };
   const head = () => ({ title: page.title, url: page.url, access: page.access });
 
   const tools = [];

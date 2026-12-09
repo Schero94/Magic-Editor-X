@@ -508,6 +508,8 @@ export const generateTypes = (input, options = {}) => {
     '  version: string;',
     '  /** Set by the server inside repeatable components and dynamic zones. */',
     '  fieldKey?: string;',
+    '  /** Since 2.30: how AI contributed (only where the site records it). */',
+    "  provenance?: { origin: 'human' | 'ai-assisted' | 'ai-generated'; editoriallyReviewed: boolean; reviewedAt?: string; updatedAt?: string; updatedBy?: 'editor' | 'ai' | 'agent' };",
     '} | null;',
     '',
     '/** Media Library image chosen in an image field of a custom block. */',

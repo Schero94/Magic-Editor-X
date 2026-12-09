@@ -28,7 +28,7 @@ const OWN_KEYS = new Set([
 
 /**
  * Creates the alternative text controls.
- * @param {{ t: Function, alt?: string, decorative?: boolean, required?: boolean, readOnly?: boolean, onChange: (value: { alt: string, decorative: boolean }) => void, suggest?: Function, getFileId?: () => number|null }} options - Options (`suggest` from `createAltTextSuggester` adds the AI suggestion, 2.3).
+ * @param {{ t: Function, alt?: string, decorative?: boolean, required?: boolean, readOnly?: boolean, onChange: (value: { alt: string, decorative: boolean }) => void, suggest?: Function, getFileId?: () => number|null }} options - Options (`suggest` from `createAltTextSuggester` adds the AI suggestion, 2.3; its optional `onUsed` property runs after a suggestion was used, 2.30).
  * @returns {{ element: HTMLElement, setAlt: (alt: string) => void, read: () => { alt: string, decorative: boolean }, refresh: () => void }} Control.
  */
 export const createAltControl = ({
@@ -104,6 +104,8 @@ export const createAltControl = ({
         text.value = value.slice(0, 500);
         sync();
         onChange(read());
+        // 2.30: the field records that an AI text was used (AI provenance).
+        if (typeof suggest.onUsed === 'function') suggest.onUsed();
       },
     });
     wrapper.insertBefore(suggestion.element, check);

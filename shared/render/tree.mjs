@@ -47,6 +47,7 @@ import {
   DEFAULT_SPONSORED_CTA,
 } from '../agentic/sponsored.mjs';
 import { annotateBlockSources, blockIdOptions } from './source.mjs';
+import { renderLabelOf } from '../provenance.mjs';
 import { tableLayout, isBlankInlineHtml } from '../table.mjs';
 import { groupColumnItems } from '../columns.mjs';
 
@@ -1171,6 +1172,15 @@ export const createTreeBuilder = (value, options, mode = {}) => {
   // Footnotes (2.4): the list follows the content.
   const section = footnotes.section();
   if (section) nodes.push(textNode('\n'), section);
+  // 2.30: the AI provenance label (option `provenance`), above or below the content.
+  const label = nodes.length ? renderLabelOf(base.provenance) : null;
+  if (label) {
+    const node = el('p', { class: 'mex-provenance', 'data-mex-provenance': label.origin }, [
+      textNode(label.label),
+    ]);
+    if (label.position === 'end') nodes.push(textNode('\n'), node);
+    else nodes.unshift(node, textNode('\n'));
+  }
   return { nodes, renderBlocks, helpers };
 };
 

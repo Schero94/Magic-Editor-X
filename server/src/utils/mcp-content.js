@@ -46,6 +46,8 @@ const { resolveFieldPreset, PRESET_NAMES } = require('../../../shared/presets.mj
 const { describePreset } = require('../../../shared/preset-schema.mjs');
 const { renderMarkdown, renderDigest } = require('../../../shared/render/index.mjs');
 const { renderMath } = require('../../../shared/math/index.mjs');
+const { markAiChange } = require('../../../shared/provenance.mjs');
+const { provenanceSettings } = require('./provenance');
 const {
   MAX_SUGGESTIONS_PER_REQUEST,
   MAX_SUGGESTION_NOTE_LENGTH,
@@ -1078,12 +1080,18 @@ const createContentHandlers = ({ strapi, runner, logger = { warn: () => {} } }) 
         if (args.revision !== revisionOf(value)) throw new ToolError('REVISION_MISMATCH');
         const { edits, notes } = await convertEdits(args.edits, attribute);
         const applied = applyEdits(value ? value.blocks : [], edits, { newId: newBlockId });
+        // 2.30: an agent's change makes the field at least AI-assisted and resets a review (while
+        // `provenance.enabled`); otherwise a stored record is kept as it is.
+        const provenance = provenanceSettings(strapi).enabled
+          ? markAiChange(value && value.provenance, { by: 'agent' }).record
+          : (value && value.provenance) || null;
         const next = {
           time: Date.now(),
           blocks: applied.blocks,
           version: (value && value.version) || '2.31.7',
           // Entries of repeatable components and dynamic zones keep their identity.
           ...(checked.positional && isValidFieldKey(checked.fieldKey) ? { fieldKey: checked.fieldKey } : {}),
+          ...(provenance ? { provenance } : {}),
         };
         // The save path's checks (normalise, content policy, JSON Schema, preset) on the whole value.
         const check = await runner.run(

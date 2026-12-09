@@ -18,6 +18,16 @@ export { renderDigest } from '../agentic/digest.mjs';
 export { renderAgentic } from '../agentic/document.mjs';
 export { escapeHtml, inlineToHtml, inlineToText } from './inline.mjs';
 export { DEFAULT_EMBED_HOSTS } from './common.mjs';
+// 2.30: AI provenance of a value (the `provenance` render option and the digest/MAW key).
+export {
+  describeProvenance,
+  provenanceOfValue,
+  provenanceLabel,
+  cleanProvenance,
+  PROVENANCE_ORIGINS,
+  DEFAULT_PROVENANCE_LABELS,
+  DIGITAL_SOURCE_TYPES,
+} from '../provenance.mjs';
 export { enhanceCodeBlocks, copyText } from './dom.mjs';
 export { isBlockId, isFieldPath, strapiSourceValue } from './source.mjs';
 // 2.13: Strapi Blocks JSON for @strapi/blocks-react-renderer (same converter as `?mex=blocks`).

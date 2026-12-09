@@ -20,7 +20,7 @@
  */
 
 import { isPlainObject } from '../editor-data.mjs';
-import { prepareBlocks, annotateHeadings } from '../render/common.mjs';
+import { prepareBlocks, annotateHeadings, withLabel } from '../render/common.mjs';
 import { renderText } from '../render/text.mjs';
 import { buildDigest } from '../render/digest.mjs';
 import { PAYWALL_TYPE } from '../paywall.mjs';
@@ -171,7 +171,7 @@ const flatten = (b, depth = 0) => {
 };
 
 /** Render options that must not reach the per-block text renderer (cuts, teasers, synced lookups). */
-const BLOCK_TEXT_DROP = ['paywall', 'teaser', 'synced', 'agentic'];
+const BLOCK_TEXT_DROP = ['paywall', 'teaser', 'synced', 'agentic', 'provenance'];
 
 /**
  * Builds the MAW 1.0 document of a stored (or `?mex=json`) value.
@@ -274,8 +274,11 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
   // 2.23: a sponsored link is never the document's primary action.
   const primary = actions.find((action) => action.sponsored !== true) || null;
   const lockedText = teaser ? [labels.premium, offerSummary(offers[0]) || labels.premiumRead].join(' ') : '';
+  // 2.30: the visible AI label (when the site shows one) is placed in the preview text as in the article.
   const fallback = {
-    text: teaser ? [preview.text, lockedText].filter(Boolean).join('\n\n') : digest.text,
+    text: teaser
+      ? withLabel([preview.text, lockedText].filter(Boolean).join('\n\n'), base, (text) => text)
+      : digest.text,
     markdown: digest.markdown,
     ...(primary ? { actionLabel: primary.label, actionUrl: primary.url } : {}),
   };
@@ -318,6 +321,8 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     offers: dedupe(offers, (offer) => offer.id || JSON.stringify(offer)),
     actions: actionsOn ? dedupe(actions, (action) => `${action.type} ${action.url}`) : [],
     sponsorships,
+    // 2.30: how AI contributed (MAW extension, Magic Editor X vocabulary plus the IPTC term).
+    ...(digest.provenance ? { provenance: digest.provenance } : {}),
     structuredData: structuredDataOf(identity, digest, blockNodes, isPremium, teaser ? offers : []),
     fallback,
     stats: {

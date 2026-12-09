@@ -1,5 +1,32 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+AI provenance and labelling (2.30): editors can record per field how AI contributed to a text (written by people, AI-assisted, AI-generated) and whether it was editorially reviewed, under More tools > **AI labelling**. Accepted AI and agent (MCP) changes mark the field AI-assisted and reset a review on their own, and nothing automatic ever lowers the mark. If the site turns it on, the HTML, Markdown and text outputs show a configurable label (for example "Mit KI erstellt, redaktionell geprüft"), and the digest and the MAW document carry the record with the IPTC Digital Source Type term and schema.org `digitalSourceType`. This is a mechanism for your own decisions under Article 50 of the EU AI Act, not legal advice; the [guide](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-provenance.md) lists the sources.
+
+### Action
+
+AI provenance (2.30): nothing changes until you set `provenance.enabled`; every output stays byte-identical, and values without a record are not touched. To use it, set `provenance: { enabled: true }` in `config/plugins.js` and restart; editors then see More tools > **AI labelling**. To show a label to readers, add `label: { enabled: true, text: { ... } }` with your wording per locale. If you render values yourself, pass `describeProvenance(provenanceOfValue(value), { label: true, locale })` as the `provenance` render option. See [AI provenance and labelling](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-provenance.md).
+
+### Added
+
+- AI provenance per field (2.30): value key `provenance: { origin, editoriallyReviewed, reviewedAt?, updatedAt?, updatedBy? }` (`human`, `ai-assisted`, `ai-generated`; `updatedBy` is `editor`, `ai` or `agent`, never a name), kept by the save path, the sanitiser, the paywall teaser and the JSON Schema. Config `provenance.enabled` and `provenance.label` (`enabled`, `position: 'start' | 'end'`, `text` per case as a string or per locale), both off by default; `GET /magic-editor-x/config` reports them.
+- More tools > **AI labelling** (Review group, shown while `provenance.enabled` is on): the state in the menu ("AI-assisted, not reviewed"), one dialog with the origin, **Editorially reviewed** (saved with today's date), a warning before lowering the label, and a preview of the label readers see. In English, German, French, Spanish and Portuguese.
+- Automatic marks: an accepted result of inline AI, AI for blocks, AI for this field (replace or insert), AI alternative text, an accepted AI review or agent suggestion, and `mex_edit_field` make the field at least AI-assisted and reset its review, with a notice to the editor.
+- Outputs while the label is on: `<p class="mex-provenance" data-mex-provenance="…">` first (or last) in `?mex=html`, a `*label*` line in Markdown and a line in text, and so in the digest, the MAW `fallback`, the teaser fallback and the WebMCP parts. While `provenance.enabled` is on, `?mex=digest` and `?mex=agent` carry `provenance` (origin, review, date, the IPTC term and the label) and the article's schema.org node `digitalSourceType`; the WebMCP answers carry the same object. Agent preview shows them for unsaved content.
+- `magic-editor-x/render`: `describeProvenance`, `provenanceOfValue`, `provenanceLabel`, `cleanProvenance`, `PROVENANCE_ORIGINS`, `DEFAULT_PROVENANCE_LABELS`, `DIGITAL_SOURCE_TYPES`, the `provenance` render option and the types `MagicEditorXProvenance`, `MagicEditorXProvenanceDescription` and `MagicEditorXProvenanceInfo`. The MAW 1.0 schema describes the optional `provenance` key as a Magic Editor X extension.
+- Guide [AI provenance and labelling](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-provenance.md): what Article 50(4) and (5), the Commission's Guidelines (C(2026) 7702) and the Code of Practice say about published text, the IPTC and schema.org terms and their limits for text, configuration, outputs and your own front end. Not legal advice.
+
+### Security
+
+- AI provenance (2.30) is never lowered without an editor's explicit choice: on save, a write without the record or with an older one (an API client, or a second browser tab with an old copy) keeps the stored record, and every decision is stamped later than the record it starts from, so a time ahead of the clock cannot block later decisions; if the stored record cannot be read, the write goes through unchanged and a warning is logged. The record holds no personal data, and label texts are plain text (at most 200 characters, escaped in every output).
+
+### Tests
+
+- `tests/provenance.test.mjs` (2.30): the record and its rules (raise, review reset, explicit choice, save guard with newer and older records), labels per locale and fallback, every renderer (position, escaping, empty values), digest and MAW against the published schema, the paywall teaser, config validation, the save middleware (top-level and positional fields, off, create, failed read), WebMCP, and the Content API formats on and off. `tests/golden-outputs.test.mjs`: a stored record changes no output without the option. `tests/agentic-editor.test.mjs`: the Agent preview with a record. `tests/mcp-host/content-tools.test.mjs` (real Strapi): an agent edit through `mex_edit_field` marks the field, and later saves without the record or with an older one keep it. `tests/admin/provenance.test.jsx`: the dialog, the hook, More tools > AI labelling handing the record to the form, More tools > Agent preview sending the stored record with the content, an accepted AI translation marking the field, and nothing while off.
+
 # [2.29.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.28.0...v2.29.0) (2026-12-09)
 
 ### What's in this release

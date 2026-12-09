@@ -18,6 +18,7 @@ import { activeBlock } from './blocks/active.mjs';
 import { isMarkedBuiltIn } from './built-in-marker.mjs';
 import { columnsTextFields } from './columns.mjs';
 import { isValidFieldKey } from './field-identity.mjs';
+import { cleanProvenance } from './provenance.mjs';
 
 export const EDITOR_DATA_LIMITS = Object.freeze({
   maxBlocks: 5000,
@@ -205,10 +206,11 @@ const unwrapValue = (value) => {
  * - Drops blocks without a valid type, gives blocks without an id a deterministic id,
  *   de-duplicates ids and removes prototype-polluting keys.
  * - Never truncates: a value above the limits throws, so nothing is silently lost.
- * - Keeps a valid `fieldKey` (2.4, identity of a positional field); other top-level keys are dropped.
+ * - Keeps a valid `fieldKey` (2.4, identity of a positional field) and a cleaned `provenance`
+ *   record (2.30, shared/provenance.mjs); other top-level keys are dropped.
  *
  * @param {unknown} value - Stored or submitted value.
- * @returns {{ time: number, blocks: Array<{id: string, type: string, data: object, tunes?: object}>, version: string, fieldKey?: string } | null}
+ * @returns {{ time: number, blocks: Array<{id: string, type: string, data: object, tunes?: object}>, version: string, fieldKey?: string, provenance?: object } | null}
  *   The normalised value, or null for an empty/absent value.
  * @throws {EditorDataError} When the value is too large, too deep or not editor content.
  */
@@ -249,6 +251,9 @@ export const normalizeEditorData = (value) => {
   const result = { time, blocks, version };
   // 2.4: identity of a field inside a repeatable component or dynamic zone (shared/field-identity.mjs).
   if (isValidFieldKey(clean.fieldKey)) result.fieldKey = clean.fieldKey;
+  // 2.30: how AI contributed to the text (origin, editorial review); unknown keys are dropped.
+  const provenance = cleanProvenance(clean.provenance);
+  if (provenance) result.provenance = provenance;
   const size = byteLength(JSON.stringify(result));
   if (size > EDITOR_DATA_LIMITS.maxBytes) {
     throw new EditorDataError('Editor content exceeds the size limit', 'TOO_LARGE');
