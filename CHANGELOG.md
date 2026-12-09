@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.22.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.21.0...v2.22.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 Paywall offers: a teaser can now say how to read on, for example "Monthly pass: EUR 4.99 per month (incl. tax)" with a Subscribe link. You describe offers once in `paywall.offers`; HTML, Markdown, text, the digest, Schema.org and the Magic Agentic Web document all show the same offer, with prices in integer minor units and nothing invented.
 
-### Action
+### Do I need to do anything?
 
 Nothing unless you want offers. To add one, list it in `paywall.offers` in `config/plugins.js` and pick it per break block (`data.offer`) or per field (option `paywallOffer`); see docs/guides/agentic-commerce.md. Offers are links: keep granting access only through `paywall.roles`, `paywall.apiTokens` or `paywall.isEntitled`, from a server-side, verified source.
+
+### Features
+
+* **paywall:** offers in teasers, Schema.org and the MAW document ([#83](https://github.com/Schero94/Magic-Editor-X/issues/83)) ([0fc123a](https://github.com/Schero94/Magic-Editor-X/commit/0fc123ae3600441ca166e00c2d4b94d073139811))
 
 ### Added
 
