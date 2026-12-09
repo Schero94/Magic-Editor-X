@@ -7,7 +7,8 @@
  * exist only when the caller opted in with `rawHtml: 'allow'` and a
  * `sanitizeRaw` function. Works with React 18 and 19, on the server
  * (`renderToString`, `renderToStaticMarkup`, streaming) and in the browser.
- * `MagicEditorXContent` uses no hooks; only the code copy block does.
+ * `MagicEditorXContent` uses no hooks; only the code copy block and the
+ * opt-in WebMCP registration (2.28, `webmcp` prop or `useWebMcpTools`) do.
  */
 
 import * as ReactNamespace from 'react';
@@ -183,6 +184,79 @@ function renderNodes(nodes, ctx) {
 }
 
 /**
+ * Registers WebMCP tools through `magic-editor-x/webmcp`, which is loaded only when the browser has
+ * `document.modelContext`: without WebMCP the module is never fetched (the package build keeps it a
+ * separate import, so bundlers can split it off).
+ * @param {object} options - Options of `registerWebMcpTools`, with `signal`.
+ * @returns {Promise<import('../../types/webmcp').WebMcpRegistration>} Result.
+ */
+const registerLazily = async (options) => {
+  const root = options.root || globalThis.document;
+  if (!root || !root.modelContext) return { status: 'unsupported', tools: [] };
+  let webmcp;
+  try {
+    webmcp = await import('../webmcp/index.mjs');
+  } catch {
+    return { status: 'failed', tools: [], error: 'LoadError' };
+  }
+  return webmcp.registerWebMcpTools(options);
+};
+
+/**
+ * Key of the WebMCP options without the document: the registration is renewed when it changes.
+ * @param {object} options - Options of `registerWebMcpTools`.
+ * @returns {string} JSON of the plain options ('' when they cannot be serialised).
+ */
+const webMcpKey = (options) => {
+  const { document: _document, signal: _signal, root: _root, ...rest } = options;
+  try {
+    return JSON.stringify(rest);
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Registers the WebMCP tools of an article page (2.28) while the calling component is mounted:
+ * `read-article`, `list-offers`, `list-links` and `show-link` (see `magic-editor-x/webmcp`).
+ * Browser only: the effect never runs on the server, and without `document.modelContext` nothing
+ * happens. The tools are unregistered on unmount and renewed when `options.document` (compared by
+ * identity: keep it in state or memoise it) or another option changes. Use it in a client
+ * component; React Server Components have no effects.
+ * @param {(import('../../types/webmcp').WebMcpToolOptions & { document: unknown })|null|undefined} options -
+ *   Options of `registerWebMcpTools`; nothing is registered without `document`.
+ * @returns {import('../../types/webmcp').WebMcpRegistration|null} Result of the last registration, null before.
+ */
+export const useWebMcpTools = (options) => {
+  const [result, setResult] = React.useState(null);
+  const doc = options && options.document ? options.document : null;
+  const key = doc ? webMcpKey(options) : '';
+  React.useEffect(() => {
+    if (!doc) return undefined;
+    const controller = new AbortController();
+    let live = true;
+    registerLazily({ ...JSON.parse(key || '{}'), document: doc, signal: controller.signal }).then((value) => {
+      if (live) setResult(value);
+    });
+    return () => {
+      live = false;
+      controller.abort();
+    };
+  }, [doc, key]);
+  return result;
+};
+
+/**
+ * Renders nothing; registers the WebMCP tools of `MagicEditorXContent`'s `webmcp` prop.
+ * @param {{ options: object }} props - Props.
+ * @returns {null} Nothing.
+ */
+const WebMcpTools = ({ options }) => {
+  useWebMcpTools(options);
+  return null;
+};
+
+/**
  * Renders stored Magic Editor X content as React elements.
  *
  * `components[type]` replaces the output of one block type. It receives
@@ -198,9 +272,12 @@ function renderNodes(nodes, ctx) {
  * @param {unknown} props.value - Stored field value (object, JSON string, 1.x shapes); null renders nothing.
  * @param {import('../../types/render').RenderOptions} [props.options] - Render options.
  * @param {Record<string, import('react').ComponentType<any>>} [props.components] - Per-type overrides.
+ * @param {object} [props.webmcp] - 2.28, opt-in: `{ document, ...options }` registers the WebMCP
+ *   tools of the page in the browser (`useWebMcpTools`); `document` is the MAW document of the
+ *   value as this reader got it. Ignored in React Server Components.
  * @returns {import('react').ReactElement} Fragment with the content.
  */
-export const MagicEditorXContent = ({ value, options, components }) => {
+export const MagicEditorXContent = ({ value, options, components, webmcp }) => {
   const builder = createTreeBuilder(value, options);
   /** @type {{ components: unknown, helpers: object }} */
   const ctx = { components, helpers: {} };
@@ -210,7 +287,11 @@ export const MagicEditorXContent = ({ value, options, components }) => {
     inline: (html) => renderNodes(builder.helpers.inlineNodes(html), ctx),
     renderBlocks: (blocks) => renderNodes(builder.renderBlocks(blocks), ctx),
   };
-  return React.createElement(React.Fragment, null, ...renderNodes(builder.nodes, ctx));
+  const children = renderNodes(builder.nodes, ctx);
+  // React Server Components have no effects: the tools need a client component.
+  if (webmcp && webmcp.document && typeof React.useEffect === 'function')
+    children.push(React.createElement(WebMcpTools, { key: 'mex-webmcp', options: webmcp }));
+  return React.createElement(React.Fragment, null, ...children);
 };
 
 /**

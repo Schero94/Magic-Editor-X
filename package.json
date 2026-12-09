@@ -85,6 +85,12 @@
       "require": "./dist/agentic/index.js",
       "default": "./dist/agentic/index.js"
     },
+    "./webmcp": {
+      "source": "./shared/webmcp/index.mjs",
+      "import": "./dist/webmcp/index.mjs",
+      "require": "./dist/webmcp/index.js",
+      "default": "./dist/webmcp/index.js"
+    },
     "./schema": "./schema/magic-editor-x.schema.json",
     "./types": "./types/index.d.ts",
     "./schema/maw": "./schema/maw-1.0.schema.json"
@@ -125,6 +131,7 @@
     "test:core-blocks": "node --test --test-concurrency=1 tests/core-blocks.test.mjs tests/core-blocks-settings.test.mjs \"tests/core-blocks-host/*.test.mjs\"",
     "test:mcp-host": "node --test --test-concurrency=1 \"tests/mcp-host/*.test.mjs\"",
     "test:paywall-host": "node --test --test-concurrency=1 \"tests/paywall-host/*.test.mjs\"",
+    "test:webmcp-browser": "node --test --test-concurrency=1 \"tests/webmcp-browser/*.test.mjs\"",
     "prepack": "npm run build",
     "docs:llms": "node scripts/build-llms-full.mjs",
     "schema": "node scripts/build-schema.mjs",
@@ -178,6 +185,7 @@
     "@strapi/sdk-plugin": "^6.1.1",
     "@strapi/strapi": "^5.63.0",
     "@strapi/utils": "^5.63.0",
+    "@w3c/webmcp-polyfill": "^0.2.1",
     "better-sqlite3": "^13.0.3",
     "esbuild": "^0.28.2",
     "eslint": "^10.14.0",
@@ -194,7 +202,8 @@
     "react-router-dom": "^6.30.6",
     "semantic-release": "^25.0.9",
     "styled-components": "^6.6.0",
-    "vue": "^3.5.45"
+    "vue": "^3.5.45",
+    "webmcp-types": "^0.2.1"
   },
   "peerDependencies": {
     "@strapi/design-system": "^2.2.0",

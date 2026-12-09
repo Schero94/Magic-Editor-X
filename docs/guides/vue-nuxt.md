@@ -59,4 +59,8 @@ Text is rendered as Vue text. `innerHTML` is used only for raw HTML blocks when 
 
 With `code.copyButton` each code block gets a `<button type="button">` and a polite `role="status"` region; a click copies the code with `navigator.clipboard.writeText` (secure contexts only). Nothing touches the DOM during server rendering.
 
+## WebMCP tools (2.28, opt-in)
+
+`:webmcp="{ document: agentic }"` registers the WebMCP tools of the article (`read-article`, `list-offers`, `list-links`, `show-link`) after mount and unregisters them before unmount, so an agent in the reader's browser can read the page through them. `agentic` is the MAW document of the same value as this reader got it (the digest's `agentic` key). Nothing happens during server-side rendering. `useWebMcpTools(() => ({ document: agentic.value }))` does the same in your own `setup()` and returns a ref with the registration result. `magic-editor-x/webmcp` is loaded only in browsers with `document.modelContext`. Options, status and security: [WebMCP in the agentic web guide](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#webmcp-in-browser-agents).
+
 CSS for line numbers and the class list are in the [Astro guide](astro.md#3-styling).

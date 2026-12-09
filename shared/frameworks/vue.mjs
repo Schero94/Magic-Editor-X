@@ -5,10 +5,11 @@
  * (no SFC compile step). Text children are escaped by Vue; `innerHTML` is
  * used only for raw nodes, which exist only when the caller opted in with
  * `rawHtml: 'allow'` and a `sanitizeRaw` function. SSR safe (Nuxt,
- * `vue/server-renderer`): nothing touches the DOM outside click handlers.
+ * `vue/server-renderer`): nothing touches the DOM outside click handlers and
+ * the opt-in WebMCP registration (2.28), which runs only after mount.
  */
 
-import { h, defineComponent, ref } from 'vue';
+import { h, defineComponent, ref, shallowRef, watch, toValue, onMounted, onBeforeUnmount } from 'vue';
 import { createTreeBuilder } from '../render/tree.mjs';
 import { VOID_TAGS, safeStyle } from '../render/nodes.mjs';
 import { copyText } from '../render/dom.mjs';
@@ -101,6 +102,84 @@ function renderNodes(nodes, ctx) {
 }
 
 /**
+ * Registers WebMCP tools through `magic-editor-x/webmcp`, which is loaded only when the browser has
+ * `document.modelContext`: without WebMCP the module is never fetched (the package build keeps it a
+ * separate import, so bundlers can split it off).
+ * @param {object} options - Options of `registerWebMcpTools`, with `signal`.
+ * @returns {Promise<import('../../types/webmcp').WebMcpRegistration>} Result.
+ */
+const registerLazily = async (options) => {
+  const root = options.root || globalThis.document;
+  if (!root || !root.modelContext) return { status: 'unsupported', tools: [] };
+  let webmcp;
+  try {
+    webmcp = await import('../webmcp/index.mjs');
+  } catch {
+    return { status: 'failed', tools: [], error: 'LoadError' };
+  }
+  return webmcp.registerWebMcpTools(options);
+};
+
+/**
+ * Key of the WebMCP options without the document: the registration is renewed when it changes.
+ * @param {object|null|undefined} options - Options of `registerWebMcpTools`.
+ * @returns {string} JSON of the plain options ('' without options or when they cannot be serialised).
+ */
+const webMcpKey = (options) => {
+  if (!options || typeof options !== 'object') return '';
+  const { document: _document, signal: _signal, root: _root, ...rest } = options;
+  try {
+    return JSON.stringify(rest);
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * Registers the WebMCP tools of an article page (2.28) while the calling component is mounted:
+ * `read-article`, `list-offers`, `list-links` and `show-link` (see `magic-editor-x/webmcp`).
+ * Browser only: nothing happens during server-side rendering or without `document.modelContext`.
+ * The tools are unregistered before unmount and renewed when `document` (by identity) or another
+ * option changes. Call it in `setup()`.
+ * @param {object|import('vue').Ref<object>|(() => object)|null|undefined} options - Options of
+ *   `registerWebMcpTools` (a plain object, a ref or a getter); nothing is registered without
+ *   `document`, the MAW document of the value as this reader got it.
+ * @returns {import('vue').ShallowRef<import('../../types/webmcp').WebMcpRegistration|null>} Result of the last registration.
+ */
+export const useWebMcpTools = (options) => {
+  const result = shallowRef(null);
+  let controller = null;
+  const stop = () => {
+    if (controller) controller.abort();
+    controller = null;
+  };
+  const start = () => {
+    stop();
+    const current = toValue(options);
+    if (!current || !current.document) return;
+    const own = new AbortController();
+    controller = own;
+    registerLazily({ ...current, signal: own.signal }).then((value) => {
+      if (controller === own) result.value = value;
+    });
+  };
+  watch([() => toValue(options)?.document, () => webMcpKey(toValue(options))], start);
+  onMounted(start);
+  onBeforeUnmount(stop);
+  return result;
+};
+
+/** Renders nothing; registers the WebMCP tools of `MagicEditorXContent`'s `webmcp` prop. */
+const WebMcpTools = defineComponent({
+  name: 'MagicEditorXWebMcp',
+  props: { options: { type: Object, required: true } },
+  setup(props) {
+    useWebMcpTools(() => props.options);
+    return () => null;
+  },
+});
+
+/**
  * Renders stored Magic Editor X content.
  *
  * Per-type overrides: a scoped slot `block-<type>` (receives `{ block,
@@ -119,6 +198,11 @@ export const MagicEditorXContent = defineComponent({
     options: { type: Object, default: undefined },
     /** Map of block type to component. */
     components: { type: Object, default: undefined },
+    /**
+     * 2.28, opt-in: `{ document, ...options }` registers the WebMCP tools of the page in the
+     * browser (`useWebMcpTools`); `document` is the MAW document of the value as this reader got it.
+     */
+    webmcp: { type: Object, default: undefined },
   },
   setup(props, { slots }) {
     return () => {
@@ -130,7 +214,10 @@ export const MagicEditorXContent = defineComponent({
         inline: (html) => renderNodes(builder.helpers.inlineNodes(html), ctx),
         renderBlocks: (blocks) => renderNodes(builder.renderBlocks(blocks), ctx),
       };
-      return renderNodes(builder.nodes, ctx);
+      const children = renderNodes(builder.nodes, ctx);
+      if (props.webmcp && props.webmcp.document)
+        children.push(h(WebMcpTools, { key: 'mex-webmcp', options: props.webmcp }));
+      return children;
     };
   },
 });

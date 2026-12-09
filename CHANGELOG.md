@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+New opt-in browser module `magic-editor-x/webmcp` for [WebMCP](https://webmachinelearning.github.io/webmcp/), the W3C Community Group draft that lets a page offer tools to an AI agent running in the reader's browser. It turns the MAW document of the open article into tools: `read-article` (Markdown or text in bounded parts; a paywalled article gives its free preview), `list-offers`, `list-links` (paid links marked) and `show-link` (scrolls to a link and focuses it; it never navigates, submits or buys), plus `search-articles` and `list-sections` on your own public endpoints. Every answer of a page with paid placements carries the sponsorship disclosure. The React and Vue components get an opt-in `webmcp` prop and a `useWebMcpTools` hook/composable, and the reference front end registers the tools. WebMCP is a draft with origin trials in Chrome (149+) and Edge (150+), support in ChatGPT Desktop and Brave Leo (1.102.2, expected 2027-01-05), and none in Firefox or Safari (checked 2026-12-09).
+
+### Action
+
+Nothing is required: nothing changes until you call `registerWebMcpTools` or set the `webmcp` prop, and without `document.modelContext` neither does anything or loads anything. To offer the tools, pass the MAW document of the article as this reader got it (the digest's `agentic` key or `?mex=agent`, fetched with the reader's access) and see [WebMCP (in-browser agents)](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#webmcp-in-browser-agents). TypeScript users with `skipLibCheck: false` no longer get errors from the agentic and render declarations.
+
+### Added
+
+- `magic-editor-x/webmcp` (2.28, browser-only, no dependencies): `registerWebMcpTools({ document, signal, exposedTo, prefix, titles, labels, partSize, format, tools, untrustedContent })`, `registerSiteTools({ search, sections, hosts, ... })`, the definitions without registering (`webMcpArticleTools`, `webMcpSiteTools`), `webMcpAvailability`, `readAgenticDocument` (a document embedded as `<script type="application/json">`), `splitParts`, `checkToolInput`, `WEBMCP_TOOLS`, `WEBMCP_SPEC`, `DEFAULT_WEBMCP_TITLES`, `DEFAULT_WEBMCP_LABELS`. Results are `{ status: registered | unsupported | not-allowed | aborted | invalid | failed, tools }`; nothing throws. Types in `types/webmcp.d.ts`.
+- React and Vue: `MagicEditorXContent` takes `webmcp` (`{ document, ...options }`), and `useWebMcpTools(options)` registers in your own component; both unregister on unmount, register again when the document or an option changes and do nothing on the server. The module is loaded with a dynamic import only in browsers with WebMCP, and the package build keeps that import separate so bundlers can split it off.
+- Reference front end (`examples/agentic-site`): with the `webmcp` option every page registers the site tools and article pages the article tools from the embedded MAW document; new public routes `/search.json`, `/sections.json` and `/sections/<id>`, and a `section` per fixture article.
+- Guide section [WebMCP (in-browser agents)](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#webmcp-in-browser-agents) with the status of browsers and agents, how it differs from crawling and MAW, the tools, options and security; React and Vue/Nuxt guides.
+- `npm run test:webmcp-browser` and the CI job `webmcp-browser`.
+
+### Fixed
+
+- The declarations next to the bundles (`dist/<entry>/index.d.ts`) resolve every relative import: `import('./index.js')` in the agentic types and the second `import('./blocks.js')` in the render types pointed at files that do not exist there, which `tsc` reported with `skipLibCheck: false`. `verify:runtime` now checks every declaration file.
+
+### Security
+
+- The article tools answer only from the MAW document the page rendered for the reader and never request article content, so they cannot return more than the page shows; a paywalled article answers with its preview, its offers and a note.
+- No tool buys, books, submits, signs in or navigates (`consequentialHint` is never set; the draft has no user-confirmation API yet, so the reader's click is the confirmation). `show-link` accepts only URLs that `list-links` or `list-offers` returned and only focuses the link.
+- Inputs are checked against each tool's `inputSchema` (unknown keys, types, lengths, ranges) before anything runs; answers are bounded (parts of about 1,200 characters, lists of 20, cleaned texts and `http(s)` URLs without credentials) and problems come back as `{ error: { code, message } }`.
+- Every answer of a page with paid placements carries `advertising: { note, placements }`, and paid links and search results carry `sponsored: true`.
+- `Permissions-Policy: tools=()` turns the tools off (`not-allowed`); a cross-origin frame's tools reach the embedding page only when the frame lists that origin in `exposedTo` (https, or http on a local host; anything else is refused).
+- Site tools call only same-origin endpoints with `GET`, without cookies, refusing redirects, within 5 seconds and 256 KB, JSON only; result links must be on the site or in `hosts`. The browser never gets a Strapi admin URL or a token.
+- `@w3c/webmcp-polyfill` and `webmcp-types` are devDependencies for the tests only; the package ships and loads no polyfill.
+
+### Tests
+
+- `tests/webmcp.test.mjs` (jsdom with the official `@w3c/webmcp-polyfill` 0.2.1): registration, `getTools()`, `executeTool()`, unregistering by `AbortSignal`, all-or-nothing batches when a name is taken, aborted signals, invalid `exposedTo`, documents and prefixes, Permissions Policy, tool names and description budgets, output bounds and parts, the paywall preview, the disclosure, `show-link` focus without navigation, the site tools' fetch rules, React (server output unchanged, mount and unmount) and Vue (nothing during SSR, mount and unmount), and `tsc` with `skipLibCheck: false` against `webmcp-types` (`WebMCP.ModelContextTool`).
+- `tests/webmcp-browser/webmcp-browser.test.mjs`: the reference front end in headless Chromium 159.0.8154.6 (Playwright 1.65.1) with `--enable-features=WebMCP`, called through `document.modelContext.getTools()` and `executeTool()`: tools and annotations, article and paywall preview, disclosure, `show-link` without navigation, site search and sections, unregistering by signal, `Permissions-Policy: tools=()`, and a cross-origin frame with and without `exposedTo`. Skipped with the reason when the browser has no `document.modelContext`.
+- `tests/agentic-site.test.mjs`: the demo's WebMCP routes, and no change without the option. `tests/release.test.mjs`: the `./webmcp` export and the devDependency-only polyfill and types.
+
 # [2.27.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.26.0...v2.27.0) (2026-12-09)
 
 ### What's in this release

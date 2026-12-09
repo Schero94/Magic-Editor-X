@@ -1,5 +1,5 @@
 import { builtinModules } from 'node:module';
-import { readFile, writeFile } from 'node:fs/promises';
+import { readFile, writeFile, readdir, rm } from 'node:fs/promises';
 import { build } from 'esbuild';
 
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -75,6 +75,23 @@ const agenticOptions = { ...renderOptions, entryPoints: ['shared/agentic/index.m
 await build({ ...agenticOptions, format: 'esm', outfile: 'dist/agentic/index.mjs' });
 await build({ ...agenticOptions, format: 'cjs', outfile: 'dist/agentic/index.js' });
 
+// WebMCP helper (`magic-editor-x/webmcp`, 2.28): browser only, one self-contained file.
+const webmcpOptions = { ...renderOptions, entryPoints: ['shared/webmcp/index.mjs'] };
+await build({ ...webmcpOptions, format: 'esm', outfile: 'dist/webmcp/index.mjs' });
+await build({ ...webmcpOptions, format: 'cjs', outfile: 'dist/webmcp/index.js' });
+
+// The React and Vue components load `magic-editor-x/webmcp` with a dynamic import only when the
+// browser has WebMCP: it stays a separate import there, so it costs nothing for everyone else.
+const webmcpExternal = {
+  name: 'webmcp-external',
+  setup(builder) {
+    builder.onResolve({ filter: /^\.\.\/webmcp\/index\.mjs$/ }, () => ({
+      path: 'magic-editor-x/webmcp',
+      external: true,
+    }));
+  },
+};
+
 // Math helper (`magic-editor-x/math`, 2.4): Temml stays external (a dependency of the package),
 // the shared policy limit is bundled.
 const mathOptions = { ...renderOptions, entryPoints: ['shared/math/index.mjs'], external: ['temml'] };
@@ -87,19 +104,36 @@ for (const [name, external] of [
   ['react', ['react']],
   ['vue', ['vue']],
 ]) {
-  const frameworkOptions = { ...renderOptions, entryPoints: [`shared/frameworks/${name}.mjs`], external };
+  const frameworkOptions = {
+    ...renderOptions,
+    entryPoints: [`shared/frameworks/${name}.mjs`],
+    external,
+    plugins: [webmcpExternal],
+  };
   await build({ ...frameworkOptions, format: 'esm', outfile: `dist/${name}/index.mjs` });
   await build({ ...frameworkOptions, format: 'cjs', outfile: `dist/${name}/index.js` });
+  // strapi-plugin build split the dynamic import into chunks that these bundles do not use.
+  for (const file of await readdir(new URL(`../dist/${name}/`, import.meta.url)))
+    if (!file.startsWith('index.')) await rm(new URL(`../dist/${name}/${file}`, import.meta.url));
 }
 
 // TypeScript finds these next to the resolved file (`index.d.ts` for require, `index.d.mts` for import).
-for (const name of ['render', 'react', 'vue', 'blocks', 'math', 'agentic']) {
+// Every relative import of the declarations points at its place in dist (2.28: all of them, not
+// only the first; `import('./index.js')` of the agentic types and the second `./blocks.js` of the
+// render types used to stay unresolved).
+const typeTargets = {
+  index: '../../types/index.js',
+  render: '../render/index.js',
+  blocks: '../blocks/index.js',
+  agentic: '../agentic/index.js',
+  webmcp: '../webmcp/index.js',
+};
+for (const name of ['render', 'react', 'vue', 'blocks', 'math', 'agentic', 'webmcp']) {
   const types = await readFile(new URL(`../types/${name}.d.ts`, import.meta.url), 'utf8');
-  const shimmed = types
-    .replace("from './index.js'", "from '../../types/index.js'")
-    .replace("from './render.js'", "from '../render/index.js'")
-    .replace("import('./blocks.js')", "import('../blocks/index.js')")
-    .replace(/import\('\.\/agentic\.js'\)/g, "import('../agentic/index.js')");
+  const shimmed = types.replace(
+    /(from |import\()'\.\/(index|render|blocks|agentic|webmcp)\.js'/g,
+    (_, lead, target) => `${lead}'${typeTargets[target]}'`
+  );
   await writeFile(new URL(`../dist/${name}/index.d.ts`, import.meta.url), shimmed);
   await writeFile(new URL(`../dist/${name}/index.d.mts`, import.meta.url), shimmed);
 }

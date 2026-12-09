@@ -182,4 +182,17 @@ test('the package ships only build output, the data contract and the top-level d
   assert.doesNotMatch(read('scripts/build-server-bundle.mjs'), /renderOptions = \{[^}]*external/);
   assert.equal(pkg.exports['./schema'], './schema/magic-editor-x.schema.json');
   assert.equal(pkg.exports['./types'], './types/index.d.ts');
+  // 2.28 WebMCP: a browser module of its own; the polyfill and the types are for the tests only.
+  assert.deepEqual(pkg.exports['./webmcp'], {
+    source: './shared/webmcp/index.mjs',
+    import: './dist/webmcp/index.mjs',
+    require: './dist/webmcp/index.js',
+    default: './dist/webmcp/index.js',
+  });
+  assert.ok(read('types/webmcp.d.ts').includes('registerWebMcpTools'));
+  for (const name of ['@w3c/webmcp-polyfill', 'webmcp-types']) {
+    assert.ok(pkg.devDependencies[name], `${name} is a devDependency`);
+    assert.equal((pkg.dependencies || {})[name], undefined, `${name} is never shipped`);
+    assert.equal((pkg.peerDependencies || {})[name], undefined);
+  }
 });
