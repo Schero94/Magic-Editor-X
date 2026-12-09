@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.30.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.29.0...v2.30.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 AI provenance and labelling (2.30): editors can record per field how AI contributed to a text (written by people, AI-assisted, AI-generated) and whether it was editorially reviewed, under More tools > **AI labelling**. Accepted AI and agent (MCP) changes mark the field AI-assisted and reset a review on their own, and nothing automatic ever lowers the mark. If the site turns it on, the HTML, Markdown and text outputs show a configurable label (for example "Mit KI erstellt, redaktionell geprüft"), and the digest and the MAW document carry the record with the IPTC Digital Source Type term and schema.org `digitalSourceType`. This is a mechanism for your own decisions under Article 50 of the EU AI Act, not legal advice; the [guide](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-provenance.md) lists the sources.
 
-### Action
+### Do I need to do anything?
 
 AI provenance (2.30): nothing changes until you set `provenance.enabled`; every output stays byte-identical, and values without a record are not touched. To use it, set `provenance: { enabled: true }` in `config/plugins.js` and restart; editors then see More tools > **AI labelling**. To show a label to readers, add `label: { enabled: true, text: { ... } }` with your wording per locale. If you render values yourself, pass `describeProvenance(provenanceOfValue(value), { label: true, locale })` as the `provenance` render option. See [AI provenance and labelling](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/ai-provenance.md).
+
+### Features
+
+* **provenance:** record and label AI involvement per field ([#92](https://github.com/Schero94/Magic-Editor-X/issues/92)) ([436faaf](https://github.com/Schero94/Magic-Editor-X/commit/436faaf5eb3acd572edcb1f9d7eeb62f38c15cce))
 
 ### Added
 
