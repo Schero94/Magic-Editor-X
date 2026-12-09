@@ -22,6 +22,10 @@ Nothing is required. The page needs "Read settings" (`plugin::magic-editor-x.set
 - Admin routes `GET /magic-editor-x/agentic/offers` and `POST /magic-editor-x/agentic/preview` (both `access`), and `GET /magic-editor-x/config` reports `agentic: { enabled, offers }` (the number of offers).
 - Admin route `GET /magic-editor-x/agentic/status` (`settings.read`, strict empty query): the state of every agentic feature with the same normalisation the features use at runtime, the problems per feature and counts of the editor fields that use the paywall or opt out of agent output.
 
+### Fixed
+
+- The Sponsored block's disclosure badge in the editor (2.23) is readable in the light theme: its text was 4.03:1 on the badge background and is 11:1 now (WCAG AA needs 4.5:1).
+
 ### Security
 
 - The agent preview renders only the value the editor sends, after a Content Manager read check on the document and field (read or create on the type for an entry that is not saved yet); it never asks `isEntitled`, resolves no link to another entry or file, and reads only plain text, slug and date form values. The offer list returns id, title and state, never prices, URLs or terms.
@@ -31,6 +35,7 @@ Nothing is required. The page needs "Read settings" (`plugin::magic-editor-x.set
 
 - `tests/agentic-editor.test.mjs`: both routes and their RBAC action, the offer list without prices or URLs, the preview's paywall cut with an `isEntitled` hook that would let everyone in, no reference lookups, the MAW output only while enabled and not for fields that opted out, the Content Manager checks (saved and new entries, plugin types, fields that are not editor fields), the strict and bounded body, and the `agentic` key of `GET /config`. `tests/admin/agentic-editor.test.jsx` in React StrictMode with the real Editor.js: the break's offer select (states, unknown id, failed load, read-only), the agent hints (labels for every choice, the default stores nothing, buttons, registration only while enabled, presets keep the tune), the Content-Type Builder inputs (one offer request, server defaults), and Agent preview (one request, every tab, hidden when not useful, Try again).
 - `tests/agentic-status.test.mjs`: the route and its RBAC action, the defaults, every problem code, a working setup, no secrets in the answer, the strict query. `tests/agentic-admin-logic.test.mjs`: feature states, snippets, the analytics series. `tests/admin/agentic-page.test.jsx` in React StrictMode: the overview, the Analytics tab with only `analytics.read`, the analytics empty state, the robots.txt helper with inline validation, and no access without either permission.
+- Browser acceptance of both parts on the packed plugin (every screen at eight widths from 1440 to 320 px, light and dark, five languages; error states, keyboard, a restricted role): `docs/acceptance/2026-12-09-v2.26-agentic-admin.md`.
 
 # [2.25.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.24.0...v2.25.0) (2026-12-09)
 
