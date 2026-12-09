@@ -12,13 +12,26 @@ Read this first:
 
 ## How agents find your content
 
-Magic Editor X does not index, crawl or submit anything. There is no Magic Editor X search index, vector database, registry or ping service, and no AI provider is notified when you publish. Agents find your content the same way people do, through the open web:
+Magic Editor X does not index or crawl anything. There is no Magic Editor X search index, vector database or registry, and no AI provider is notified when you publish. The only notification it can send is [IndexNow](#indexnow-optional) (2.25, off by default), which tells participating search engines that a page changed. Agents find your content the same way people do, through the open web:
 
 1. **Search finds the page.** Web-enabled assistants (ChatGPT search, Claude web search, Perplexity, Gemini and others) look up a search index, run by a search engine or by the provider's own crawler, and get your page's URL back. Whether and how quickly that happens depends on ordinary search engine indexing: the page must be public, linked, allowed in `robots.txt` and listed in your sitemap. No crawler, no search result, no agent visit.
 2. **The agent reads the page it found.** This is where Magic Editor X helps: server-rendered HTML with the full facts, Schema.org JSON-LD, the paywall teaser and its offer, and, on request, Markdown, plain text or the MAW document of the same content (`Accept` negotiation, `Link` headers, `rel="alternate"` links).
 3. **Optional site-wide hints.** `sitemap.xml` helps search engines index pages sooner. `llms.txt` is read by some tools and ignored by others. `/.well-known/mex-agentic.json` and the feeds are an experimental Magic Editor X convention that no assistant is known to look for.
 
 In short: search engines decide whether an agent finds a page; Magic Editor X decides how well the agent understands it once it is there. To check step 1, search for the page in a normal search engine and look at its crawl reports (for example Google Search Console or Bing Webmaster Tools). Setup for steps 2 and 3: [Discovery on your public site](#discovery-on-your-public-site).
+
+### Checklist
+
+None of these steps makes an assistant cite you; together they remove the usual reasons it cannot. Real assistants have not been tested against this setup yet (see [Provider compatibility](#provider-compatibility)).
+
+1. **Public, server-rendered HTML.** `curl -s https://www.example.com/articles/my-post | grep 'A sentence from the article'` must find the text without JavaScript. A page that renders its content only in the browser is empty for most crawlers.
+2. **`robots.txt` lets search agents in.** `buildRobotsTxt({ search: 'allow', training: 'disallow' })` keeps AI search and user-requested fetches allowed and opts out of training crawlers; see [robots.txt](#robotstxt-search-agents-and-training-crawlers).
+3. **A sitemap with `lastmod`.** `buildSitemap(entries.map((e) => ({ url, lastModified: e.updatedAt })))`, listed in `robots.txt` (`sitemaps` option) and submitted in Google Search Console and Bing Webmaster Tools.
+4. **IndexNow, if you want it.** `agentic.indexNow` notifies Bing, Yandex and the other IndexNow engines on publish, for content types the Public role can read; Google is not among them. See [IndexNow](#indexnow-optional).
+5. **One canonical URL.** `alternateLinks({ canonicalUrl })` on the page; `api.noindex: true` when your Content API is reachable from the internet, so the API copy is not indexed instead of the page. See [API representations](#api-representations-noindex-and-the-canonical-page).
+6. **Article JSON-LD with headline, author and dates.** `jsonLdScript(digest.agentic.structuredData)`: the server fills `headline`, `datePublished`, `dateModified` and the publisher from the entry ([Read it](#read-it)); add the author with the identity input, `renderAgentic(value, { document: { authors: [{ name, url }] } })`, or in your own JSON-LD.
+7. **Heading anchors.** `?mex=html&mexHeadingIds=true`, so an assistant can link a section (`/articles/my-post#mex-h-<blockId>`); see [Section links](#section-links-heading-anchors).
+8. **Measure.** Turn on `agentic.analytics` and count crawler page views from your front end with `reportCrawlerVisit` ([Counting crawler visits](#counting-crawler-visits-on-a-server-rendered-site)). Counts are indicative: a `User-Agent` can be faked.
 
 ## Priorities
 
@@ -199,15 +212,17 @@ The result is checked: `text` is required, only `title`, `description`, `url`, `
 
 Strapi is your API, not your public site. The helpers below run in your front end. They use only plain strings and the standard Fetch API, so they fit Next.js, Nuxt, Astro, edge functions and any Node server. They never fetch, redirect or change `robots.txt`.
 
-| Helper                                                    | Purpose                                                                                                                                                    |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `negotiateRepresentation(accept)`                         | `html`, `markdown` or `agent` from the `Accept` header (q weights; wildcards only ever select HTML).                                                       |
-| `alternateLinks({ canonicalUrl, markdownUrl, agentUrl })` | `<link rel="canonical">`/`rel="alternate"` elements and the equivalent HTTP `Link` header (RFC 8288).                                                      |
-| `jsonLdScript(nodes)`, `serializeJsonLd`                  | A JSON-LD script element with `<`, `>`, `&`, U+2028 and U+2029 escaped.                                                                                    |
-| `buildLlmsTxt({ title, summary, sections })`              | An [llms.txt](https://llmstxt.org/) index with escaped Markdown and checked URLs.                                                                          |
-| `buildSitemap(entries)`                                   | A sitemap with `hreflang` alternates.                                                                                                                      |
-| `agenticHeaders({ representation, gated })`               | `Content-Type`, `Vary` (`Accept`; plus `Authorization, Cookie` when gated), `Cache-Control` (`private, no-cache` when gated) and `X-Content-Type-Options`. |
-| `buildManifest({ site, ... })`                            | The experimental site manifest for `/.well-known/mex-agentic.json` (see below).                                                                            |
+| Helper                                                     | Purpose                                                                                                                                                    |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `negotiateRepresentation(accept)`                          | `html`, `markdown` or `agent` from the `Accept` header (q weights; wildcards only ever select HTML).                                                       |
+| `alternateLinks({ canonicalUrl, markdownUrl, agentUrl })`  | `<link rel="canonical">`/`rel="alternate"` elements and the equivalent HTTP `Link` header (RFC 8288).                                                      |
+| `jsonLdScript(nodes)`, `serializeJsonLd`                   | A JSON-LD script element with `<`, `>`, `&`, U+2028 and U+2029 escaped.                                                                                    |
+| `buildLlmsTxt({ title, summary, sections })`               | An [llms.txt](https://llmstxt.org/) index with escaped Markdown and checked URLs.                                                                          |
+| `buildSitemap(entries)`                                    | A sitemap with `hreflang` alternates.                                                                                                                      |
+| `agenticHeaders({ representation, gated })`                | `Content-Type`, `Vary` (`Accept`; plus `Authorization, Cookie` when gated), `Cache-Control` (`private, no-cache` when gated) and `X-Content-Type-Options`. |
+| `buildManifest({ site, ... })`                             | The experimental site manifest for `/.well-known/mex-agentic.json` (see below).                                                                            |
+| `buildRobotsTxt({ search, training, disallow, sitemaps })` | 2.25: a `robots.txt` that separates AI search agents from AI training crawlers (see [robots.txt](#robotstxt-search-agents-and-training-crawlers)).         |
+| `reportCrawlerVisit({ userAgent, strapiUrl, token })`      | 2.25: counts a page view by a known crawler in Strapi's analytics (see [Counting crawler visits](#counting-crawler-visits-on-a-server-rendered-site)).     |
 
 ### Framework-independent server
 
@@ -368,9 +383,73 @@ const manifest = buildManifest({
 
 `/.well-known/mex-agentic.json` is an **experimental Magic Editor X convention**, not a registered well-known URI. Assistants are not known to look for it, and the same is true for custom `rel="alternate"` JSON links; `llms.txt` and Markdown alternates are followed by some tools and ignored by others. Use them as cheap additions, never instead of good HTML.
 
-### Crawler policy
+### Section links (heading anchors)
 
-`robots.txt`, your CDN and your firewall decide which crawlers may fetch what. Magic Editor X never changes them. Never grant content or access because of a `User-Agent` string: it is trivial to fake.
+2.25: `?mex=html&mexHeadingIds=true` (GraphQL: `bodyRendered(format: HTML, headingIds: true)`; in code: `renderHtml(value, { headingIds: true })`) gives every heading `id="mex-h-<blockId>"`, the anchor the table of contents block and the digest outline (`outline[].anchor`) use. The id is the block id, so it stays the same when the heading text changes, the block moves or the page is translated, and an assistant can link a section (`/articles/my-post#mex-h-h1`). Without the parameter nothing changes: ids are written only when the value has a table of contents. `mexHeadingIds=false` turns them off also then; other formats ignore the parameter; any other value answers 400.
+
+### API representations: noindex and the canonical page
+
+Your site's page is the page that should be found, linked and cited; `?mex=html` and the other Content API outputs are copies of its content for your front end. When your Content API is reachable from the internet, a search engine that finds such a URL may index it next to (or instead of) your page.
+
+- 2.25: `api.noindex: true` adds `X-Robots-Tag: noindex` to every successful `?mex=` response (html, markdown, text, json, blocks, digest, agent). The stored JSON without `?mex` and every error response stay as they were. It is **off by default**, so existing responses do not change; turn it on for a public Content API.
+- Do not block `/api/` in `robots.txt` for this: a crawler that may not fetch a URL never sees its `X-Robots-Tag`, and Google documents that such a URL "can still appear in search results" ([Block Search indexing with noindex](https://developers.google.com/search/docs/crawling-indexing/block-indexing), checked 2026-12-09).
+- On the page, name the canonical URL with `alternateLinks({ canonicalUrl, markdownUrl, agentUrl })`: the `<link rel="canonical">` element and the `Link` header. Send the same `Link` header (`alternateLinks(...).header`) from your own Markdown and MAW URLs, so they point back at the page.
+
+### robots.txt: search agents and training crawlers
+
+`robots.txt`, your CDN and your firewall decide which crawlers may fetch what. Magic Editor X never changes them, and robots.txt is a request that crawlers follow voluntarily, not access control. Never grant content or access because of a `User-Agent` string: it is trivial to fake.
+
+2.25: `buildRobotsTxt` writes a file with one group for AI search agents, one for AI training and dataset crawlers, and `User-agent: *` for everything else (search engines included). Your `disallow` paths are repeated in every group: a crawler follows only the group that names it (RFC 9309), so without the repetition naming an agent would open those paths to it. `Sitemap:` lines come last.
+
+```js
+import { buildRobotsTxt } from 'magic-editor-x/agentic';
+
+const robots = buildRobotsTxt({
+  search: 'allow', // AI search results and pages people ask assistants for
+  training: 'disallow', // AI training and open datasets
+  disallow: ['/preview/', '/account/'],
+  sitemaps: ['/sitemap.xml'],
+  baseUrl: 'https://www.example.com',
+});
+```
+
+Serve it as `/robots.txt` with `Content-Type: text/plain`: write it to `public/robots.txt` in a build step (Next.js, Astro), or answer it from a route, for example Nuxt `server/routes/robots.txt.get.js`:
+
+```js
+import { buildRobotsTxt } from 'magic-editor-x/agentic';
+
+export default defineEventHandler((event) => {
+  setResponseHeader(event, 'content-type', 'text/plain; charset=utf-8');
+  return buildRobotsTxt({
+    search: 'allow',
+    training: 'disallow',
+    sitemaps: ['/sitemap.xml'],
+    baseUrl: 'https://www.example.com',
+  });
+});
+```
+
+The agents (`ROBOTS_AGENTS`, checked against each operator's documentation on 2026-12-09, `ROBOTS_AGENTS_CHECKED`):
+
+| Group    | Token               | Operator     | What the operator documents                                                                                                                                                                                      |
+| -------- | ------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| search   | `OAI-SearchBot`     | OpenAI       | Finds pages for ChatGPT search results ([OpenAI crawlers](https://developers.openai.com/api/docs/bots)).                                                                                                         |
+| search   | `ChatGPT-User`      | OpenAI       | Fetches pages a ChatGPT user asks for; OpenAI says robots.txt rules "may not apply" to these user-initiated requests.                                                                                            |
+| search   | `Claude-SearchBot`  | Anthropic    | Improves Claude's search results ([Anthropic crawlers](https://support.claude.com/en/articles/8896518)).                                                                                                         |
+| search   | `Claude-User`       | Anthropic    | Fetches pages for a Claude user's question.                                                                                                                                                                      |
+| search   | `PerplexityBot`     | Perplexity   | Finds pages for Perplexity search results; Perplexity says it is not used to crawl content for AI foundation models ([Perplexity crawlers](https://docs.perplexity.ai/guides/bots)).                             |
+| search   | `Perplexity-User`   | Perplexity   | Fetches pages a Perplexity user asks for; Perplexity says it "generally ignores robots.txt rules".                                                                                                               |
+| training | `GPTBot`            | OpenAI       | Crawls content that may be used to train OpenAI's foundation models; OpenAI says each of its settings is independent of the others.                                                                              |
+| training | `ClaudeBot`         | Anthropic    | Crawls content that may be used to train Anthropic's models.                                                                                                                                                     |
+| training | `Google-Extended`   | Google       | A robots.txt token without a crawler of its own: Gemini training and grounding; it "doesn't impact a site's inclusion in Google Search" ([Google](https://developers.google.com/crawling/docs/google-extended)). |
+| training | `Applebot-Extended` | Apple        | A token without a crawler of its own: training of Apple's foundation models; pages can still appear in Apple's search results ([Apple](https://support.apple.com/en-us/119829)).                                 |
+| training | `CCBot`             | Common Crawl | Builds an open web archive that anyone can download and analyse ([Common Crawl](https://commoncrawl.org/ccbot)).                                                                                                 |
+
+Read this before you rely on it:
+
+- Operators rename, add and retire agents. Check the sources above when you deploy, and update the plugin to get a newer list.
+- Search engines themselves (Googlebot, bingbot, Applebot) are not named: they serve people and assistants alike and follow the `*` group. Closing `search` does not keep a page out of a search engine's index that an assistant may also use.
+- robots.txt applies to future fetches; whether content collected earlier is deleted is up to each operator. Crawlers that are not listed, or that ignore the file, are not affected.
 
 ## Feeds, manifest and analytics
 
@@ -408,14 +487,15 @@ module.exports = ({ env }) => ({
 });
 ```
 
-| Route                                                    | Answer                                                                                                                                                 |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET /api/magic-editor-x/agentic/manifest`               | The site manifest (`buildManifest`), with the feed URLs when the feeds are on.                                                                         |
-| `GET /api/magic-editor-x/agentic/feeds/offers?page=1`    | `offerFeed`: the available `paywall.offers` as MAW offers.                                                                                             |
-| `GET /api/magic-editor-x/agentic/feeds/sponsored?page=1` | `sponsoredFeed`: active `sponsoredContent` blocks, each with `source { contentType, id, locale, url, field }`.                                         |
-| `POST /api/magic-editor-x/agentic/events`                | Click beacon (analytics): `{ "type": "offer_click", "offer": "<id>" }` or `{ "type": "sponsored_click", "campaign": "<campaignId>" }`; 204.            |
-| `POST /api/magic-editor-x/agentic/conversions`           | Server-side report (analytics, API token only): `{ "type": "conversion" \| "payment_completed", "offer"?: "<id>", "campaign"?: "<campaignId>" }`; 204. |
-| `GET /magic-editor-x/agentic/analytics?days=30`          | Admin route, RBAC `plugin::magic-editor-x.analytics.read`: daily counters, totals, crawlers, per-offer and per-campaign clicks and conversions.        |
+| Route                                                    | Answer                                                                                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/magic-editor-x/agentic/manifest`               | The site manifest (`buildManifest`), with the feed URLs when the feeds are on.                                                                                  |
+| `GET /api/magic-editor-x/agentic/feeds/offers?page=1`    | `offerFeed`: the available `paywall.offers` as MAW offers.                                                                                                      |
+| `GET /api/magic-editor-x/agentic/feeds/sponsored?page=1` | `sponsoredFeed`: active `sponsoredContent` blocks, each with `source { contentType, id, locale, url, field }`.                                                  |
+| `POST /api/magic-editor-x/agentic/events`                | Click beacon (analytics): `{ "type": "offer_click", "offer": "<id>" }` or `{ "type": "sponsored_click", "campaign": "<campaignId>" }`; 204.                     |
+| `POST /api/magic-editor-x/agentic/conversions`           | Server-side report (analytics, API token only): `{ "type": "conversion" \| "payment_completed", "offer"?: "<id>", "campaign"?: "<campaignId>" }`; 204.          |
+| `POST /api/magic-editor-x/agentic/visits`                | 2.25: crawler page view reported by your front end (analytics, API token only): `{ "crawler": "<known crawler name>" }`; 204.                                   |
+| `GET /magic-editor-x/agentic/analytics?days=30`          | Admin route, RBAC `plugin::magic-editor-x.analytics.read`: daily counters, totals, crawlers, crawler visits, per-offer and per-campaign clicks and conversions. |
 
 A switch that is off answers 404. Feeds are paginated (`page`, 1 to 1000; `page: { number, size, total, pages }` in the answer) and validate against the MAW schema (`validateAgentic(feed, 'feed')`).
 
@@ -484,6 +564,7 @@ Analytics keeps **aggregate counters only**: one number per UTC day and kind, ke
 | `agent_request`, `markdown_request`                                | A Content API read with `?mex=agent` / `?mex=markdown` answers 200.                                                                                                                                                                                                    |
 | `manifest_request`, `offer_feed_request`, `sponsored_feed_request` | The manifest or a feed answers (200 or 304).                                                                                                                                                                                                                           |
 | `crawler_request` (by crawler name)                                | Any of the above, or a Content API read of an `api::` type, comes from a known crawler (`KNOWN_CRAWLERS` in `magic-editor-x/agentic`, matched in the `User-Agent`). The list is used only for counting, never to allow or block anyone, and a user agent can be faked. |
+| `crawler_visit` (by crawler name)                                  | 2.25: your **front end** reports a page view of your site by a known crawler (`reportCrawlerVisit`, API token only; see below).                                                                                                                                        |
 | `offer_click`, `sponsored_click`                                   | Your site reports a click (beacon or click route). Only known offers and active campaigns get a per-id count.                                                                                                                                                          |
 | `conversion`, `payment_completed`                                  | Your **server** reports it with an API token (for example from your payment provider's webhook).                                                                                                                                                                       |
 
@@ -523,11 +604,115 @@ Use a custom API token with only the action `plugin::magic-editor-x.agentic.conv
 
 The demo site ([`examples/agentic-site`](../../examples/agentic-site/README.md)) has an offer, a sponsored item, a calculator, a booking button, both feeds and click routes.
 
+### Counting crawler visits on a server-rendered site
+
+2.25. With Next.js, Nuxt, Astro or any server-rendered site, crawlers read your **front end**; Strapi only sees the front end's own requests, so `crawler_request` stays near zero even when assistants read every page. Count those page views in the front end instead:
+
+1. Your front end classifies the request's `User-Agent` itself (`crawlerOf`, the same `KNOWN_CRAWLERS` list).
+2. Only for a known crawler, `reportCrawlerVisit` posts `{ "crawler": "<short name>" }` to `POST /api/magic-editor-x/agentic/visits`. People's page views send nothing.
+3. Strapi adds one to the daily counter `crawler_visit:<name>`. The `User-Agent`, the IP address, the page URL and cookies never leave your front end; `GET /magic-editor-x/agentic/analytics` lists the result as `crawlerVisits`.
+
+The route takes only Content API tokens: a custom token with the single action `plugin::magic-editor-x.agentic.visit` (Settings > API Tokens > Magic-editor-x), or a full-access token. Anonymous callers, users-permissions users and other tokens are refused, so nobody can write to the counters through a request header alone. Keep the token on the server (never in a `NEXT_PUBLIC_` or other client-side variable). `reportCrawlerVisit` never throws and never retries (time limit 2 seconds by default); a failed report is simply not counted.
+
+Next.js 16 (`proxy.js` at the project root; in older versions the same code works in `middleware.js` with `export function middleware`):
+
+```js
+// proxy.js
+import { reportCrawlerVisit } from 'magic-editor-x/agentic';
+
+export function proxy(request, event) {
+  // Runs after the response is sent; the page never waits for it.
+  event.waitUntil(
+    reportCrawlerVisit({
+      userAgent: request.headers.get('user-agent'),
+      strapiUrl: process.env.STRAPI_URL,
+      token: process.env.STRAPI_VISIT_TOKEN,
+    })
+  );
+}
+
+export const config = { matcher: ['/articles/:path*'] };
+```
+
+Nuxt (Nitro server middleware):
+
+```js
+// server/middleware/crawler-visits.js
+import { reportCrawlerVisit } from 'magic-editor-x/agentic';
+
+export default defineEventHandler((event) => {
+  if (!getRequestURL(event).pathname.startsWith('/articles/')) return;
+  const { strapiUrl, strapiVisitToken } = useRuntimeConfig(event);
+  event.waitUntil(
+    reportCrawlerVisit({
+      userAgent: getRequestHeader(event, 'user-agent'),
+      strapiUrl,
+      token: strapiVisitToken,
+    })
+  );
+});
+```
+
+Limit the matcher to your content pages (not assets). Each matched request of a known crawler is one POST to Strapi; on a site with heavy crawler traffic, count from your CDN or server logs instead. The counts are **indicative only**: anyone can send a crawler's `User-Agent`, and real crawlers can use others. Never use them to decide access, and do not read them as citations or answers in an assistant.
+
+## IndexNow (optional)
+
+2.25, **off by default**. [IndexNow](https://www.indexnow.org) is an open protocol to tell search engines that a URL was added, changed or removed. When `agentic.indexNow` is on, publishing, unpublishing or deleting an entry with a Magic Editor X field sends its public page URL to one IndexNow endpoint, **only for content types the Public role can read** (users-permissions, `find`). This is the only outgoing request of the agentic layer.
+
+```js
+// config/plugins.js
+module.exports = ({ env }) => ({
+  'magic-editor-x': {
+    config: {
+      links: { urlPattern: '/articles/{slug}' }, // the public page of an entry
+      agentic: {
+        enabled: true,
+        publicUrl: 'https://www.example.com', // https only
+        indexNow: {
+          enabled: true,
+          key: env('INDEXNOW_KEY'), // 8-128 characters a-z, A-Z, 0-9, -
+          // keyLocation: 'https://www.example.com/keys/indexnow.txt', // optional, same host
+          // endpoint: 'https://api.indexnow.org/indexnow', // default; one of the indexnow.org endpoints
+          // contentTypes: ['api::article.article'], // narrows further; default: every type the Public role can read
+          // timeoutMs: 5000,
+        },
+      },
+    },
+  },
+});
+```
+
+**The key file.** Your public site must serve the key, as a UTF-8 text file whose content is the key, at `https://www.example.com/<key>.txt` (or at `keyLocation`). The engines fetch it to check that the submission comes from the site's owner; without it they answer 403. Strapi does not serve it, because it is not your public site:
+
+- Next.js, Nuxt, Astro: a file `public/<key>.txt` that contains the key.
+- nginx: `location = /<key>.txt { default_type text/plain; return 200 '<key>'; }`.
+
+With `keyLocation` in a subdirectory, only URLs below that directory may be submitted (the plugin leaves the others out); indexnow.org recommends the site root.
+
+**Which content types.** Only types the users-permissions **Public role can read** (`find` granted in Settings > Users & Permissions plugin > Roles > Public), the same rule as the sponsored feed, and only `api::` types with a Magic Editor X field. Without users-permissions nothing is sent. `contentTypes` narrows that set and never widens it: a type in `contentTypes` that the Public role cannot read is not sent. With a site-wide `links.urlPattern`, an internal type would otherwise give away its slugs (often titles) to the search engines. The answer is kept for 30 seconds and dropped at once when a Public role permission changes through Strapi (other Strapi processes notice within those 30 seconds); it is checked when a change is collected and again before the request, and a lookup that fails sends nothing.
+
+**What is sent, and when.**
+
+- Publish, unpublish and delete (Draft & Publish), and create, update and delete without Draft & Publish; `create` and `update` with `status: 'published'` too. A changed slug sends the old and the new URL (the IndexNow FAQ asks for redirected and 404 or 410 URLs as well). Drafts, `discardDraft`, content types without a Magic Editor X field or without Public `find`, and writes around the Document Service (`db.query`, raw SQL) send nothing.
+- The URL is the entry's page: `links.urlPattern` (else `paywall.continueUrl`) made absolute with `agentic.publicUrl`. Only `https:` URLs of that host are sent; nothing from content or requests ever chooses a host.
+- One JSON POST (`{ host, key, keyLocation?, urlList }`) to the configured endpoint, which must be one of the endpoints listed on indexnow.org; any other value fails the config check at startup. Redirects are not followed. URLs are collected for 2 seconds and sent together (at most 10,000), one request at a time, with a time limit (`timeoutMs`). Strapi's `server.proxy.fetch` or `server.proxy.global` applies.
+- Publishing never waits for the request and never fails because of it. A failed or refused request (400, 403 key not found, 422 URL not of the host, 429) is logged with its status and the number of URLs, never the key or a URL, and is **not retried**. After 429 nothing is sent until the endpoint's `Retry-After` (1 minute to 24 hours, default 10 minutes) has passed. On shutdown the waiting URLs are sent once.
+- Each Strapi process sends the changes it made itself.
+
+If something is missing, Strapi logs `IndexNow is on but not ready (<problem>)` at startup and sends nothing: `agentic_off` (`agentic.enabled`), `public_url` (missing or not https), `key`, `key_location` (not https, another host, or with a query), `endpoint`, `url_pattern` (neither `links.urlPattern` nor `paywall.continueUrl`).
+
+**What it does and does not do** (indexnow.org documentation and FAQ, checked 2026-12-09):
+
+- The FAQ lists Amazon, Bing, Naver, Seznam.cz, Yandex and Yep as participants, and submitted URLs are shared with all of them, so one endpoint is enough; indexnow.org's engine list also names the Internet Archive. **Google is not on either list**; for Google, keep your sitemap up to date.
+- A submission says only that a URL changed. "Submitting a URL does not guarantee immediate indexing": the engine decides whether to crawl it, and a 200 "only indicates that the search engine has received your URL".
+- No AI assistant is notified. Whether an assistant ever finds the page still depends on the search index it uses and on its own crawler.
+
 ## Security
 
 - **Authorization before serialization.** MAW is built from the value after the paywall; callers without access get the locked document of the teaser (preview blocks, the offer, the continue link) and nothing after the break. Admin routes, the Content Manager and MCP are unchanged.
 - **Treat content as untrusted.** Texts come from the shared content policy (inline HTML parsed by the strict inline parser, then reduced to text); no HTML from content is in MAW.
-- **URLs:** absolute `https:` only (`http:` for local hosts with `allowHttpLocalhost`), no credentials, no control characters or backslashes, at most 2048 characters, optional host allowlist. Relative links are resolved with `agentic.publicUrl` or left out. There is no redirect endpoint (no open redirect) and the layer never fetches a URL (no SSRF surface).
+- **URLs:** absolute `https:` only (`http:` for local hosts with `allowHttpLocalhost`), no credentials, no control characters or backslashes, at most 2048 characters, optional host allowlist. Relative links are resolved with `agentic.publicUrl` or left out. There is no redirect endpoint (no open redirect), and the layer never fetches a URL from content or a request (no SSRF surface); its only outgoing request is the optional IndexNow POST to a fixed endpoint list (2.25).
+- **Counting routes (2.25):** crawler visits are accepted only with a Content API token, only as a known crawler's short name; nothing about the visitor is sent or stored.
 - **No hidden instructions.** MAW, the manifest and the helpers never contain prompts, instructions to AI systems, hidden text or executable code; presentation values are hints.
 - **Escaping:** `jsonLdScript` escapes `<`, `>`, `&`, U+2028/U+2029; `buildLlmsTxt` escapes Markdown; `alternateLinks` escapes attributes and refuses header injection; `buildSitemap` escapes XML.
 - **Caches:** responses with gated content carry `Vary: Authorization, Cookie` and `Cache-Control: private, no-cache` (Strapi does this; `agenticHeaders({ gated: true })` does it in your front end).
@@ -568,7 +753,8 @@ Structured data never describes something that is not visible on the page. Valid
 - English fallback labels by default (`options.labels` in `renderAgentic`); prices in fallbacks are locale-neutral (`EUR 4.99`).
 - Component blocks and raw HTML are left out (the site renders them).
 - 2.24 feeds: the sponsored feed reads the default locale and top-level fields only (not components or dynamic zones) and scans at most `scanLimit` entries per type; rate limits and caches are per Strapi process.
+- 2.25: crawler counts depend on a `User-Agent` that clients choose; they are indicative only. IndexNow covers only content types the Public role can read (a front end that reads internal types with an API token gets no IndexNow for them) and reaches the participating engines only (not Google) and guarantees neither crawling nor indexing; a submission that fails is not repeated. The robots.txt agent list is a snapshot of the operators' documentation (`ROBOTS_AGENTS_CHECKED`).
 
 ## Migration
 
-Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else.
+Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else. 2.25: `api.noindex`, `agentic.indexNow` and `mexHeadingIds` are off unless you set them; the visits route answers 404 while analytics is off, and `buildRobotsTxt` and `reportCrawlerVisit` run only where you call them.

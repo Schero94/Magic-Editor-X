@@ -9,7 +9,8 @@ const { agenticEnabled } = require('./utils/agentic-config');
  *
  * For every Magic Editor X attribute `body` of a content type or component
  * that is in the GraphQL schema, the type gets:
- * - `bodyRendered(format: MagicEditorXFormat = HTML): String` (HTML, TEXT, MARKDOWN),
+ * - `bodyRendered(format: MagicEditorXFormat = HTML, headingIds: Boolean): String` (HTML, TEXT,
+ *   MARKDOWN; 2.25 `headingIds` as `?mex=html&mexHeadingIds=`, HTML only),
  * - `bodyResolved: JSON` (the stored document with resolved references),
  * - 2.16: `bodyDigest: JSON` (the agent-ready digest, the `?mex=digest` output),
  * - 2.13: `bodyBlocks(extensions: Boolean = false): JSON` (Strapi Blocks JSON, the `?mex=blocks`
@@ -334,7 +335,7 @@ const registerGraphql = (strapi) => {
         `extend type ${typeName} {\n${list
           .map(
             (field) =>
-              `  ${field.rendered}(format: ${ENUM} = HTML): String\n  ${field.resolved}: JSON` +
+              `  ${field.rendered}(format: ${ENUM} = HTML, headingIds: Boolean): String\n  ${field.resolved}: JSON` +
               (field.blocks ? `\n  ${field.blocks}(extensions: Boolean = false): JSON` : '') +
               (field.digest ? `\n  ${field.digest}: JSON` : '') +
               (field.agent ? `\n  ${field.agent}: JSON` : '')
@@ -374,8 +375,17 @@ const registerGraphql = (strapi) => {
             });
         };
         resolvers[typeName][field.rendered] = {
-          resolve: (parent, args, context) =>
-            run(parent, FORMAT_VALUES[args && args.format] || 'html', context),
+          resolve: (parent, args, context) => {
+            const format = FORMAT_VALUES[args && args.format] || 'html';
+            // 2.25: heading anchors on (`true`) or off (`false`); omitted keeps the default.
+            const headingIds = args && typeof args.headingIds === 'boolean' ? args.headingIds : undefined;
+            return run(
+              parent,
+              format,
+              context,
+              format === 'html' && headingIds !== undefined ? { headingIds } : undefined
+            );
+          },
         };
         resolvers[typeName][field.resolved] = {
           resolve: (parent, _args, context) => run(parent, 'json', context),

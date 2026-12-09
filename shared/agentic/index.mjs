@@ -12,6 +12,9 @@
  *   `cleanActionUrl`.
  * - `validateAgentic(value, kind)`: checks a document, manifest or feed against the published
  *   JSON Schema (`magic-editor-x/schema/maw`).
+ * - Discoverability (2.25): `buildRobotsTxt` with the verified `ROBOTS_AGENTS`,
+ *   `reportCrawlerVisit` / `crawlerVisitRequest` (count crawler page views of a server-rendered
+ *   site), and the IndexNow rules the server uses (`indexNowSettings`, `indexNowUrl`, ...).
  *
  * Framework-free, no dependencies, no Node built-ins.
  */
@@ -76,6 +79,17 @@ export {
   REPRESENTATION_TYPES,
 } from './discovery.mjs';
 export { KNOWN_CRAWLERS, crawlerOf } from './crawlers.mjs';
+export { buildRobotsTxt, ROBOTS_AGENTS, ROBOTS_AGENTS_CHECKED } from './robots.mjs';
+export { crawlerVisitRequest, reportCrawlerVisit, CRAWLER_VISIT_PATH } from './visits.mjs';
+export {
+  indexNowSettings,
+  indexNowUrl,
+  indexNowPayload,
+  INDEXNOW_ENDPOINTS,
+  INDEXNOW_KEY,
+  INDEXNOW_MAX_URLS,
+  INDEXNOW_TIMEOUT,
+} from './index-now.mjs';
 export { buildAgenticSchema };
 
 let schema = null;

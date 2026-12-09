@@ -14,6 +14,8 @@ const { createLogger } = require('../utils/logger');
  * - requests: `manifest_request`, `offer_feed_request`, `sponsored_feed_request`,
  *   `agent_request` (`?mex=agent`), `markdown_request` (`?mex=markdown`), `crawler_request`
  *   (any of these plus Content API reads by a known crawler, detail = crawler name).
+ * - front-end reports (2.25, API token only): `crawler_visit` (a page view of the public site by
+ *   a known crawler, classified by the front end; detail = crawler name).
  * - clicks (publisher beacon or click route): `offer_click`, `sponsored_click`.
  * - server-side reports (API token only): `conversion`, `payment_completed`.
  * A request is never an impression, and a retrieval is never a purchase.
@@ -33,6 +35,7 @@ const KINDS = Object.freeze({
   agent_request: null,
   markdown_request: null,
   crawler_request: 'crawler',
+  crawler_visit: 'crawler',
   offer_click: 'offer',
   sponsored_click: 'campaign',
   conversion: 'target',
@@ -150,7 +153,9 @@ module.exports = ({ strapi }) => {
   /**
    * Daily counters of the last `days` days (UTC), newest last.
    * @param {{ days?: number, now?: number }} [input] - Range (1 to 366 days, default 30).
-   * @returns {Promise<{ enabled: boolean, retentionDays: number, from: string, to: string, days: Array<{ date: string, counts: Record<string, number> }>, totals: Record<string, number>, crawlers: Record<string, number>, offers: Record<string, Record<string, number>>, campaigns: Record<string, Record<string, number>> }>} Summary.
+   * @returns {Promise<{ enabled: boolean, retentionDays: number, from: string, to: string, days: Array<{ date: string, counts: Record<string, number> }>, totals: Record<string, number>, crawlers: Record<string, number>, crawlerVisits: Record<string, number>, offers: Record<string, Record<string, number>>, campaigns: Record<string, Record<string, number>> }>} Summary.
+   *   `crawlers`: Strapi requests by crawler; `crawlerVisits`: site page views reported by the
+   *   front end (2.25).
    */
   const summary = async ({ days = 30, now = Date.now() } = {}) => {
     const span = Number.isInteger(days) && days >= 1 && days <= 366 ? days : 30;
@@ -165,6 +170,7 @@ module.exports = ({ strapi }) => {
     const byDay = new Map();
     const totals = {};
     const crawlers = {};
+    const crawlerVisits = {};
     const offers = {};
     const campaigns = {};
     const bump = (map, id, kind, n) => {
@@ -180,6 +186,7 @@ module.exports = ({ strapi }) => {
       totals[kind] = (totals[kind] || 0) + n;
       if (!detail) continue;
       if (kind === 'crawler_request') crawlers[detail] = (crawlers[detail] || 0) + n;
+      else if (kind === 'crawler_visit') crawlerVisits[detail] = (crawlerVisits[detail] || 0) + n;
       else if (kind === 'offer_click') bump(offers, detail, kind, n);
       else if (kind === 'sponsored_click') bump(campaigns, detail, kind, n);
       else if (detail.startsWith('offer.')) bump(offers, detail.slice(6), kind, n);
@@ -195,6 +202,7 @@ module.exports = ({ strapi }) => {
         .map(([date, counts]) => ({ date, counts })),
       totals,
       crawlers,
+      crawlerVisits,
       offers,
       campaigns,
     };

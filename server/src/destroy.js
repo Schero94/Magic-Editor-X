@@ -3,6 +3,7 @@
 const { createLogger } = require('./utils/logger');
 const { unsubscribeCommentAuthorCleanup } = require('./utils/comment-retention');
 const { unsubscribeAuditActorCleanup } = require('./utils/audit-trail');
+const { unsubscribePublicAccessReset } = require('./utils/public-access');
 const { unregisterReleaseReadiness } = require('./utils/release-readiness');
 const { clearActiveBlocks } = require('../../shared/blocks/active.mjs');
 const { clearActiveAnnotations } = require('../../shared/blocks/annotations.mjs');
@@ -39,6 +40,13 @@ module.exports = async ({ strapi }) => {
   } catch (error) {
     createLogger(strapi).error('agentic analytics shutdown failed', error);
   }
+  // 2.25: send the IndexNow URLs that are still waiting (bounded by the request time limit).
+  try {
+    await strapi.plugin('magic-editor-x').service('index-now').stop();
+  } catch (error) {
+    createLogger(strapi).error('IndexNow shutdown failed', error);
+  }
+  unsubscribePublicAccessReset(strapi);
   try {
     strapi.plugin('magic-editor-x').service('link-schedule').stop();
   } catch (error) {

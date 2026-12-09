@@ -12,8 +12,8 @@ Editorial agents that write content (drafts, suggestions) do not go through your
 | Agents ask for Markdown on the HTML URL | front end route | `Accept: text/markdown` negotiation, `Vary: Accept`     |
 | Index of the site for LLMs              | `/llms.txt`     | list of entries + Markdown URLs                         |
 | Structured data                         | page `<head>`   | `structuredData.article`, `structuredData.faqPage`      |
-| Deep links to sections                  | rendered HTML   | `headingIds: true` + `outline[].anchor`                 |
-| Which bots may crawl                    | `robots.txt`    | your own rules (the plugin does not change them)        |
+| Deep links to sections                  | rendered HTML   | `?mex=html&mexHeadingIds=true` + `outline[].anchor`     |
+| Which bots may crawl                    | `robots.txt`    | your own rules; `buildRobotsTxt` (2.25) writes them     |
 | Agents that edit content                | Strapi `/mcp`   | `mex_read_field`, `mex_suggest_edits`, `mex_edit_field` |
 | Paywalled articles                      | Strapi config   | `paywall.*`, teaser output, `isAccessibleForFree`       |
 
@@ -153,11 +153,11 @@ Write each node with `<script type="application/ld+json">` and escape `<` as `<`
 
 ## 5. Link to sections
 
-Render the HTML with `headingIds: true` (`renderHtml(value, { headingIds: true })`, or the `?mex=html` output). Each heading then has the `id` that `outline[].anchor` names (`mex-h-<blockId>`), which stays the same when the heading text changes or the page is translated. Agents that cite a section can link to `/articles/my-post#mex-h-h1`. `outline[].slug` is the GitHub-style id that Markdown pipelines produce, if you render the Markdown yourself.
+Render the HTML with `headingIds: true` (`renderHtml(value, { headingIds: true })`, `?mex=html&mexHeadingIds=true` since 2.25, or GraphQL `bodyRendered(format: HTML, headingIds: true)`). Plain `?mex=html` writes the ids only when the value has a table of contents. Each heading then has the `id` that `outline[].anchor` names (`mex-h-<blockId>`), which stays the same when the heading text changes or the page is translated. Agents that cite a section can link to `/articles/my-post#mex-h-h1`. `outline[].slug` is the GitHub-style id that Markdown pipelines produce, if you render the Markdown yourself.
 
 ## 6. Decide which bots may crawl
 
-Allowing or blocking AI crawlers is a decision for your `robots.txt` and your CDN, not for the CMS. Magic Editor X does not add or change any crawler rule, and the digest is only available to callers your API token permissions allow.
+Allowing or blocking AI crawlers is a decision for your `robots.txt` and your CDN, not for the CMS. Magic Editor X does not add or change any crawler rule, and the digest is only available to callers your API token permissions allow. Since 2.25, `buildRobotsTxt` from `magic-editor-x/agentic` writes a `robots.txt` that keeps AI search agents allowed and opts out of training crawlers (or the other way round), with an agent list checked against the operators' documentation; see [robots.txt](agentic-web.md#robotstxt-search-agents-and-training-crawlers).
 
 ## 7. Paywalled content
 
@@ -306,6 +306,6 @@ In a page, `useFetch` a server route like this one (or `useRequestFetch` so the 
 - [ ] `<link rel="alternate" type="text/markdown">` on HTML pages.
 - [ ] `/llms.txt` generated from the published entries.
 - [ ] JSON-LD merged from `structuredData`, `<` escaped.
-- [ ] `headingIds: true` in the HTML renderer.
+- [ ] `headingIds: true` in the HTML renderer (`?mex=html&mexHeadingIds=true`).
 - [ ] `robots.txt` reflects your crawler policy.
 - [ ] Paywalled articles: public pages fetched with a token that gets the teaser, readers' own JWTs for full text, `isAccessibleForFree` / `hasPart` in the JSON-LD, no CSS-only hiding.

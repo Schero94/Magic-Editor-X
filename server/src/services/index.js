@@ -43,4 +43,6 @@ module.exports = {
   // 2.24: public agentic feeds, the site manifest and aggregate analytics
   'agentic-feeds': require('./agentic-feeds'),
   'agentic-analytics': require('./agentic-analytics'),
+  // 2.25: opt-in IndexNow notifications of changed public pages
+  'index-now': require('./index-now'),
 };

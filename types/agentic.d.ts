@@ -485,6 +485,94 @@ export const DEFAULT_OFFER_LABELS: Readonly<Record<MawBillingModel, string>>;
 export const KNOWN_CRAWLERS: ReadonlyArray<{ name: string; token: string }>;
 /** 2.24: the known crawler named by a `User-Agent` header (short name), or null. */
 export function crawlerOf(userAgent: unknown): string | null;
+/** 2.25: one agent in `ROBOTS_AGENTS` (operator documentation, see `ROBOTS_AGENTS_CHECKED`). */
+export interface RobotsAgent {
+  /** `User-agent` product token. */
+  token: string;
+  operator: string;
+  purpose: string;
+  /** Operator documentation the entry was checked against. */
+  source: string;
+}
+/** 2.25: AI search and user-requested fetchers, and AI training and dataset crawlers. */
+export const ROBOTS_AGENTS: Readonly<{
+  search: ReadonlyArray<Readonly<RobotsAgent>>;
+  training: ReadonlyArray<Readonly<RobotsAgent>>;
+}>;
+/** 2.25: date (`YYYY-MM-DD`) the agent list was last checked against the operators' documentation. */
+export const ROBOTS_AGENTS_CHECKED: string;
+/**
+ * 2.25: a `robots.txt` with one group for AI search agents, one for AI training crawlers and
+ * `User-agent: *`. Every group repeats the `disallow` paths; `Sitemap:` lines come last.
+ * robots.txt is a request that crawlers follow voluntarily, not access control.
+ */
+export function buildRobotsTxt(input?: {
+  search?: 'allow' | 'disallow';
+  training?: 'allow' | 'disallow';
+  disallow?: string | string[];
+  sitemaps?: string | string[];
+  baseUrl?: string;
+  allowHttpLocalhost?: boolean;
+  comments?: boolean;
+}): string;
+/** 2.25: path of the counting route below the REST prefix (`/magic-editor-x/agentic/visits`). */
+export const CRAWLER_VISIT_PATH: string;
+export interface CrawlerVisitInput {
+  /** `User-Agent` of the page request (classified with `crawlerOf`; never sent). */
+  userAgent?: unknown;
+  /** Strapi's URL, for example `https://cms.example.com`. */
+  strapiUrl?: string;
+  /** API token with `plugin::magic-editor-x.agentic.visit` (server-side only). */
+  token?: string;
+  /** Strapi's REST prefix (default `/api`). */
+  restPrefix?: string;
+}
+/** 2.25: the request that counts one crawler page view, or null (no known crawler, invalid input). */
+export function crawlerVisitRequest(input?: CrawlerVisitInput): {
+  crawler: string;
+  url: string;
+  init: { method: 'POST'; headers: Record<string, string>; body: string };
+} | null;
+/**
+ * 2.25: counts one page view by a known crawler (`POST /api/magic-editor-x/agentic/visits`).
+ * Sends nothing for other user agents; never throws, never retries.
+ */
+export function reportCrawlerVisit(
+  input?: CrawlerVisitInput & { timeoutMs?: number; fetch?: typeof fetch }
+): Promise<{ crawler: string | null; reported: boolean; status?: number }>;
+/** 2.25: endpoints listed on indexnow.org; the first is the default. */
+export const INDEXNOW_ENDPOINTS: readonly string[];
+/** 2.25: IndexNow key format (8 to 128 of `a-z`, `A-Z`, `0-9`, `-`). */
+export const INDEXNOW_KEY: RegExp;
+/** 2.25: URLs per IndexNow request (10,000). */
+export const INDEXNOW_MAX_URLS: number;
+/** 2.25: bounds and default of the IndexNow time limit in milliseconds. */
+export const INDEXNOW_TIMEOUT: Readonly<{ min: number; max: number; default: number }>;
+/** 2.25: IndexNow settings resolved from the plugin's `agentic` config. */
+export interface IndexNowSettings {
+  requested: boolean;
+  enabled: boolean;
+  problem: 'agentic_off' | 'public_url' | 'key' | 'key_location' | 'endpoint' | null;
+  endpoint: string;
+  key: string;
+  keyLocation: string;
+  siteUrl: string;
+  host: string;
+  origin: string;
+  scope: string;
+  contentTypes: string[];
+  timeoutMs: number;
+}
+export function indexNowSettings(agentic: unknown): IndexNowSettings;
+/** 2.25: an https URL on the site's host below the key file's directory, or ''. */
+export function indexNowUrl(
+  value: unknown,
+  settings: Pick<IndexNowSettings, 'siteUrl' | 'host' | 'scope'>
+): string;
+export function indexNowPayload(
+  settings: Pick<IndexNowSettings, 'host' | 'key' | 'keyLocation'>,
+  urls: string[]
+): { host: string; key: string; keyLocation?: string; urlList: string[] };
 /** 2.24: a page of `GET /api/magic-editor-x/agentic/feeds/offers` or `/feeds/sponsored`. */
 export interface MawFeed {
   schemaVersion: '1.0';

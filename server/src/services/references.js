@@ -633,6 +633,9 @@ module.exports = ({ strapi }) => {
       // 2.6: block source attributes (`?mex=html&mexBlockIds=true`), HTML only.
       const render = items[index].render;
       if (outputFormat === 'html' && render && render.blockIds) extras.blockIds = render.blockIds;
+      // 2.25: heading anchors (`?mex=html&mexHeadingIds=` / GraphQL `<field>Rendered(headingIds:)`).
+      if (outputFormat === 'html' && render && typeof render.headingIds === 'boolean')
+        extras.headingIds = render.headingIds;
       // 2.13: `?mex=blocks&mexExtensions=true` / GraphQL `<field>Blocks(extensions: true)`.
       if (outputFormat === 'blocks' && render && render.extensions === true) extras.extensions = true;
       // 2.21: Magic Agentic Web options (`?mex=agent`, the `agentic` key of `?mex=digest`); false = field opted out.
