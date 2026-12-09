@@ -17,6 +17,16 @@ import { cleanColumnsData } from './columns.mjs';
 import { TUNE_PRESENTATIONS, BUTTON_ACTIONS } from './agentic/constants.mjs';
 import { OFFER_ID } from './agentic/offers.mjs';
 import {
+  SPONSORED_LIMITS,
+  SPONSORED_STATUS,
+  CAMPAIGN_ID,
+  SPONSORED_LANGUAGE,
+  sponsoredLine,
+  sponsoredDate,
+  sponsoredTags,
+  cleanSponsoredOffer,
+} from './agentic/sponsored.mjs';
+import {
   BUILT_IN_MARKER,
   BUILT_IN_MARKER_VERSION,
   MARKED_BLOCKS,
@@ -614,6 +624,39 @@ export const BLOCK_POLICIES = {
     ...(typeof d.offer === 'string' && OFFER_ID.test(d.offer) ? { offer: d.offer } : {}),
     _mex: BUILT_IN_MARKER_VERSION,
   }),
+  // Sponsored content (2.23): public campaign facts only. Keys outside this list (budgets,
+  // targeting, billing, notes) are dropped, so they are never stored and never rendered.
+  sponsored: (d) => {
+    const L = SPONSORED_LIMITS;
+    const web = (value) => sanitizeUrl(value, { schemes: ['http', 'https'] });
+    const imageUrl = isPlainObject(d.image) ? web(d.image.url) : '';
+    const offer = cleanSponsoredOffer(d.offer);
+    return {
+      campaignId: typeof d.campaignId === 'string' && CAMPAIGN_ID.test(d.campaignId) ? d.campaignId : '',
+      advertiser: sponsoredLine(d.advertiser, L.advertiser),
+      advertiserUrl: web(d.advertiserUrl),
+      sponsor: sponsoredLine(d.sponsor, L.sponsor),
+      disclosure: sponsoredLine(d.disclosure, L.disclosure),
+      headline: sponsoredLine(d.headline, L.headline),
+      description: plain(d.description, L.description).trim(),
+      product: sponsoredLine(d.product, L.product),
+      url: web(d.url),
+      cta: sponsoredLine(d.cta, L.cta),
+      ...(imageUrl ? { image: { url: imageUrl, alt: sponsoredLine(d.image.alt, L.imageAlt) } } : {}),
+      ...(offer ? { offer } : {}),
+      language: typeof d.language === 'string' && SPONSORED_LANGUAGE.test(d.language) ? d.language : '',
+      categories: sponsoredTags(d.categories, L.categories),
+      topics: sponsoredTags(d.topics, L.topics),
+      startsAt: sponsoredDate(d.startsAt),
+      endsAt: sponsoredDate(d.endsAt),
+      // Fail closed: a block without a valid status is not shown.
+      status: oneOf(d.status, SPONSORED_STATUS, 'inactive'),
+      affiliate: bool(d.affiliate),
+      affiliateDisclosure: sponsoredLine(d.affiliateDisclosure, L.affiliateDisclosure),
+      termsUrl: web(d.termsUrl),
+      _mex: BUILT_IN_MARKER_VERSION,
+    };
+  },
   // Synced block (2.3): only the reference to its source is stored; an invalid reference becomes ''.
   synced: (d) => ({
     ref: typeof d.ref === 'string' && /^[a-z0-9]{1,64}$/.test(d.ref) ? d.ref : '',

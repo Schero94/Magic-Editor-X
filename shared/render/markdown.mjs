@@ -17,6 +17,13 @@ import { buildTocTree } from '../toc.mjs';
 import { sanitizeUrl } from '../sanitize-policy.mjs';
 import { CONTINUE_LABEL } from '../paywall.mjs';
 import { offerPriceLine } from '../agentic/offers.mjs';
+import {
+  sponsoredDisclosure,
+  sponsoredBy,
+  sponsoredAffiliateText,
+  sponsoredPriceLine,
+  DEFAULT_SPONSORED_CTA,
+} from '../agentic/sponsored.mjs';
 import { groupColumnItems } from '../columns.mjs';
 import { MATH_BLOCK_START, createFootnoteNumbers, footnoteOptions } from './math-notes.mjs';
 
@@ -652,6 +659,25 @@ const RENDERERS = {
       : escapeMarkdown(b.data.text);
   },
   delimiter: () => '---',
+  // 2.23: sponsored content (only active campaigns reach the renderer); the disclosure comes first.
+  sponsored: (b) => {
+    const d = b.data;
+    const price = sponsoredPriceLine(d);
+    const affiliate = sponsoredAffiliateText(d);
+    const cta = d.cta || DEFAULT_SPONSORED_CTA;
+    return [
+      `**${escapeMarkdown(oneLine(sponsoredDisclosure(d)))}** · ${escapeMarkdown(oneLine(sponsoredBy(d)))}`,
+      `**${escapeMarkdown(oneLine(d.headline))}**`,
+      d.product && d.product !== d.headline ? escapeMarkdown(oneLine(d.product)) : '',
+      d.description ? escapeMarkdown(oneLine(d.description)) : '',
+      price ? `Price: ${escapeMarkdown(price)}` : '',
+      d.url ? `[${escapeMarkdown(oneLine(cta))}](${linkUrl(d.url)})` : '',
+      affiliate ? escapeMarkdown(oneLine(affiliate)) : '',
+      d.termsUrl ? `[Advertising terms](${linkUrl(d.termsUrl)})` : '',
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  },
   // 2.20: a break writes nothing; the end of a teaser writes the marker and the continue link.
   paywall: (b) => {
     if (!b.teaser) return '';

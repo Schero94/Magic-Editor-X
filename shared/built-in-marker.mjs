@@ -74,6 +74,35 @@ export const MARKED_BLOCKS = Object.freeze({
   // `{}`, `{ offer }` (2.21) or data with the marker is a break (custom block data always has
   // `content`, `blockType` and `blockName`).
   paywall: Object.freeze({ keys: Object.freeze(['offer']), anchor: null }),
+  // 2.23: sponsored content. A Settings custom block named `sponsored` could exist before 2.23;
+  // the built-in tool always writes the marker. Same keys as `SPONSORED_KEYS` in
+  // `agentic/sponsored.mjs` (this module stays free of imports).
+  sponsored: Object.freeze({
+    keys: Object.freeze([
+      'campaignId',
+      'advertiser',
+      'advertiserUrl',
+      'sponsor',
+      'disclosure',
+      'headline',
+      'description',
+      'product',
+      'url',
+      'cta',
+      'image',
+      'offer',
+      'language',
+      'categories',
+      'topics',
+      'startsAt',
+      'endsAt',
+      'status',
+      'affiliate',
+      'affiliateDisclosure',
+      'termsUrl',
+    ]),
+    anchor: Object.freeze(['headline', 'string']),
+  }),
 });
 
 /**

@@ -26,7 +26,15 @@
 import { isPlainObject, normalizeEditorDataSafe } from '../editor-data.mjs';
 import { parseInline, isMathNode, isFootnoteNode } from '../render/inline.mjs';
 import { renderText } from '../render/text.mjs';
-import { isBuiltInBlock } from '../sanitize-policy.mjs';
+import { isBuiltInBlock, BLOCK_POLICIES } from '../sanitize-policy.mjs';
+import {
+  isSponsoredActive,
+  sponsoredDisclosure,
+  sponsoredBy,
+  sponsoredAffiliateText,
+  sponsoredPriceLine,
+  DEFAULT_SPONSORED_CTA,
+} from '../agentic/sponsored.mjs';
 import {
   CONTINUE_LABEL,
   cleanPaywallFallback,
@@ -82,6 +90,8 @@ export const BLOCKS_FALLBACKS = Object.freeze({
   math: 'code block with language "latex"',
   columns: 'the column items in reading order (paragraphs, headings, lists)',
   personality: 'paragraph (name bold, description, link)',
+  sponsored:
+    'paragraph (disclosure bold, advertiser, headline bold, description, price, link); left out while the campaign is not active; Strapi Blocks links have no rel="sponsored"',
   raw: 'left out (also with extensions)',
   component: 'left out',
   custom: 'paragraphs with the plain text of the block',
@@ -488,6 +498,28 @@ const convertBlock = (block, document, lossy) => {
       }
       return children.length ? [paragraph(children)] : [];
     }
+    case 'sponsored': {
+      lossy.add('sponsored');
+      // The content policy first: only public, bounded fields and valid URLs and dates.
+      const d = BLOCK_POLICIES.sponsored(data);
+      const children = [];
+      pushText(children, sponsoredDisclosure(d), { bold: true });
+      pushText(children, ` · ${sponsoredBy(d)}\n`, {});
+      pushText(children, d.headline, { bold: true });
+      const price = sponsoredPriceLine(d);
+      for (const line of [d.description, price ? `Price: ${price}` : '', sponsoredAffiliateText(d)])
+        if (line) pushText(children, `\n${line}`, {});
+      const url = blocksLinkUrl(d.url);
+      if (url) {
+        pushText(children, '\n', {});
+        children.push({
+          type: 'link',
+          url,
+          children: [{ type: 'text', text: d.cta || DEFAULT_SPONSORED_CTA }],
+        });
+      }
+      return [paragraph(children)];
+    }
     case 'columns': {
       lossy.add('columns');
       const out = [];
@@ -562,7 +594,7 @@ export const LOSSLESS_BLOCKS = Object.freeze([
 /**
  * Converts a Magic Editor X value into Strapi Blocks JSON.
  * @param {object|null} value - Normalised, cleaned (and for API output resolved) editor value.
- * @param {{ extensions?: boolean, teaser?: unknown, paywall?: unknown, teaserOf?: unknown }} [options] - `extensions`: blocks without a Blocks form become `magic-editor-x/<type>` nodes instead of their fallback; 2.20 `teaser` and `paywall` as for the renderers (`teaserOf`: the value before normalising, for its `paywall` key).
+ * @param {{ extensions?: boolean, teaser?: unknown, paywall?: unknown, teaserOf?: unknown, now?: number|string|Date }} [options] - `extensions`: blocks without a Blocks form become `magic-editor-x/<type>` nodes instead of their fallback; 2.20 `teaser` and `paywall` as for the renderers (`teaserOf`: the value before normalising, for its `paywall` key); 2.23 `now`: time sponsored campaigns are checked against.
  * @returns {{ blocks: Array<object>, report: { lossy: Array<{ blockId: string, type: string, notes: string[] }> } }} Root nodes and what could not be kept.
  */
 export const editorToStrapiBlocks = (value, options = {}) => {
@@ -582,6 +614,13 @@ export const editorToStrapiBlocks = (value, options = {}) => {
   }
   for (const block of list) {
     if (!isPlainObject(block) || typeof block.type !== 'string') continue;
+    // 2.23: a sponsored campaign that is not active (status, dates against `options.now`) is left out.
+    if (
+      block.type === 'sponsored' &&
+      isBuiltInBlock(block) &&
+      !isSponsoredActive(BLOCK_POLICIES.sponsored(isPlainObject(block.data) ? block.data : {}), options.now)
+    )
+      continue;
     const notes = new Set();
     const nodes = convertBlock(block, value, notes);
     // Only blocks that got a fallback become extension nodes; a paragraph with a footnote stays a
@@ -598,7 +637,13 @@ export const editorToStrapiBlocks = (value, options = {}) => {
       blocks.push({
         type: `${EXTENSION_PREFIX}${block.type}`,
         ...(typeof block.id === 'string' ? { id: block.id } : {}),
-        data: isPlainObject(block.data) ? block.data : {},
+        // 2.23: sponsored data always passes its policy (public fields only).
+        data:
+          block.type === 'sponsored' && isBuiltInBlock(block)
+            ? BLOCK_POLICIES.sponsored(block.data)
+            : isPlainObject(block.data)
+              ? block.data
+              : {},
         children: [{ type: 'text', text }],
       });
       continue;

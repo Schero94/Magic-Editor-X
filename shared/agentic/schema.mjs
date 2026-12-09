@@ -73,6 +73,7 @@ export const buildAgenticSchema = () => ({
         method: { const: 'GET' },
         requiresUserInteraction: { const: true },
         offerId: str(64),
+        sponsored: { const: true, description: '2.23: the link of a sponsored content block.' },
       },
       ['type', 'label', 'url', 'method', 'requiresUserInteraction']
     ),
@@ -158,8 +159,22 @@ export const buildAgenticSchema = () => ({
         {
           if: { properties: { type: { const: 'sponsoredContent' } } },
           then: {
-            properties: { sponsorship: ref('sponsorship'), headline: str(300, { minLength: 1 }) },
-            required: ['sponsorship', 'headline'],
+            properties: {
+              sponsorship: ref('sponsorship'),
+              headline: str(300, { minLength: 1 }),
+              description: str(2000),
+              product: str(200),
+              advertiserUrl: ref('url'),
+              url: ref('url'),
+              image: ref('image'),
+              offer: ref('offer'),
+              language: str(35),
+              categories: list(str(80), 10),
+              topics: list(str(80), 20),
+              validFrom: ref('date'),
+              validUntil: ref('date'),
+            },
+            required: ['sponsorship', 'headline', 'categories', 'topics'],
           },
         },
         {

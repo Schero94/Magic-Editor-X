@@ -19,6 +19,15 @@ import { isPlainObject } from '../editor-data.mjs';
 import { inlineToText } from '../render/inline.mjs';
 import { resolveMedia, scalarFields } from '../render/common.mjs';
 import { cleanActionUrl } from './urls.mjs';
+import { agenticOffer } from './offers.mjs';
+import {
+  sponsoredDisclosure,
+  sponsoredBy,
+  sponsoredAffiliateText,
+  sponsoredOffer,
+  sponsoredPriceLine,
+  DEFAULT_SPONSORED_CTA,
+} from './sponsored.mjs';
 import {
   TUNE_PRESENTATIONS,
   BUTTON_ACTIONS,
@@ -395,6 +404,8 @@ const BUILT_IN = {
     const text = ctx.textOf(b);
     return text ? { type: 'group', presentation: presentation('group', 'text', [], b.tunes), text } : null;
   },
+  // 2.23: sponsored content (`prepareBlocks` already left out inactive and expired campaigns).
+  sponsored: (b, ctx) => sponsoredBlock(b, ctx),
   // Raw HTML, the table of contents, delimiters, synced references and paywall breaks have no
   // semantic content of their own (the break's state is the document's `access`).
   raw: () => null,
@@ -424,6 +435,81 @@ const codeBlock = (b, language) => {
     ...(code.length > MAX_CODE ? { truncated: true } : {}),
     presentation: presentation('code', 'code', [], b.tunes),
     text: clipText(clipped, MAX_CODE),
+  };
+};
+
+/**
+ * Sponsored content block: the disclosure (`sponsorship`), the public campaign facts, a
+ * `visit_website` action marked `sponsored` and a text fallback that starts with the disclosure.
+ * The schema.org node is a `WebPageElement` with `sponsor` (valid on every CreativeWork); no
+ * Product, rating or review markup is written.
+ * @param {object} b - Prepared block.
+ * @param {object} ctx - Context.
+ * @returns {object} Semantic part.
+ */
+const sponsoredBlock = (b, ctx) => {
+  const d = b.data;
+  const disclosure = sponsoredDisclosure(d);
+  const url = cleanActionUrl(d.url, ctx.urls);
+  const termsUrl = cleanActionUrl(d.termsUrl, ctx.urls);
+  const advertiserUrl = cleanActionUrl(d.advertiserUrl, ctx.urls);
+  const cta = clipText(d.cta, MAX_LABEL) || DEFAULT_SPONSORED_CTA;
+  const action = ctx.actions && url ? makeAction('visit_website', cta, url, ctx) : null;
+  const offer = url ? sponsoredOffer(d, { now: ctx.now, id: b.id, url }) : null;
+  const image = d.image ? imageOf({ url: d.image.url }, { alt: d.image.alt }, ctx) : null;
+  const affiliate = sponsoredAffiliateText(d);
+  const price = sponsoredPriceLine(d);
+  const sponsorship = {
+    paid: true,
+    advertiser: clipText(d.advertiser, 200),
+    ...(d.sponsor && d.sponsor !== d.advertiser ? { sponsor: clipText(d.sponsor, 200) } : {}),
+    disclosure: clipText(disclosure, 200),
+    ...(d.affiliate === true ? { affiliate: true, affiliateDisclosure: clipText(affiliate, 300) } : {}),
+    ...(d.campaignId ? { campaignId: d.campaignId } : {}),
+    ...(termsUrl ? { termsUrl } : {}),
+  };
+  const text = clipText(
+    [
+      `${disclosure} · ${sponsoredBy(d)}`,
+      [d.headline, d.description].filter(Boolean).join(': '),
+      price ? `Price: ${price}` : '',
+      url ? `${cta}: ${url}` : '',
+      affiliate,
+    ]
+      .filter(Boolean)
+      .join('\n')
+  );
+  const node = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPageElement',
+    name: clipText(d.headline, MAX_TITLE),
+    ...(d.description ? { description: clipText(d.description, 2000) } : {}),
+    sponsor: {
+      '@type': 'Organization',
+      name: sponsorship.advertiser,
+      ...(advertiserUrl ? { url: advertiserUrl } : {}),
+    },
+    ...(url ? { url } : {}),
+  };
+  return {
+    type: 'sponsoredContent',
+    sponsorship,
+    headline: clipText(d.headline, MAX_TITLE),
+    ...(d.description ? { description: clipText(d.description, 2000) } : {}),
+    ...(d.product ? { product: clipText(d.product, 200) } : {}),
+    ...(advertiserUrl ? { advertiserUrl } : {}),
+    ...(url ? { url } : {}),
+    ...(image ? { image } : {}),
+    ...(offer ? { offer: agenticOffer(offer, ctx.urls) } : {}),
+    ...(d.language ? { language: d.language } : {}),
+    categories: [...d.categories],
+    topics: [...d.topics],
+    ...(d.startsAt ? { validFrom: d.startsAt } : {}),
+    ...(d.endsAt ? { validUntil: d.endsAt } : {}),
+    ...(action ? { actions: [{ ...action, sponsored: true }] } : {}),
+    presentation: presentation('sponsoredContent', 'sponsored_card', ['card'], b.tunes),
+    text,
+    structuredData: node,
   };
 };
 

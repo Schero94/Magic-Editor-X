@@ -17,6 +17,7 @@ const NAMES = {
   delimiter: ['tools.names.delimiter', 'Delimiter'],
   toc: ['tools.names.toc', 'Table of contents'],
   paywall: ['tools.names.paywall', 'Paywall break'],
+  sponsored: ['tools.names.sponsored', 'Sponsored content'],
   table: ['tools.names.table', 'Table'],
   raw: ['tools.names.raw', 'Raw HTML'],
   image: ['tools.names.image', 'Image'],

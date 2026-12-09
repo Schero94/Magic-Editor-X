@@ -19,7 +19,7 @@ const UID = 'plugin::magic-editor-x.custom-block';
 
 /**
  * Names that became built-in tools in 2.3 (blocks `toc`, `gallery`, `video`,
- * `audio`, `synced`; inline tool `mention`), 2.4 (block `math`), 2.6 (block `columns`) and 2.20 (block `paywall`). New custom blocks cannot use
+ * `audio`, `synced`; inline tool `mention`), 2.4 (block `math`), 2.6 (block `columns`) 2.20 (block `paywall`) and 2.23 (block `sponsored`). New custom blocks cannot use
  * them; a block created earlier under one of them keeps working and can still
  * be edited under its name: its stored data has neither the built-in marker
  * nor the built-in shape (`isBuiltInBlock`), so it is never rewritten, and its
@@ -36,6 +36,7 @@ const LEGACY_BUILT_IN_NAMES = new Set([
   'component',
   'columns',
   'paywall',
+  'sponsored',
 ]);
 
 /** Built-in tool names a custom block must not shadow. */

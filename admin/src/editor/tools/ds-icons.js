@@ -17,6 +17,7 @@ import {
   Palette,
   Play,
   Plus,
+  PriceTag,
   PuzzlePiece,
   Sparkle,
   StrikeThrough,
@@ -76,6 +77,8 @@ export const DS_ICONS = Object.freeze({
   toc: dsIcon(List),
   // 2.20: paywall break.
   paywall: dsIcon(Lock),
+  // 2.23: sponsored content.
+  sponsored: dsIcon(PriceTag),
   copy: dsIcon(Duplicate),
   component: dsIcon(PuzzlePiece),
   table: dsIcon(GridNine),

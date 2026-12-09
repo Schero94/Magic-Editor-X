@@ -39,6 +39,13 @@ import {
 import { buildTocTree } from '../toc.mjs';
 import { PAYWALL_TYPE, PAYWALLED_CLASS, TEASER_CLASS, CONTINUE_LABEL } from '../paywall.mjs';
 import { offerPriceLine } from '../agentic/offers.mjs';
+import {
+  sponsoredDisclosure,
+  sponsoredBy,
+  sponsoredAffiliateText,
+  sponsoredPriceLine,
+  DEFAULT_SPONSORED_CTA,
+} from '../agentic/sponsored.mjs';
 import { annotateBlockSources, blockIdOptions } from './source.mjs';
 import { tableLayout, isBlankInlineHtml } from '../table.mjs';
 import { groupColumnItems } from '../columns.mjs';
@@ -683,6 +690,43 @@ const RENDERERS = {
     return el('p', { class: classes(['mex-button-block'], b.tunes) }, inner);
   },
   delimiter: (b) => el('hr', { class: classes(['mex-delimiter'], b.tunes) }),
+  // 2.23: sponsored content. `prepareBlocks` already left out inactive and expired campaigns. The
+  // disclosure comes first and is visible text; links carry rel="sponsored".
+  sponsored: (b) => {
+    const d = b.data;
+    const disclosure = sponsoredDisclosure(d);
+    const price = sponsoredPriceLine(d);
+    const affiliate = sponsoredAffiliateText(d);
+    const rel = 'sponsored noopener';
+    return el(
+      'aside',
+      { class: classes(['mex-sponsored'], b.tunes), 'aria-label': disclosure, 'data-mex-sponsored': true },
+      [
+        el('p', { class: 'mex-sponsored-disclosure' }, [
+          el('strong', {}, disclosure),
+          ` · ${sponsoredBy(d)}`,
+        ]),
+        d.image
+          ? el('img', { class: 'mex-sponsored-image', src: d.image.url, alt: d.image.alt, loading: 'lazy' })
+          : null,
+        el('p', { class: 'mex-sponsored-headline' }, [el('strong', {}, d.headline)]),
+        d.product && d.product !== d.headline ? el('p', { class: 'mex-sponsored-product' }, d.product) : null,
+        d.description ? el('p', { class: 'mex-sponsored-description' }, d.description) : null,
+        price ? el('p', { class: 'mex-sponsored-price' }, price) : null,
+        d.url
+          ? el('p', { class: 'mex-sponsored-action' }, [
+              el('a', { href: d.url, rel }, d.cta || DEFAULT_SPONSORED_CTA),
+            ])
+          : null,
+        affiliate ? el('p', { class: 'mex-sponsored-affiliate' }, affiliate) : null,
+        d.termsUrl
+          ? el('p', { class: 'mex-sponsored-terms' }, [
+              el('a', { href: d.termsUrl, rel }, 'Advertising terms'),
+            ])
+          : null,
+      ]
+    );
+  },
   // 2.20: the paywall break writes nothing (the tree builder wraps the gated part); the block that
   // ends a teaser writes the marker and, when there is one, the continue link.
   paywall: (b) => {

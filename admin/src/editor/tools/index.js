@@ -31,6 +31,7 @@ import {
 import { CodeHighlightTool } from './code-highlight';
 import { TocTool } from './toc';
 import { PaywallTool } from './paywall';
+import { SponsoredTool } from './sponsored';
 import { SyncedTool } from './synced';
 import { MentionTool } from './mention';
 import { ToggleTool } from './toggle';
@@ -294,6 +295,8 @@ export function buildTools(ctx) {
     toc: { class: markedTool(TocTool, 'toc'), config: { t, levels } },
     // 2.20: paywall break; the toolbox offers it only where the field option "Paywall" is on.
     paywall: { class: markedTool(PaywallTool, 'paywall'), config: { t } },
+    // 2.23: sponsored content (a disclosed advertisement; public campaign facts only).
+    sponsored: { class: markedTool(SponsoredTool, 'sponsored'), config: { t } },
     // Math block (2.4): TeX with a live preview (Temml, loaded on demand).
     math: { class: markedTool(MathTool, 'math'), config: { t } },
     // 2.5: component blocks. The toolbox lists the components this field allows (none: no entry).
@@ -636,6 +639,7 @@ export function editorI18n(t) {
         Delimiter: tr('tools.names.delimiter', 'Delimiter'),
         'Table of contents': tr('tools.names.toc', 'Table of contents'),
         'Paywall break': tr('tools.names.paywall', 'Paywall break'),
+        'Sponsored content': tr('tools.names.sponsored', 'Sponsored content'),
         Table: tr('tools.names.table', 'Table'),
         Columns: tr('tools.names.columns', 'Columns'),
         '2 columns': tr('tools.names.columns2', '2 columns'),

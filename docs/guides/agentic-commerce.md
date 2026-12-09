@@ -84,6 +84,10 @@ A caller without access gets the teaser with `paywall.offer` (the public form of
 
 Relative URLs become absolute with `agentic.publicUrl` in the MAW document; without it the offer has no `url` there and no action (HTML and Markdown keep the relative link). `agentic.actionHosts` limits absolute offer URLs to listed hosts.
 
+## Sponsored prices
+
+A [Sponsored content](sponsored-content.md) block (2.23) can show one advertiser price (one-time or per month). It uses the same money rules (decimal string in, integer minor units out, the currency's own precision) and the same text (`EUR 19.00 per month`), but it is the advertiser's offer, not yours: it stays inside the block's `offer` in the MAW document and never joins the document's `offers` or `access`. It is shown only while the campaign is active.
+
 ## Payments stay with your provider
 
 - Link to your checkout page (Stripe Checkout, Paddle, a shop, a membership plugin). The checkout and its webhooks live in your own code.

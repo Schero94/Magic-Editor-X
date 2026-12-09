@@ -1,5 +1,35 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+Sponsored content: a new "Sponsored content" block places a clearly labelled advertisement in an article (advertiser, headline, description, landing page, call to action, optional image and price, campaign dates, on/off). The label is in every output: HTML, Markdown, text, the digest, Strapi Blocks and the Magic Agentic Web document, and links carry `rel="sponsored"`. Campaigns that are off, not started or ended render as nothing.
+
+### Action
+
+None. The block is new and opt-in; existing content and every existing output stay the same. To use it, pick "Sponsored content" in the block menu of a field whose preset allows all blocks (or add `sponsored` to a field's block list). If a Settings custom block is already named `sponsored`, it keeps working under its name; new custom blocks cannot take the name. Guide: docs/guides/sponsored-content.md.
+
+### Added
+
+- Block `sponsored` with a short form and "More options": campaign ID, advertiser and website, brand, disclosure label (default "Sponsored"), headline, description, product, landing page, button text, image and alt text, price (one-time or per month, integer minor units), language, categories, topics, start and end dates (whole days, UTC), status, affiliate switch and note, advertising terms. The block header shows whether readers see it now.
+- HTML `aside.mex-sponsored` (disclosure first, `rel="sponsored noopener"`), Markdown and text forms that start with the disclosure, Strapi Blocks paragraph, digest `sponsored` list and `links[].sponsored`, MAW `sponsoredContent` block with `sponsorship`, a `visit_website` action marked `sponsored`, and a schema.org `WebPageElement` with `sponsor`.
+- Render option `now` (all renderers and `renderStrapiBlocks`): the time campaigns are checked against. `magic-editor-x/agentic` exports `sponsoredState`, `isSponsoredActive` and the other helpers of `shared/agentic/sponsored.mjs`.
+
+### Security
+
+- Budgets, targeting, billing and any other key outside the documented fields are dropped on save and on render; they never reach an output.
+- Text fields are plain text (escaped); links pass the shared URL rules (no `javascript:`, `data:`, protocol-relative or credential URLs) and, in the MAW document, the agentic URL rules and `agentic.actionHosts`.
+- A sponsored link is never the MAW document's primary action, and a sponsored price never joins the document's `offers`. No ratings, reviews or Product markup are written.
+
+### Migration
+
+- None. A stored custom block named `sponsored` (created before 2.23) has neither the built-in marker nor the built-in shape and stays a custom block.
+
+### Tests
+
+- `tests/sponsored.test.mjs` (disclosure in every format, inactive, scheduled, expired and incomplete campaigns, private fields, malicious URLs and HTML, no ratings, MAW, prices, paywall, marker) and `tests/admin/sponsored-tool.test.jsx`. Golden outputs unchanged.
+
 # [2.22.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.21.0...v2.22.0) (2026-12-09)
 
 ### What's in this release

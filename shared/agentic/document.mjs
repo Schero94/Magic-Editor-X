@@ -228,7 +228,8 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     access = { status: 'unlocked', isAccessibleForFree: false };
   }
   for (const block of blocks) {
-    if (block.offer) offers.push(block.offer);
+    // 2.23: a sponsored block's price is the advertiser's offer; it stays inside the block.
+    if (block.offer && block.type !== 'sponsoredContent') offers.push(block.offer);
     if (Array.isArray(block.actions)) for (const action of block.actions) actions.push(action);
   }
 
@@ -236,7 +237,8 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     .filter((block) => block.type === 'sponsoredContent')
     .map((block) => ({ blockId: block.id, ...block.sponsorship }));
 
-  const primary = actions[0] || null;
+  // 2.23: a sponsored link is never the document's primary action.
+  const primary = actions.find((action) => action.sponsored !== true) || null;
   const lockedText = teaser ? [labels.premium, offerSummary(offers[0]) || labels.premiumRead].join(' ') : '';
   const fallback = {
     text: teaser ? [preview.text, lockedText].filter(Boolean).join('\n\n') : digest.text,
