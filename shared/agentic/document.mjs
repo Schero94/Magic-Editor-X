@@ -78,6 +78,37 @@ const cleanParty = (value, urls) => {
 };
 
 /**
+ * Author `{ name, url?, type? }`, or null: a party, plus `type: 'Organization'` for an
+ * organisation such as a news agency (2.29; people need no type).
+ * @param {unknown} value - Candidate (object or name).
+ * @param {object} urls - URL rules.
+ * @returns {{ name: string, url?: string, type?: 'Organization' }|null} Author.
+ */
+const cleanAuthor = (value, urls) => {
+  const party = cleanParty(value, urls);
+  return party && isPlainObject(value) && value.type === 'Organization'
+    ? { ...party, type: 'Organization' }
+    : party;
+};
+
+/**
+ * Representative images of the document (2.29): absolute URLs that pass the URL rules, at most
+ * ten, without duplicates. Accepts a URL, `{ url }` (for example a Strapi media object) or a
+ * list of them.
+ * @param {unknown} value - Candidate.
+ * @param {object} urls - URL rules.
+ * @returns {string[]} URLs.
+ */
+const cleanImages = (value, urls) => [
+  ...new Set(
+    (Array.isArray(value) ? value : value ? [value] : [])
+      .slice(0, 10)
+      .map((item) => cleanActionUrl(isPlainObject(item) ? item.url : item, urls))
+      .filter(Boolean)
+  ),
+];
+
+/**
  * Cleans the document identity a host passes (`options.document`). Unknown keys are dropped.
  * @param {unknown} input - Identity.
  * @param {object} urls - URL rules.
@@ -100,9 +131,11 @@ export const cleanDocumentInfo = (input, urls) => {
   if (publisher) out.publisher = publisher;
   const authors = (Array.isArray(d.authors) ? d.authors : d.author ? [d.author] : [])
     .slice(0, 20)
-    .map((item) => cleanParty(item, urls))
+    .map((item) => cleanAuthor(item, urls))
     .filter(Boolean);
   if (authors.length) out.authors = authors;
+  const images = cleanImages(d.image, urls);
+  if (images.length) out.images = images;
   const published = cleanDate(d.datePublished);
   if (published) out.datePublished = published;
   const modified = cleanDate(d.dateModified);
@@ -145,7 +178,8 @@ const BLOCK_TEXT_DROP = ['paywall', 'teaser', 'synced', 'agentic'];
  * @param {unknown} value - Field value (a teaser value from the server renders as a locked document).
  * @param {object} [options] - Render options (links, media, overrides, blocks, math, `paywall`,
  *   `teaser`, ...) plus: `document` (identity: id, canonicalUrl, contentType, locale, title,
- *   description, publisher, authors, datePublished, dateModified, schemaType), `baseUrl` (public
+ *   description, publisher, authors (2.29: `type: 'Organization'` for an agency), image (2.29:
+ *   representative image URLs for schema.org), datePublished, dateModified, schemaType), `baseUrl` (public
  *   site URL for relative action links), `allowHttpLocalhost`, `actionHosts` (host allowlist),
  *   `publicActions` (default true; false leaves out every action), `labels`, `now` and
  *   `wordsPerMinute`.
@@ -258,7 +292,8 @@ export const renderAgentic = (value, options = {}, internal = {}) => {
     title: identity.title || null,
     ...(identity.description ? { description: identity.description } : {}),
     publisher: identity.publisher || null,
-    authors: identity.authors || [],
+    // MAW 1.0 authors are `{ name, url? }`; the organisation type goes only to schema.org.
+    authors: (identity.authors || []).map(({ type: _type, ...party }) => party),
     datePublished: identity.datePublished || null,
     dateModified: identity.dateModified || null,
     access,
@@ -379,7 +414,7 @@ const structuredDataOf = (identity, digest, blockNodes, premium, accessOffers = 
       ...(identity.authors
         ? {
             author: identity.authors.map((person) => ({
-              '@type': 'Person',
+              '@type': person.type || 'Person',
               name: person.name,
               ...(person.url ? { url: person.url } : {}),
             })),
@@ -395,6 +430,18 @@ const structuredDataOf = (identity, digest, blockNodes, premium, accessOffers = 
           }
         : {}),
       ...digest.structuredData.article,
+      // 2.29: the representative images of the identity first (as URLs, like Google's example),
+      // then the images of the content that are not the same file.
+      ...(identity.images
+        ? {
+            image: [
+              ...identity.images,
+              ...(digest.structuredData.article.image || []).filter(
+                (item) => !identity.images.includes(item.contentUrl)
+              ),
+            ],
+          }
+        : {}),
     };
     if (premium && article.isAccessibleForFree === undefined) article.isAccessibleForFree = false;
     // 2.21: how to get access (schema.org `CreativeWork.offers`).

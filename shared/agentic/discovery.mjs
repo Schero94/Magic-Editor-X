@@ -16,7 +16,14 @@ import { escapeHtml } from '../render/nodes.mjs';
 import { escapeMarkdown } from '../render/markdown.mjs';
 import { cleanActionUrl, cleanBaseUrl } from './urls.mjs';
 import { clipText } from './mapping.mjs';
-import { MAW_VERSION, MAW_NAME, MAW_SPEC_URL, MAW_MEDIA_TYPE, WELL_KNOWN_PATH } from './constants.mjs';
+import {
+  MAW_VERSION,
+  MAW_NAME,
+  MAW_SPEC_URL,
+  MAW_MEDIA_TYPE,
+  WELL_KNOWN_PATH,
+  MAX_TITLE,
+} from './constants.mjs';
 
 /** Media types per representation. */
 export const REPRESENTATION_TYPES = Object.freeze({
@@ -261,6 +268,205 @@ export const buildSitemap = (entries, options = {}) => {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${rows
     .filter(Boolean)
     .join('\n')}\n</urlset>\n`;
+};
+
+/** 2.29: namespace of Google's news sitemap extension. */
+export const NEWS_SITEMAP_NAMESPACE = 'http://www.google.com/schemas/sitemap-news/0.9';
+/** 2.29: at most this many `<news:news>` entries per news sitemap (Google); more go to further pages. */
+export const NEWS_SITEMAP_MAX_URLS = 1000;
+/** 2.29: only articles first published within this many hours ("the last two days", Google). */
+export const NEWS_SITEMAP_MAX_AGE_HOURS = 48;
+
+/** Publication dates this far in the future still count (clock skew between hosts). */
+const NEWS_CLOCK_SKEW = 10 * 60 * 1000;
+/** The W3C Datetime forms Google accepts: a date, or a date with hh:mm[:ss[.s]] and a time zone. */
+const W3C_DATETIME =
+  /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|[+-](\d{2}):(\d{2})))?$/;
+/** Characters XML 1.0 does not allow (control characters, U+FFFE/U+FFFF, lone surrogates). */
+const XML_INVALID =
+  // eslint-disable-next-line no-control-regex -- control characters are exactly what is removed
+  /[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g;
+/** A surrogate pair, or a lone surrogate (not allowed in XML). */
+const SURROGATE = /[\ud800-\udbff][\udc00-\udfff]|[\ud800-\udfff]/g;
+
+/**
+ * A W3C Datetime string and its time in milliseconds, or null. Date-only values count from
+ * midnight UTC; impossible dates (February 30, hour 24) are refused.
+ * @param {unknown} value - ISO string or Date.
+ * @returns {{ text: string, time: number }|null} Date.
+ */
+const w3cDate = (value) => {
+  if (value instanceof Date) {
+    const time = value.getTime();
+    return Number.isFinite(time) ? { text: value.toISOString(), time } : null;
+  }
+  if (typeof value !== 'string') return null;
+  const text = value.trim();
+  const match = W3C_DATETIME.exec(text);
+  if (!match) return null;
+  const [year, month, day, hour, minute, second, zoneHour, zoneMinute] = match
+    .slice(1)
+    .map((part) => Number(part || 0));
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+  const valid =
+    calendar.getUTCFullYear() === year &&
+    calendar.getUTCMonth() === month - 1 &&
+    calendar.getUTCDate() === day &&
+    hour <= 23 &&
+    minute <= 59 &&
+    second <= 59 &&
+    zoneHour <= 23 &&
+    zoneMinute <= 59;
+  const time = valid ? Date.parse(text) : NaN;
+  return Number.isFinite(time) ? { text, time } : null;
+};
+
+/**
+ * The `news:language` code of a language tag: ISO 639 (two or three letters) in lower case, and
+ * `zh-cn` / `zh-tw` for Simplified and Traditional Chinese (Google's exceptions). A BCP 47 locale
+ * such as `de-DE` or `pt-BR` gives its language (`de`, `pt`). Chinese needs a script or region
+ * (`zh-Hans`, `zh-CN`, `zh-SG` give `zh-cn`; `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO` give `zh-tw`);
+ * a bare `zh` is refused, because it does not say which one.
+ * @param {unknown} value - Language tag.
+ * @returns {string} Code, or ''.
+ */
+const newsLanguage = (value) => {
+  if (typeof value !== 'string') return '';
+  const tag = value.trim().toLowerCase().replace(/_/g, '-');
+  if (!/^[a-z]{2,3}(?:-[a-z0-9]{1,8}){0,3}$/.test(tag)) return '';
+  const [language, ...rest] = tag.split('-');
+  if (language !== 'zh') return language;
+  if (rest.includes('hans')) return 'zh-cn';
+  if (rest.includes('hant')) return 'zh-tw';
+  if (rest.some((part) => part === 'cn' || part === 'sg')) return 'zh-cn';
+  if (rest.some((part) => part === 'tw' || part === 'hk' || part === 'mo')) return 'zh-tw';
+  return '';
+};
+
+/**
+ * Plain text for a news sitemap value: characters XML does not allow removed, spaces collapsed.
+ * @param {unknown} value - Text.
+ * @returns {string} Text (at most `MAX_TITLE` characters).
+ */
+const newsText = (value) =>
+  typeof value === 'string'
+    ? clipText(
+        value
+          .replace(XML_INVALID, ' ')
+          .replace(SURROGATE, (match) => (match.length === 2 ? match : ' '))
+          .replace(/\s+/g, ' '),
+        MAX_TITLE
+      )
+    : '';
+
+/**
+ * The publication of a news sitemap: its name, without anything in parentheses (Google: the name
+ * "as it appears on your articles on news.google.com, omitting anything in parentheses"), and
+ * the default language.
+ * @param {unknown} input - `{ name, language }`.
+ * @returns {{ name: string, language: string }} Publication.
+ * @throws {TypeError} Without a name.
+ */
+const newsPublication = (input) => {
+  const source = input && typeof input === 'object' ? input : {};
+  const name = newsText(typeof source.name === 'string' ? source.name.replace(/\([^()]*\)/g, ' ') : '');
+  if (!name) throw new TypeError('buildNewsSitemap: publication.name is required');
+  return { name, language: newsLanguage(source.language) };
+};
+
+/**
+ * The entries a news sitemap lists: a valid URL, title, language and first-publication date in
+ * the last 48 hours (at most ten minutes ahead, for clock skew), newest first, one per URL.
+ * @param {unknown} entries - Articles.
+ * @param {object} options - Options of `buildNewsSitemap`.
+ * @returns {Array<{ loc: string, title: string, name: string, language: string, published: string, lastmod: string }>} Entries.
+ * @throws {TypeError} Without `publication.name`.
+ */
+const recentNews = (entries, options) => {
+  const allow = options.allowHttpLocalhost === true;
+  const rules = {
+    baseUrl: cleanBaseUrl(options.baseUrl, { allowHttpLocalhost: allow }),
+    allowHttpLocalhost: allow,
+  };
+  const publication = newsPublication(options.publication);
+  const given = options.now === undefined ? NaN : new Date(options.now).getTime();
+  const now = Number.isFinite(given) ? given : Date.now();
+  const oldest = now - NEWS_SITEMAP_MAX_AGE_HOURS * 60 * 60 * 1000;
+  const items = [];
+  (Array.isArray(entries) ? entries : []).slice(0, 50000).forEach((entry, index) => {
+    if (!entry || typeof entry !== 'object') return;
+    const loc = cleanActionUrl(entry.url, rules);
+    const title = newsText(entry.title);
+    const language = entry.language === undefined ? publication.language : newsLanguage(entry.language);
+    const date = w3cDate(entry.datePublished);
+    if (!loc || !title || !language || !date || date.time < oldest || date.time > now + NEWS_CLOCK_SKEW)
+      return;
+    const modified = w3cDate(entry.lastModified);
+    items.push({
+      loc,
+      title,
+      language,
+      published: date.text,
+      time: date.time,
+      index,
+      lastmod: modified ? modified.text : '',
+    });
+  });
+  items.sort((a, b) => b.time - a.time || a.index - b.index);
+  const seen = new Set();
+  return items
+    .filter((item) => !seen.has(item.loc) && seen.add(item.loc))
+    .map(({ loc, title, language, published, lastmod }) => ({
+      loc,
+      title,
+      name: publication.name,
+      language,
+      published,
+      lastmod,
+    }));
+};
+
+/**
+ * 2.29: how many news sitemap pages these entries fill (at least 1; an empty sitemap is valid).
+ * @param {Array<object>} entries - Articles, as for `buildNewsSitemap`.
+ * @param {object} options - Options, as for `buildNewsSitemap` (`page` is ignored).
+ * @returns {number} Pages.
+ * @throws {TypeError} Without `publication.name`.
+ */
+export const newsSitemapPageCount = (entries, options = {}) =>
+  Math.max(1, Math.ceil(recentNews(entries, options).length / NEWS_SITEMAP_MAX_URLS));
+
+/**
+ * 2.29: builds a Google News sitemap
+ * (https://developers.google.com/search/docs/crawling-indexing/sitemaps/news-sitemap): one `<url>`
+ * with `<news:news>` (publication name and language, first publication date, title) per article
+ * first published in the last 48 hours, newest first, at most 1,000 per sitemap (`page` selects
+ * further pages; `newsSitemapPageCount` says how many). Entries without a valid URL, title,
+ * language or W3C date are skipped. Values are XML-escaped; URLs follow the URL rules of the
+ * agentic layer (absolute https, or site-relative with `baseUrl`).
+ * @param {Array<{ url: string, title: string, datePublished: string|Date, language?: string, lastModified?: string|Date }>} entries -
+ *   Articles: page URL, title as on the page, first publication date, optional language (default
+ *   the publication's) and last modification.
+ * @param {{ publication: { name: string, language?: string }, baseUrl?: string, allowHttpLocalhost?: boolean, now?: Date|number|string, page?: number }} options -
+ *   The publication (name as it appears on news.google.com, default language), the URL rules, the
+ *   reference time (default now) and the page (default 1).
+ * @returns {string} XML.
+ * @throws {TypeError} Without `publication.name`.
+ */
+export const buildNewsSitemap = (entries, options = {}) => {
+  const page = Number.isInteger(options.page) && options.page > 0 ? options.page : 1;
+  const start = (page - 1) * NEWS_SITEMAP_MAX_URLS;
+  const rows = recentNews(entries, options)
+    .slice(start, start + NEWS_SITEMAP_MAX_URLS)
+    .map(
+      (item) =>
+        `<url><loc>${xml(item.loc)}</loc>${item.lastmod ? `<lastmod>${xml(item.lastmod)}</lastmod>` : ''}` +
+        `<news:news><news:publication><news:name>${xml(item.name)}</news:name>` +
+        `<news:language>${xml(item.language)}</news:language></news:publication>` +
+        `<news:publication_date>${xml(item.published)}</news:publication_date>` +
+        `<news:title>${xml(item.title)}</news:title></news:news></url>`
+    );
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="${NEWS_SITEMAP_NAMESPACE}">\n${rows.map((row) => `${row}\n`).join('')}</urlset>\n`;
 };
 
 /**

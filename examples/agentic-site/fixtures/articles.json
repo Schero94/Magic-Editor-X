@@ -1,5 +1,5 @@
 {
-  "note": "Synthetic data. The paywalled body is what Strapi sends to a reader without access (the teaser). `offers` mirrors `paywall.offers`; the second sponsored block of harbour-pass has ended and never renders.",
+  "note": "Synthetic data. The paywalled body is what Strapi sends to a reader without access (the teaser). `offers` mirrors `paywall.offers`; the second sponsored block of harbour-pass has ended and never renders. Authors and images of harbour-pass (2.29) are fictitious; the image files do not exist.",
   "entries": [
     {
       "slug": "harbour-history",
@@ -231,6 +231,15 @@
       "section": "visit",
       "publishedAt": "2026-11-20T09:00:00.000Z",
       "updatedAt": "2026-11-21T09:00:00.000Z",
+      "authors": [
+        { "name": "Alex Example", "url": "/staff/alex-example" },
+        { "name": "Example News Agency", "type": "Organization", "url": "https://agency.example.test/" }
+      ],
+      "image": [
+        "/images/harbour-pass-16x9.jpg",
+        "/images/harbour-pass-4x3.jpg",
+        "/images/harbour-pass-1x1.jpg"
+      ],
       "body": {
         "time": 1764547200000,
         "version": "2.31.7",

@@ -11,6 +11,7 @@ A small, framework-independent web server that shows how a public site uses the 
 | `/articles/<slug>.md`                           | Markdown (`text/markdown`).                                                                                                |
 | `/articles/<slug>.agent.json`                   | The MAW document (`?mex=agent` / digest key `agentic`).                                                                    |
 | `/llms.txt`, `/sitemap.xml`                     | Discovery files built with `buildLlmsTxt` and `buildSitemap`.                                                              |
+| `/news-sitemap.xml`                             | 2.29: Google News sitemap (`buildNewsSitemap`) of the articles first published in the last 48 hours.                       |
 | `/.well-known/mex-agentic.json`                 | The experimental site manifest (`buildManifest`). Not a registered well-known URI; leave it out if you do not want it.     |
 | `/feeds/offers.json`, `/feeds/sponsored.json`   | 2.24: what Strapi's `/api/magic-editor-x/agentic/feeds/offers` and `/feeds/sponsored` return for these fixtures.           |
 | `/go/offer/<id>`, `/go/sponsored/<campaignId>`  | 2.24: click routes: count the click through `onEvent`, then redirect (302) to a known offer or active campaign only.       |
