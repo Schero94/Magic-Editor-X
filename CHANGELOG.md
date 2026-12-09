@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+# [2.28.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.27.0...v2.28.0) (2026-12-09)
 
-### Summary
+### What's in this release
 
 New opt-in browser module `magic-editor-x/webmcp` for [WebMCP](https://webmachinelearning.github.io/webmcp/), the W3C Community Group draft that lets a page offer tools to an AI agent running in the reader's browser. It turns the MAW document of the open article into tools: `read-article` (Markdown or text in bounded parts; a paywalled article gives its free preview), `list-offers`, `list-links` (paid links marked) and `show-link` (scrolls to a link and focuses it; it never navigates, submits or buys), plus `search-articles` and `list-sections` on your own public endpoints. Every answer of a page with paid placements carries the sponsorship disclosure. The React and Vue components get an opt-in `webmcp` prop and a `useWebMcpTools` hook/composable, and the reference front end registers the tools. WebMCP is a draft with origin trials in Chrome (149+) and Edge (150+), support in ChatGPT Desktop and Brave Leo (1.102.2, expected 2027-01-05), and none in Firefox or Safari (checked 2026-12-09).
 
-### Action
+### Do I need to do anything?
 
 Nothing is required: nothing changes until you call `registerWebMcpTools` or set the `webmcp` prop, and without `document.modelContext` neither does anything or loads anything. To offer the tools, pass the MAW document of the article as this reader got it (the digest's `agentic` key or `?mex=agent`, fetched with the reader's access) and see [WebMCP (in-browser agents)](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#webmcp-in-browser-agents). TypeScript users with `skipLibCheck: false` no longer get errors from the agentic and render declarations.
+
+### Features
+
+* **webmcp:** WebMCP tools for the open article in the reader's browser ([#90](https://github.com/Schero94/Magic-Editor-X/issues/90)) ([265e040](https://github.com/Schero94/Magic-Editor-X/commit/265e04062d4f729f8661d6e855c5e6141b36a0b3))
 
 ### Added
 
