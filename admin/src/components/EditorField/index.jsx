@@ -343,11 +343,11 @@ const PanelSlot = styled(Box)`
 `;
 
 /** Settings page that explains the CSP sources (registered in admin/src/index.js). */
-/** 2.26: offers of a site without `paywall.offers` (no request). */
+/** 2.27: offers of a site without `paywall.offers` (no request). */
 const noOffers = () => Promise.resolve([]);
 
 /**
- * 2.26: `buildTools` options of the agentic layer: the block menu's hints for AI agents (while the
+ * 2.27: `buildTools` options of the agentic layer: the block menu's hints for AI agents (while the
  * agentic output is on) and the paywall break's offer select (offers load once per page).
  * @param {object|null} config - Editor configuration (`GET /config`).
  * @returns {{ agentic?: boolean, offerCount?: number, loadOffers?: Function }} Options.
@@ -724,7 +724,7 @@ const EditorFieldBody = ({
   // 2.11 "Import file" and "Export file" (More tools > Import and export).
   const [importOpen, setImportOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  // 2.26 "Agent preview" (More tools > View).
+  // 2.27 "Agent preview" (More tools > View).
   const [agentViewOpen, setAgentViewOpen] = useState(false);
   const [importHasContent, setImportHasContent] = useState(false);
   // 2.13: the field has the image tool (its preset allows images) when the import dialog opens.

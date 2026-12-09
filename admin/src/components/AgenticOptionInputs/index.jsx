@@ -5,7 +5,7 @@ import { useT } from '../ui/useT';
 import { loadOffers } from '../../editor/offers-store';
 
 /**
- * Content-Type Builder inputs of the 2.26 agentic field options, registered in the plugin's admin
+ * Content-Type Builder inputs of the 2.27 agentic field options, registered in the plugin's admin
  * `bootstrap` (`apis.forms.components.add`) like the "Component blocks" input.
  *
  * - `PaywallOfferInput` (`options.paywallOffer`): the offer a teaser of this field shows when its
@@ -13,7 +13,7 @@ import { loadOffers } from '../../editor/offers-store';
  *   that is no longer configured stays selectable, marked, so it can be cleared.
  * - `AgenticSwitchInput` (`options.agentic`, `options.agenticActions`): a checkbox that is on
  *   unless the option is turned off (`agentic: 'off'`, `agenticActions: false`), so fields
- *   created before 2.26, which have no value, show what the server does with them.
+ *   created before 2.27, which have no value, show what the server does with them.
  */
 
 /** State labels of offers that are not active (`{title}`). */

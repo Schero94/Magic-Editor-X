@@ -66,8 +66,8 @@ Strapi refuses to start with an invalid offer and names the offer index and fiel
 
 ## Choose the offer of an article
 
-1. **Per break block**: `data.offer` of the Paywall break (`{ "type": "paywall", "data": { "_mex": 1, "offer": "monthly-pass" } }`). Since 2.26 the block has an **Offer shown to readers** select in the editor (where `paywall.offers` has offers); scheduled, expired, sold-out and unknown offers are marked there.
-2. **Per field**: the field option `paywallOffer` (`"options": { "paywall": "break", "paywallOffer": "monthly-pass" }` in the content-type schema). In the Content-Type Builder (2.26): Advanced settings > Paywall and free preview > **Default offer**. It covers values without an offer on their break and fallback cuts (`blocks`, `words`).
+1. **Per break block**: `data.offer` of the Paywall break (`{ "type": "paywall", "data": { "_mex": 1, "offer": "monthly-pass" } }`). Since 2.27 the block has an **Offer shown to readers** select in the editor (where `paywall.offers` has offers); scheduled, expired, sold-out and unknown offers are marked there.
+2. **Per field**: the field option `paywallOffer` (`"options": { "paywall": "break", "paywallOffer": "monthly-pass" }` in the content-type schema). In the Content-Type Builder (2.27): Advanced settings > Paywall and free preview > **Default offer**. It covers values without an offer on their break and fallback cuts (`blocks`, `words`).
 
 ## What callers get
 

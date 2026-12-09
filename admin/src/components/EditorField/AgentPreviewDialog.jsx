@@ -6,7 +6,7 @@ import { CodeSnippet } from '../ui/CodeSnippet';
 import { TouchModalContent } from '../ui/touch';
 
 /**
- * "Agent preview" (2.26, More tools > View): what an anonymous reader without access, a search
+ * "Agent preview" (2.27, More tools > View): what an anonymous reader without access, a search
  * engine or an AI agent gets from this field, as HTML, Markdown, plain text and (agentic output
  * on) the Magic Agentic Web JSON. The server renders the editor's current content, unsaved
  * changes included (`POST /agentic/preview`): the paywall cuts it as it would for a reader

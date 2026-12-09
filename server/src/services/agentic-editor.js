@@ -5,7 +5,7 @@ const { resolveEditorField } = require('../utils/editor-fields');
 const { offerState } = require('../../../shared/agentic/offers.mjs');
 
 /**
- * 2.26: what the editor needs from the agentic layer.
+ * 2.27: what the editor needs from the agentic layer.
  *
  * - `offers()`: the configured paywall offers as the break block's picker and the field option
  *   list them (id, title, state). No prices, URLs or terms: the picker names an offer, the
