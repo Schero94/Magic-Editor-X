@@ -6,6 +6,7 @@
       "title": "A short history of the example harbour",
       "summary": "Why the harbour moved twice in two hundred years.",
       "locale": "en",
+      "section": "history",
       "publishedAt": "2026-11-02T09:00:00.000Z",
       "updatedAt": "2026-11-03T09:00:00.000Z",
       "body": {
@@ -102,6 +103,7 @@
       "title": "Harbour tours compared",
       "summary": "Three tours, their length and price, and how to book.",
       "locale": "en",
+      "section": "visit",
       "publishedAt": "2026-11-10T09:00:00.000Z",
       "updatedAt": "2026-11-12T09:00:00.000Z",
       "body": {
@@ -186,6 +188,7 @@
       "title": "How a container finds its ship",
       "summary": "The yard planning rules, step by step.",
       "locale": "en",
+      "section": "logistics",
       "publishedAt": "2026-11-20T09:00:00.000Z",
       "updatedAt": "2026-11-20T09:00:00.000Z",
       "body": {
@@ -225,6 +228,7 @@
       "title": "Getting around the harbour",
       "summary": "Ferries, fares, berths and a day pass.",
       "locale": "en",
+      "section": "visit",
       "publishedAt": "2026-11-20T09:00:00.000Z",
       "updatedAt": "2026-11-21T09:00:00.000Z",
       "body": {
@@ -310,6 +314,23 @@
           }
         ]
       }
+    }
+  ],
+  "sections": [
+    {
+      "id": "history",
+      "name": "History",
+      "description": "How the example harbour came to be."
+    },
+    {
+      "id": "visit",
+      "name": "Visit",
+      "description": "Tours, ferries and passes."
+    },
+    {
+      "id": "logistics",
+      "name": "Logistics",
+      "description": "How cargo moves through the yard."
     }
   ],
   "offers": [

@@ -165,3 +165,50 @@ test('2.24: click routes count known targets only and never redirect anywhere el
     { type: 'offer_click', offer: 'harbour-pass' },
   ]);
 });
+
+test('2.28: with the webmcp option pages register WebMCP tools; without it nothing changes', () => {
+  const {
+    entries: list,
+    offers: offerList,
+    sections,
+  } = JSON.parse(
+    readFileSync(new URL('../examples/agentic-site/fixtures/articles.json', import.meta.url), 'utf8')
+  );
+  const site = createSite({
+    agentic,
+    render,
+    entries: list,
+    offers: offerList,
+    sections,
+    baseUrl: BASE,
+    webmcp: { script: 'export const marker = 1;\n' },
+    now: () => Date.parse('2026-12-01T12:00:00Z'),
+  });
+  const ask = (url) => site.handle({ method: 'GET', url, headers: {} });
+  const page = ask('/articles/harbour-pass').body;
+  assert.match(page, /<script type="module" src="\/assets\/webmcp-page\.mjs"><\/script>/);
+  const embedded = /<script type="application\/json" id="mex-agentic">([^<]*)<\/script>/.exec(page);
+  assert.deepEqual(JSON.parse(embedded[1]), JSON.parse(ask('/articles/harbour-pass.agent.json').body));
+  assert.equal(ask('/assets/webmcp.mjs').body, 'export const marker = 1;\n');
+  assert.match(ask('/assets/webmcp-page.mjs').headers['content-type'], /^text\/javascript/);
+  const found = JSON.parse(ask('/search.json?q=harbour&limit=2').body);
+  assert.equal(found.items.length, 2);
+  assert.ok(found.items.every((item) => item.url.startsWith('/articles/')));
+  assert.deepEqual(JSON.parse(ask('/search.json?q=').body), { items: [] });
+  assert.equal(
+    JSON.parse(ask('/search.json?q=harbour&limit=500').body).items.length,
+    3,
+    'every match, at most 10'
+  );
+  assert.deepEqual(
+    JSON.parse(ask('/sections.json').body).items.map((item) => item.url),
+    ['/sections/history', '/sections/visit', '/sections/logistics']
+  );
+  assert.match(ask('/sections/visit').body, /Harbour tours compared/);
+  assert.equal(ask('/sections/unknown').status, 404);
+
+  // The default demo (no webmcp option) has none of it.
+  assert.doesNotMatch(get('/articles/harbour-pass').body, /mex-agentic"|webmcp/);
+  for (const path of ['/assets/webmcp.mjs', '/search.json', '/sections.json', '/sections/visit'])
+    assert.equal(get(path).status, 404, path);
+});

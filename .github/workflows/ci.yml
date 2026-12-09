@@ -400,6 +400,34 @@ jobs:
           STRAPI_TELEMETRY_DISABLED: 'true'
         run: npm run test:paywall-host
 
+  webmcp-browser:
+    # WebMCP (2.28) in a real browser: headless Chromium from Playwright with the WebMCP feature
+    # switch (--enable-features=WebMCP, chrome://flags/#enable-webmcp-testing) loads the reference
+    # front end (examples/agentic-site, synthetic fixtures, 127.0.0.1 only) and calls the tools
+    # through document.modelContext.getTools() and executeTool(): article and site tools, paywall
+    # preview, sponsorship disclosure, show-link without navigation, unregistering by AbortSignal,
+    # Permissions-Policy tools=() and a cross-origin frame with and without exposedTo. When the
+    # browser has no document.modelContext the tests are skipped and the job summary says why.
+    name: WebMCP in headless Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies (no lifecycle scripts)
+        run: npm ci --ignore-scripts
+      - name: Install headless Chromium for Playwright
+        run: npx playwright install --with-deps --only-shell chromium
+      - name: WebMCP browser tests
+        run: npm run test:webmcp-browser
+
   peer-floor:
     runs-on: ubuntu-latest
     timeout-minutes: 30

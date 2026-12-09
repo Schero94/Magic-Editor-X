@@ -2,6 +2,7 @@
 
 import type { ComponentType, ReactElement, ReactNode } from 'react';
 import type { RenderBlock, RenderNode, RenderOptions } from './render.js';
+import type { RegisterWebMcpToolsOptions, WebMcpRegistration } from './webmcp.js';
 
 /** Helpers handed to a block component. */
 export interface ReactBlockHelpers {
@@ -30,10 +31,29 @@ export interface MagicEditorXContentProps {
   options?: RenderOptions;
   /** Per-type components; return null to hide a block. */
   components?: Record<string, ComponentType<BlockComponentProps>>;
+  /**
+   * 2.28, opt-in: registers the WebMCP tools of the page in the browser (see `useWebMcpTools`).
+   * Ignored in React Server Components.
+   */
+  webmcp?: WebMcpComponentOptions;
 }
+
+/**
+ * Options of the `webmcp` prop and `useWebMcpTools`: the MAW document of the value as this reader
+ * got it plus the options of `registerWebMcpTools` (the component manages the signal).
+ */
+export type WebMcpComponentOptions = Omit<RegisterWebMcpToolsOptions, 'signal' | 'root'>;
 
 /** Renders stored content as React elements (a fragment, no wrapper element). */
 export declare function MagicEditorXContent(props: MagicEditorXContentProps): ReactElement;
+/**
+ * 2.28: registers the WebMCP tools of an article page while the component is mounted (client
+ * components only). `magic-editor-x/webmcp` is loaded only when the browser has WebMCP.
+ * Returns the result of the last registration, null before.
+ */
+export declare function useWebMcpTools(
+  options: WebMcpComponentOptions | null | undefined
+): WebMcpRegistration | null;
 /** React nodes of a `renderTree` result. */
 export declare function treeToReact(nodes: RenderNode[]): ReactNode[];
 export default MagicEditorXContent;

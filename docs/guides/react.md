@@ -50,4 +50,8 @@ With `code.copyButton`, the component renders a `<button type="button">` and a p
 
 `MagicEditorXContent` uses no hooks and renders in a Server Component, including `components` and function options. The copy button needs state and a click handler: in a Server Component it is rendered as static markup. Either render the component inside a Client Component (`'use client'`), or call `enhanceCodeBlocks()` from `magic-editor-x/render` in a small client effect, which wires the static buttons.
 
+## WebMCP tools (2.28, opt-in)
+
+`webmcp={{ document: agentic }}` registers the WebMCP tools of the article (`read-article`, `list-offers`, `list-links`, `show-link`) while the component is mounted, so an agent in the reader's browser can read the page through them. `agentic` is the MAW document of the same value as this reader got it (the digest's `agentic` key). The prop needs a Client Component; in a Server Component it is ignored and the HTML is the same with or without it. `useWebMcpTools({ document: agentic, ...options })` does the same in your own component and returns the registration result. `magic-editor-x/webmcp` is loaded only in browsers with `document.modelContext`. Options, status and security: [WebMCP in the agentic web guide](https://github.com/Schero94/Magic-Editor-X/blob/main/docs/guides/agentic-web.md#webmcp-in-browser-agents).
+
 CSS for line numbers and the class list are in the [Astro guide](astro.md#3-styling).

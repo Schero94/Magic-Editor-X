@@ -1,4 +1,4 @@
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { runIsolated } from './run-isolated.mjs';
@@ -53,6 +53,46 @@ for (const [format, agentic] of [
     throw new Error(`${format} agentic bundle produced an invalid MAW document`);
 }
 console.log('Magic Editor X CJS and ESM agentic bundles load and build MAW 1.0');
+
+// 2.28 WebMCP (`magic-editor-x/webmcp`): both formats build the article tools of a MAW document and
+// resolve as unsupported without a browser; the React and Vue bundles keep it a separate import.
+const cjsWebMcp = require('../dist/webmcp/index.js');
+const esmWebMcp = await import('../dist/webmcp/index.mjs');
+for (const [format, webmcp] of [
+  ['CJS', cjsWebMcp],
+  ['ESM', esmWebMcp],
+]) {
+  for (const name of ['registerWebMcpTools', 'registerSiteTools', 'webMcpArticleTools', 'webMcpAvailability'])
+    if (typeof webmcp[name] !== 'function') throw new Error(`${format} webmcp bundle must export ${name}`);
+  const doc = cjsAgentic.renderAgentic(smoke, { document: { title: 'Smoke' } });
+  const tools = webmcp.webMcpArticleTools(doc);
+  if (!tools || tools[0].name !== 'read-article')
+    throw new Error(`${format} webmcp bundle built no article tools`);
+  const result = await webmcp.registerWebMcpTools({ document: doc });
+  if (result.status !== 'unsupported')
+    throw new Error(`${format} webmcp bundle must be unsupported outside a browser`);
+}
+for (const name of ['react', 'vue']) {
+  const extra = (await readdir(new URL(`../dist/${name}/`, import.meta.url))).filter(
+    (file) => !file.startsWith('index.')
+  );
+  if (extra.length) throw new Error(`dist/${name} has files the bundle does not use: ${extra.join(', ')}`);
+}
+for (const file of ['react/index.mjs', 'react/index.js', 'vue/index.mjs', 'vue/index.js']) {
+  const source = await readFile(new URL(`../dist/${file}`, import.meta.url), 'utf8');
+  if (!source.includes('import("magic-editor-x/webmcp")') || source.includes('registerBatch'))
+    throw new Error(`dist/${file} must load magic-editor-x/webmcp lazily, not bundle it`);
+}
+console.log('Magic Editor X CJS and ESM webmcp bundles load; React and Vue load them lazily');
+
+// The declarations next to the bundles resolve every relative import inside dist.
+for (const name of ['render', 'react', 'vue', 'blocks', 'math', 'agentic', 'webmcp'])
+  for (const file of ['index.d.ts', 'index.d.mts']) {
+    const types = await readFile(new URL(`../dist/${name}/${file}`, import.meta.url), 'utf8');
+    const left = types.match(/(?:from |import\()'\.\/[a-z]+\.js'/);
+    if (left) throw new Error(`dist/${name}/${file} has an unresolved import: ${left[0]}`);
+  }
+console.log('Magic Editor X type declarations in dist resolve their imports');
 
 // Custom block SDK (`magic-editor-x/blocks`): both formats define a block that
 // the render bundle (a separate bundle) accepts through the `blocks` option.

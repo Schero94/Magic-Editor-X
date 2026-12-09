@@ -18,6 +18,8 @@ Magic Editor X does not index or crawl anything. There is no Magic Editor X sear
 2. **The agent reads the page it found.** This is where Magic Editor X helps: server-rendered HTML with the full facts, Schema.org JSON-LD, the paywall teaser and its offer, and, on request, Markdown, plain text or the MAW document of the same content (`Accept` negotiation, `Link` headers, `rel="alternate"` links).
 3. **Optional site-wide hints.** `sitemap.xml` helps search engines index pages sooner. `llms.txt` is read by some tools and ignored by others. `/.well-known/mex-agentic.json` and the feeds are an experimental Magic Editor X convention that no assistant is known to look for.
 
+4. **In the reader's browser (optional, 2.28).** An agent built into the browser, such as Chrome's or ChatGPT Desktop's, works in the tab the reader already has open. With [WebMCP](#webmcp-in-browser-agents) the page offers it a few tools (read the article, list offers and links, search the site) instead of making it scrape the page.
+
 In short: search engines decide whether an agent finds a page; Magic Editor X decides how well the agent understands it once it is there. To check step 1, search for the page in a normal search engine and look at its crawl reports (for example Google Search Console or Bing Webmaster Tools). Setup for steps 2 and 3: [Discovery on your public site](#discovery-on-your-public-site).
 
 ### Checklist
@@ -42,7 +44,8 @@ None of these steps makes an assistant cite you; together they remove the usual 
 | 3        | Human-readable Markdown   | `.md` URL or `Accept: text/markdown`      | `?mex=markdown`, `digest.markdown`, `negotiateRepresentation` |
 | 4        | Plain text                | any text consumer                         | `?mex=text`, `fallback.text`, the `text` of every block       |
 | 5        | Experimental agentic JSON | `?format=agent` URL, `Accept` negotiation | `?mex=agent`, `renderAgentic`, `buildManifest`                |
-| 6        | Provider integrations     | later, optional                           | not part of 1.0                                               |
+| 6        | In-browser agent tools    | the reader's open page (WebMCP draft)     | `magic-editor-x/webmcp`, React/Vue `webmcp` prop (2.28)       |
+| 7        | Provider integrations     | later, optional                           | not part of 1.0                                               |
 
 ## Turn it on
 
@@ -711,11 +714,127 @@ If something is missing, Strapi logs `IndexNow is on but not ready (<problem>)` 
 - A submission says only that a URL changed. "Submitting a URL does not guarantee immediate indexing": the engine decides whether to crawl it, and a 200 "only indicates that the search engine has received your URL".
 - No AI assistant is notified. Whether an assistant ever finds the page still depends on the search index it uses and on its own crawler.
 
+## WebMCP (in-browser agents)
+
+2.28, opt-in. `magic-editor-x/webmcp` registers [WebMCP](https://webmachinelearning.github.io/webmcp/) tools for the article a reader has open, so an agent in the reader's browser can read it, list its offers and links, and search the site through the page instead of scraping it.
+
+**Status (checked 2026-12-09).** WebMCP is a Draft Community Group Report of the W3C Web Machine Learning Community Group, not a W3C Standard, and it still changes: the API moved from `navigator.modelContext` to `document.modelContext`, `provideContext()` and `clearContext()` were removed and `registerTool()` now returns a promise. Support according to the group's [implementation status](https://github.com/webmachinelearning/webmcp/blob/main/implementation-status.md):
+
+| Browser or agent | WebMCP                                                                                  |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Chrome           | Origin trial from Chrome 149; for local testing `chrome://flags/#enable-webmcp-testing` |
+| Edge             | Origin trial from Edge 150                                                              |
+| ChatGPT Desktop  | Supported                                                                               |
+| Brave (Leo)      | From Brave 1.102.2, expected on 2027-01-05                                              |
+| Firefox, Safari  | No implementation; standards positions open                                             |
+
+Tested: every tool below in headless Chromium 159.0.8154.6 (Playwright 1.65.1, `--enable-features=WebMCP`, the switch behind the flag) through `document.modelContext.getTools()` and `executeTool()`, and against the official polyfill [`@w3c/webmcp-polyfill`](https://www.npmjs.com/package/@w3c/webmcp-polyfill) 0.2.1. Not tested: whether a real agent (Gemini in Chrome, ChatGPT Desktop, Leo) calls them and how it uses the answers.
+
+### How it differs from MAW and crawling
+
+|                         | Crawling, Markdown, MAW                                   | WebMCP                                                                  |
+| ----------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Who asks                | A search engine or an assistant's fetcher, on its servers | An agent in the reader's own browser tab                                |
+| What it sees            | What your server returns for that URL to that client      | What this page shows this reader (their session, their access)          |
+| How it finds the page   | Search index, sitemap, links                              | The reader opened it; tools exist only while the page is open           |
+| What you provide        | HTML, JSON-LD, `.md`, `?mex=agent`                        | JavaScript tools registered with `document.modelContext.registerTool()` |
+| Works without a browser | Yes                                                       | No                                                                      |
+
+WebMCP does not replace anything above: crawlers never run it, so the public HTML stays the source of truth. The article tools are built from the same MAW document, so the facts are the same.
+
+### The tools
+
+| Tool              | Answers with                                                                                                                                      | Annotations   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `read-article`    | The article as Markdown or plain text in parts of about 1,200 characters (`part`, `parts`); a paywalled article gives its free preview and a note | read-only     |
+| `list-offers`     | The offers of a paywalled article: title, price, billing, link, terms (only when the document has offers)                                         | read-only     |
+| `list-links`      | Actions and links of the article with label, URL and `sponsored: true` for paid ones, 20 per part                                                 | read-only     |
+| `show-link`       | Scrolls to one of those links and focuses it; the reader opens it with a click. It never navigates, submits or buys                               | not read-only |
+| `search-articles` | `registerSiteTools`: up to 10 results of your own public search endpoint                                                                          | read-only     |
+| `list-sections`   | `registerSiteTools`: the sections of your site                                                                                                    | read-only     |
+
+Every answer of a page with paid placements carries `advertising: { note, placements: [{ disclosure, advertiser }] }`; paid links and results also carry `sponsored: true`. Problems come back as `{ error: { code, message } }` (`invalid_input`, `unknown_link`, `unavailable`, `cancelled`, `failed`) so the agent can correct itself; a tool never throws. No tool has `consequentialHint`; the draft has no user-confirmation API yet (Chrome's [security guidance](https://developer.chrome.com/docs/ai/webmcp/secure-tools) mentions a proposed `requestUserInteraction()`, the current draft does not define it), so the reader's own click is the confirmation and nothing is bought, booked, submitted or signed in by a tool.
+
+### Turn it on
+
+The tools need the MAW document **as this reader got it**: the digest's `agentic` key (`?mex=digest` with `agentic.enabled`) or `?mex=agent`, fetched with the reader's access, the same response the page rendered. A document fetched with a token that has more access would let the tools return more than the page shows.
+
+Plain HTML: embed the document and register in a module script.
+
+```js
+// Server: next to the rendered article
+import { serializeJsonLd } from 'magic-editor-x/agentic';
+const embed = `<script type="application/json" id="mex-agentic">${serializeJsonLd(digest.agentic)}</script>`;
+```
+
+```js
+// Browser (bundled with your front-end code)
+import { readAgenticDocument, registerWebMcpTools, registerSiteTools } from 'magic-editor-x/webmcp';
+
+const controller = new AbortController(); // abort on single-page app navigation
+registerWebMcpTools({ document: readAgenticDocument('#mex-agentic'), signal: controller.signal });
+registerSiteTools({
+  search: { url: '/api/site-search' },
+  sections: { url: '/sections.json' },
+  signal: controller.signal,
+});
+```
+
+React (a client component; the prop is ignored in React Server Components):
+
+```jsx
+'use client';
+import { MagicEditorXContent } from 'magic-editor-x/react';
+
+export const Article = ({ body, agentic }) => (
+  <MagicEditorXContent value={body} webmcp={{ document: agentic }} />
+);
+```
+
+Vue and Nuxt (registers after mount, never during server-side rendering):
+
+```vue
+<MagicEditorXContent :value="body" :webmcp="{ document: agentic }" />
+```
+
+`useWebMcpTools(options)` does the same in your own React component or Vue `setup()`; it returns the registration result. Both unregister on unmount and register again when the document or an option changes, and both load `magic-editor-x/webmcp` only when the browser has `document.modelContext`, so other browsers download nothing extra. The reference front end (`examples/agentic-site`) does all of this; `npm run test:webmcp-browser` runs it in headless Chromium.
+
+Every call resolves to `{ status, tools }`: `registered`, `unsupported` (no WebMCP: nothing happened), `not-allowed` (Permissions Policy), `aborted`, `invalid` (with `problem`: `document`, `options`, `exposedTo`, `no_tools`) or `failed` (with the browser's `error` name, for example a name another script already registered). A batch registers all tools or none.
+
+| Option               | Default    | Purpose                                                                                                                                       |
+| -------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `document`           | required   | The MAW document (article tools).                                                                                                             |
+| `signal`             | none       | Aborting it unregisters the tools.                                                                                                            |
+| `prefix`             | `''`       | Up to 15 of `A-Z a-z 0-9 _ . -` before every name, for pages with two tool sets (`news.read-article`).                                        |
+| `titles`, `labels`   | English    | Tool titles and the notes in answers, in your page's language.                                                                                |
+| `partSize`           | `1200`     | Characters per `read-article` part (300 to 20,000). Chrome suggests about 1,500 characters per answer.                                        |
+| `format`             | `markdown` | Default of `read-article` (`markdown` or `text`).                                                                                             |
+| `tools`              | all        | `{ listOffers: false, listLinks: false, showLink: false }` turns single article tools off.                                                    |
+| `untrustedContent`   | `false`    | Sets `untrustedContentHint` on the read tools, for pages with comments or other user content.                                                 |
+| `exposedTo`          | none       | https origins (http only for local hosts) of cross-origin pages that embed yours in a frame and may see the tools.                            |
+| `search`, `sections` | none       | Site tools: `{ url }` of a same-origin endpoint (`search` gets `?q=&limit=`) answering `{ items: [...] }`, or a function returning the items. |
+| `hosts`              | none       | Extra hosts that site tool results may link to.                                                                                               |
+
+Search results are `{ title, url, summary?, section?, datePublished?, sponsored? }`, sections `{ name, url, description? }`. If your search is Strapi's REST API, put a small endpoint of your front end in front of it: the browser never gets a Strapi admin URL or a token.
+
+### Security and privacy
+
+- **Only what the page shows.** The article tools answer from the document in the page and never request article content. A paywalled article answers with its preview, the offers and a note.
+- **Bounded output.** Parts of about 1,200 characters, lists of 20, texts and URLs cleaned and cut (control characters removed, `http(s)` only, no credentials, at most 2,048 characters per URL); a document over 200,000 characters of text is read only up to that point.
+- **Input checks.** Every call is checked against the tool's `inputSchema` (unknown keys, types, lengths, ranges) before anything runs; `show-link` accepts only URLs that `list-links` or `list-offers` returned.
+- **Site tools** call only same-origin endpoints, with `GET`, without cookies (`credentials: 'omit'`), refusing redirects, within 5 seconds and 256 KB, JSON only; result links must be on your site or in `hosts`.
+- **Permissions Policy.** `Permissions-Policy: tools=()` turns WebMCP off for a page (`not-allowed`). The default allowlist is the page's own origin: a cross-origin frame needs `allow="tools"` from the embedding page, and its tools reach the embedding page only when the frame lists that origin in `exposedTo`.
+- **No hidden instructions.** Descriptions say what a tool does; answers contain content and fixed notes, never prompts.
+- **Visible to the reader's agents only.** The tools exist while the page is open and are offered to agents the reader runs in that browser. They contain nothing the page does not already display.
+
+Limitations: the draft changes; tool names, budgets and annotations follow Chrome's guidance of October 2026 and may change with it. No `outputSchema` is declared, because answers can be an error object and Chrome treats output schemas as optional. The declarative form API (`toolname` on `<form>`) is not used: a form tool would submit. `waitForToolsUntil()` is called when the browser has it (Chrome 160 and later).
+
 ## Security
 
 - **Authorization before serialization.** MAW is built from the value after the paywall; callers without access get the locked document of the teaser (preview blocks, the offer, the continue link) and nothing after the break. Admin routes, the Content Manager and MCP are unchanged.
 - **Treat content as untrusted.** Texts come from the shared content policy (inline HTML parsed by the strict inline parser, then reduced to text); no HTML from content is in MAW.
 - **URLs:** absolute `https:` only (`http:` for local hosts with `allowHttpLocalhost`), no credentials, no control characters or backslashes, at most 2048 characters, optional host allowlist. Relative links are resolved with `agentic.publicUrl` or left out. There is no redirect endpoint (no open redirect), and the layer never fetches a URL from content or a request (no SSRF surface); its only outgoing request is the optional IndexNow POST to a fixed endpoint list (2.25).
+- **WebMCP (2.28):** tools answer only from the document the page rendered for the reader, never navigate or buy, carry the sponsorship disclosure and honour `Permissions-Policy: tools=()`; see [WebMCP](#security-and-privacy).
 - **Counting routes (2.25):** crawler visits are accepted only with a Content API token, only as a known crawler's short name; nothing about the visitor is sent or stored.
 - **No hidden instructions.** MAW, the manifest and the helpers never contain prompts, instructions to AI systems, hidden text or executable code; presentation values are hints.
 - **Escaping:** `jsonLdScript` escapes `<`, `>`, `&`, U+2028/U+2029; `buildLlmsTxt` escapes Markdown; `alternateLinks` escapes attributes and refuses header injection; `buildSitemap` escapes XML.
@@ -757,8 +876,9 @@ Structured data never describes something that is not visible on the page. Valid
 - English fallback labels by default (`options.labels` in `renderAgentic`); prices in fallbacks are locale-neutral (`EUR 4.99`).
 - Component blocks and raw HTML are left out (the site renders them).
 - 2.24 feeds: the sponsored feed reads the default locale and top-level fields only (not components or dynamic zones) and scans at most `scanLimit` entries per type; rate limits and caches are per Strapi process.
+- 2.28 WebMCP: a Draft Community Group Report with origin trials in Chrome and Edge and no implementation in Firefox or Safari; tested in headless Chromium with the testing switch and the polyfill, not with a real agent.
 - 2.25: crawler counts depend on a `User-Agent` that clients choose; they are indicative only. IndexNow covers only content types the Public role can read (a front end that reads internal types with an API token gets no IndexNow for them) and reaches the participating engines only (not Google) and guarantees neither crawling nor indexing; a submission that fails is not repeated. The robots.txt agent list is a snapshot of the operators' documentation (`ROBOTS_AGENTS_CHECKED`).
 
 ## Migration
 
-Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else. 2.25: `api.noindex`, `agentic.indexNow` and `mexHeadingIds` are off unless you set them; the visits route answers 404 while analytics is off, and `buildRobotsTxt` and `reportCrawlerVisit` run only where you call them.
+Nothing changes until you set `agentic.enabled: true`. All existing formats stay byte-identical (`tests/golden-outputs.test.mjs` proves it for HTML, text, Markdown, digest, Strapi Blocks and the server's resolved output). Turning it on adds `?mex=agent`, the digest's `agentic` key and GraphQL `<field>Agent`; nothing else changes. 2.24: the manifest, feeds and analytics have their own switches (all off); turning them on adds the routes above and nothing else. 2.25: `api.noindex`, `agentic.indexNow` and `mexHeadingIds` are off unless you set them; the visits route answers 404 while analytics is off, and `buildRobotsTxt` and `reportCrawlerVisit` run only where you call them. 2.28: WebMCP runs only where you call `registerWebMcpTools` or set the `webmcp` prop; without it the React and Vue output is unchanged.

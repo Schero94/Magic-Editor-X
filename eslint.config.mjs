@@ -60,9 +60,9 @@ export default [
     files: ['tests/**/*.mjs', 'scripts/**/*.mjs', 'scripts/**/*.cjs'],
     languageOptions: { globals: { ...globals.node } },
   },
-  // Browser benchmark: functions passed to page.evaluate() run in the browser.
+  // Browser benchmark and WebMCP tests: page.evaluate() functions run in the browser, the unit tests in jsdom.
   {
-    files: ['scripts/bench-browser/**/*.mjs'],
+    files: ['scripts/bench-browser/**/*.mjs', 'tests/webmcp-browser/**/*.mjs', 'tests/webmcp.test.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
   // Admin StrictMode harness and tests (npm run test:admin): JSX, Node test runner with a jsdom window.
