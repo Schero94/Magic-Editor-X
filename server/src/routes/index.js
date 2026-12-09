@@ -164,6 +164,8 @@ const adminRoutes = [
   ['POST', '/migration/jobs/:id/cancel', 'migration.cancel', [ACTIONS.migrate]],
   // 2.24: aggregate agentic analytics (counters per day and kind).
   ['GET', '/agentic/analytics', 'agentic.analytics', [ACTIONS.analyticsRead]],
+  // 2.26: read-only status of the agentic features (config-only options; no secrets).
+  ['GET', '/agentic/status', 'agentic.status', [ACTIONS.settingsRead]],
 ].map(([method, path, handler, actions]) => ({
   method,
   path,

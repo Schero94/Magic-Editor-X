@@ -4,6 +4,7 @@ export { ConfirmAction } from './ConfirmAction';
 export { DraftSync } from './DraftSync';
 export { PropertyList } from './PropertyList';
 export { CollapsibleDetails } from './CollapsibleDetails';
+export { CodeBlock, CodeSnippet, selectText } from './CodeSnippet';
 export { useBreakpoint } from './useBreakpoint';
 export { useT } from './useT';
 export { pickFocusTarget, refocusIfLost } from './restoreDialogFocus.mjs';

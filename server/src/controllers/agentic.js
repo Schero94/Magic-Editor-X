@@ -48,6 +48,9 @@ const visitSchema = z.strictObject({
 /** `GET /agentic/analytics` query. */
 const analyticsSchema = z.strictObject({ days: z.coerce.number().int().min(1).max(366).default(30) });
 
+/** `GET /agentic/status` takes no query parameters (2.26). */
+const emptyQuerySchema = z.strictObject({});
+
 /**
  * Rate-limit key of a client: a salted hash of `ctx.ip` (IPv6 /64). `ctx.ip` honours
  * `X-Forwarded-For` only when `server.proxy` is on, so the header cannot be forged past it.
@@ -273,6 +276,18 @@ module.exports = ({ strapi }) => {
     async analytics(ctx) {
       const { days } = parseOrThrow(analyticsSchema, ctx.query || {});
       ctx.body = { data: await analytics().summary({ days }) };
+    },
+
+    /**
+     * @route GET /magic-editor-x/agentic/status
+     * @auth admin; plugin::magic-editor-x.settings.read
+     * @access Read-only state of the config-only agentic options (2.26): switches, problems,
+     *   counts. Never the IndexNow key, paywall roles or token types, or the `isEntitled` hook.
+     * @throws {errors.ValidationError} For any query parameter.
+     */
+    async status(ctx) {
+      parseOrThrow(emptyQuerySchema, ctx.query || {});
+      ctx.body = { data: service(strapi, 'agentic-status').status() };
     },
   };
 };

@@ -45,4 +45,6 @@ module.exports = {
   'agentic-analytics': require('./agentic-analytics'),
   // 2.25: opt-in IndexNow notifications of changed public pages
   'index-now': require('./index-now'),
+  // 2.26: read-only status of the agentic features (Settings > AI & Agentic Web)
+  'agentic-status': require('./agentic-status'),
 };

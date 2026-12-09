@@ -543,6 +543,14 @@ export default {
           permissions: PERMISSIONS.templatesManage,
           Component: () => import('./pages/TemplatesPage'),
         },
+        // 2.26: state of the config-only agentic features, analytics and the robots.txt helper.
+        {
+          id: `${PLUGIN_ID}-agentic`,
+          intlLabel: { id: getTranslation('settings.link.agentic'), defaultMessage: 'AI & Agentic Web' },
+          to: `${PLUGIN_ID}/agentic`,
+          permissions: [...PERMISSIONS.settingsRead, ...PERMISSIONS.analyticsRead],
+          Component: () => import('./pages/AgenticPage'),
+        },
         // 2.13: move Strapi Blocks, Markdown or text content into a Magic Editor X field.
         {
           id: `${PLUGIN_ID}-migration`,

@@ -28,6 +28,7 @@ const ACTIONS = [
   'suggestions.create',
   'suggestions.review',
   'migrate.run',
+  'analytics.read',
 ];
 
 /** Every plugin action plus the Content Manager actions on the article type. */

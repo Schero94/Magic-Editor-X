@@ -600,7 +600,7 @@ curl -X POST "$STRAPI_URL/api/magic-editor-x/agentic/conversions" \
   -d '{"type":"payment_completed","offer":"monthly-pass"}'
 ```
 
-Use a custom API token with only the action `plugin::magic-editor-x.agentic.conversion` (Settings > API Tokens > Magic-editor-x), or a full-access token. users-permissions users get 403. Read the numbers in the admin with `GET /magic-editor-x/agentic/analytics?days=30` (`plugin::magic-editor-x.analytics.read`); a settings screen comes in a later release.
+Use a custom API token with only the action `plugin::magic-editor-x.agentic.conversion` (Settings > API Tokens > Magic-editor-x), or a full-access token. users-permissions users get 403. Read the numbers in Settings > Magic Editor X > AI & Agentic Web > Analytics (2.26), or with `GET /magic-editor-x/agentic/analytics?days=30`; both need `plugin::magic-editor-x.analytics.read`.
 
 The demo site ([`examples/agentic-site`](../../examples/agentic-site/README.md)) has an offer, a sponsored item, a calculator, a booking button, both feeds and click routes.
 
