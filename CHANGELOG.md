@@ -1,16 +1,20 @@
 # Changelog
 
-## [Unreleased]
+## [2.30.1](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.0...v2.30.1) (2026-12-09)
 
-Release type: patch (`fix(deps)`). No breaking change.
-
-### Summary
+### What's in this release
 
 The editor's runtime dependencies move to their newest patch and minor releases. This includes the fflate unzip hang fix and the DOMPurify 3.5.1 hardening. Magic Editor X is now tested against Strapi 5.66.0 with Design System 2.5.0.
 
-### Action
+### Do I need to do anything?
 
 Nothing to do. `npm update magic-editor-x` installs the newer dependencies along with the plugin.
+
+### Bug Fixes
+
+* **deps:** update runtime dependencies and test on Strapi 5.66 ([#93](https://github.com/Schero94/Magic-Editor-X/issues/93)) ([bd11fc4](https://github.com/Schero94/Magic-Editor-X/commit/bd11fc40f5be15697d52c180b753725eb3ec1646))
+
+Release type: patch (`fix(deps)`). No breaking change.
 
 ### Changed
 
