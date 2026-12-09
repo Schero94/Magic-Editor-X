@@ -8,11 +8,16 @@
  * site fetches that response instead (see README.md).
  *
  * Routes: `/` (index), `/articles/<slug>` (HTML, or Markdown / MAW JSON by `Accept`),
- * `/articles/<slug>.md`, `/articles/<slug>.agent.json`, `/llms.txt`, `/sitemap.xml` and the
- * experimental `/.well-known/mex-agentic.json`. Only GET and HEAD; nothing has side effects.
+ * `/articles/<slug>.md`, `/articles/<slug>.agent.json`, `/llms.txt`, `/sitemap.xml`, the
+ * experimental `/.well-known/mex-agentic.json`, and (2.24) the feeds `/feeds/offers.json` and
+ * `/feeds/sponsored.json` (what Strapi's `/api/magic-editor-x/agentic/feeds/...` returns) and the
+ * publisher-side click routes `/go/offer/<id>` and `/go/sponsored/<campaignId>`, which count a click
+ * through `onEvent` (a real site posts it to `/api/magic-editor-x/agentic/events`) and redirect to
+ * the offer or campaign URL. Only GET and HEAD; nothing else has side effects.
  */
 
 const SLUG = /^\/articles\/([a-z0-9-]{1,100})(\.md|\.agent\.json)?$/;
+const CLICK = /^\/go\/(offer|sponsored)\/([a-z0-9][a-z0-9-]{0,63})$/;
 
 /**
  * Escapes text for HTML element content and attribute values.
@@ -33,10 +38,23 @@ const escape = (text) =>
  * @param {Array<{ slug: string, title: string, summary: string, locale: string, publishedAt: string, updatedAt: string, body: object }>} deps.entries - Articles.
  * @param {string} deps.baseUrl - Public origin, for example `https://www.example.test`.
  * @param {string} [deps.siteName] - Site name.
+ * @param {Array<object>} [deps.offers] - Offer definitions (as `paywall.offers`).
+ * @param {(event: { type: 'offer_click'|'sponsored_click', offer?: string, campaign?: string }) => void} [deps.onEvent] - Click counter (2.24).
+ * @param {() => number} [deps.now] - Clock (tests).
  * @returns {{ handle: (request: { method?: string, url: string, headers?: Record<string, string|undefined> }) => { status: number, headers: Record<string, string>, body: string }, digestOf: (entry: object) => any }} Site.
  */
-export const createSite = ({ agentic, render, entries, baseUrl, siteName = 'Example Harbour' }) => {
+export const createSite = ({
+  agentic,
+  render,
+  entries,
+  baseUrl,
+  siteName = 'Example Harbour',
+  offers = [],
+  onEvent = () => {},
+  now = Date.now,
+}) => {
   const publisher = { name: siteName, url: baseUrl };
+  const urls = { baseUrl, allowHttpLocalhost: false, hosts: [] };
 
   /** What Strapi's `?mex=digest` returns for the body with `agentic.enabled` on. */
   const digestOf = (entry) =>
@@ -54,8 +72,50 @@ export const createSite = ({ agentic, render, entries, baseUrl, siteName = 'Exam
           datePublished: entry.publishedAt,
           dateModified: entry.updatedAt,
         },
+        now: now(),
       },
+      now: now(),
     });
+
+  /** 2.24: what the offer feed returns: available offers in their MAW form. */
+  const offerItems = () =>
+    offers
+      .map((input) => agentic.cleanOfferDefinition(input).offer)
+      .map((definition) => agentic.publicOffer(definition, { now: now() }))
+      .filter(Boolean)
+      .map((offer) => agentic.agenticOffer(offer, urls));
+
+  /** 2.24: what the sponsored feed returns: active sponsored blocks with their source page. */
+  const sponsoredItems = () =>
+    entries.flatMap((entry) => {
+      const doc = digestOf(entry).agentic;
+      return doc.blocks
+        .filter((block) => block.type === 'sponsoredContent')
+        .map((block) => ({
+          ...block,
+          source: {
+            contentType: 'article',
+            id: entry.slug,
+            locale: entry.locale,
+            url: doc.canonicalUrl,
+            field: 'body',
+          },
+        }));
+    });
+
+  const feed = (type, disclosure, items) => ({
+    schemaVersion: '1.0',
+    type,
+    spec: {
+      name: 'Magic Agentic Web',
+      url: 'https://schero94.github.io/Magic-Editor-X/maw/1.0/',
+      status: 'experimental',
+    },
+    generatedAt: new Date(now()).toISOString(),
+    disclosure,
+    page: { number: 1, size: 100, total: items.length, pages: 1 },
+    items: items.slice(0, 100),
+  });
 
   const bySlug = new Map(entries.map((entry) => [entry.slug, entry]));
   const text = (status, body, type = 'text/plain; charset=utf-8') => ({
@@ -109,6 +169,41 @@ export const createSite = ({ agentic, render, entries, baseUrl, siteName = 'Exam
       return text(400, 'Bad request\n');
     }
     const accept = request.headers && request.headers.accept;
+    const json = (body, maxAge = 300) => ({
+      status: 200,
+      headers: {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': `public, max-age=${maxAge}`,
+        'x-content-type-options': 'nosniff',
+      },
+      body: `${JSON.stringify(body, null, 2)}\n`,
+    });
+    if (path === '/feeds/offers.json')
+      return json(
+        feed('offerFeed', 'Offers of this site; prices and terms as shown on the linked pages.', offerItems())
+      );
+    if (path === '/feeds/sponsored.json')
+      return json(feed('sponsoredFeed', 'Every item is a paid placement (advertising).', sponsoredItems()));
+    const click = CLICK.exec(path);
+    if (click) {
+      // Only known offers and active campaigns redirect: never an open redirect.
+      const target =
+        click[1] === 'offer'
+          ? offerItems().find((offer) => offer.id === click[2])
+          : sponsoredItems().find((item) => item.sponsorship.campaignId === click[2]);
+      if (!target || !target.url) return text(404, 'Not found\n');
+      if (method === 'GET')
+        onEvent(
+          click[1] === 'offer'
+            ? { type: 'offer_click', offer: click[2] }
+            : { type: 'sponsored_click', campaign: click[2] }
+        );
+      return {
+        status: 302,
+        headers: { location: target.url, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' },
+        body: '',
+      };
+    }
     if (path === '/') {
       const list = entries
         .map((entry) => `<li><a href="/articles/${escape(entry.slug)}">${escape(entry.title)}</a></li>`)
@@ -160,6 +255,9 @@ export const createSite = ({ agentic, render, entries, baseUrl, siteName = 'Exam
         agent: '{path}.agent.json',
         llmsTxt: '/llms.txt',
         sitemap: '/sitemap.xml',
+        feeds: { offers: '/feeds/offers.json', sponsored: '/feeds/sponsored.json' },
+        policies: { advertising: '/advertising' },
+        disclosure: 'Sponsored content is marked as advertising.',
       });
       return text(200, `${JSON.stringify(manifest, null, 2)}\n`, 'application/json; charset=utf-8');
     }

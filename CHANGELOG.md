@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased]
+
+### Summary
+
+Agentic feeds and analytics (all off by default): a public site manifest to publish at `/.well-known/mex-agentic.json`, a feed of your available offers, a feed of active sponsored content, and aggregate counters of agent, Markdown, feed and crawler requests, clicks and server-reported conversions, without storing any personal data.
+
+### Action
+
+None. Every new route answers 404 until you turn it on under `agentic.manifest`, `agentic.feeds` and `agentic.analytics` (docs/guides/agentic-web.md#feeds-manifest-and-analytics). Behind a proxy or CDN, set Strapi's `server.proxy` so the per-client rate limit sees the real client. Give roles that should read the numbers the new action `plugin::magic-editor-x.analytics.read`.
+
+### Added
+
+- Config `agentic.manifest`, `agentic.feeds` and `agentic.analytics`; Content API routes `GET /api/magic-editor-x/agentic/manifest`, `GET .../agentic/feeds/offers`, `GET .../agentic/feeds/sponsored` (paginated, `Cache-Control`, `ETag`/304, per-client rate limit), `POST .../agentic/events` (click beacon) and `POST .../agentic/conversions` (API token only); admin route `GET /magic-editor-x/agentic/analytics` with the RBAC action `plugin::magic-editor-x.analytics.read`. MAW feed schema: `page`. `magic-editor-x/agentic` exports `KNOWN_CRAWLERS` and `crawlerOf`.
+- Demo site (`examples/agentic-site`): an offer, a sponsored item, a fare calculator (`use_tool`), a booking button, both feeds, the manifest with feeds and policies, and click routes that redirect only to known targets.
+
+### Security
+
+- Feeds show only what an anonymous reader may read: published entries of types whose `find` the Public role has, top-level fields that are not private, nothing after a paywall break (the cut is always applied), active campaigns only. The manifest and feeds never contain roles, tokens, hooks, budgets or targeting.
+- Analytics stores only counters per day and kind (detail: a crawler name, an offer id or a campaign id). No IP address, user agent, cookie, token or user id is stored or logged; the rate limiter keeps a salted hash of the client address in memory only. Crawler names come from a documented `User-Agent` list used only for counting, never for access. Requests are never counted as impressions, retrievals never as purchases; conversions need an API token.
+- Sponsored text fields drop HTML-like tags on save and render, so markup never reaches agents or feeds.
+
+### Tests
+
+- `tests/agentic-feeds.test.mjs` (defaults off, routes and RBAC, manifest without secrets, offer and sponsored feeds: expired, paused, post-paywall, private, opted-out and non-public campaigns excluded, malicious URLs and HTML, ETag/304, 429, click and conversion rules, counters without personal data), `tests/paywall-host/agentic.test.mjs` on a real Strapi, demo tests in `tests/agentic-site.test.mjs`.
+
 # [2.23.0](https://github.com/Schero94/Magic-Editor-X/compare/v2.22.0...v2.23.0) (2026-12-09)
 
 ### What's in this release

@@ -4,14 +4,16 @@ A small, framework-independent web server that shows how a public site uses the 
 
 ## What it serves
 
-| Route                           | Answer                                                                                                                     |
-| ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `/`                             | Index of the articles.                                                                                                     |
-| `/articles/<slug>`              | HTML with `rel="canonical"`/`rel="alternate"` links and JSON-LD; Markdown or MAW JSON instead when `Accept` asks for them. |
-| `/articles/<slug>.md`           | Markdown (`text/markdown`).                                                                                                |
-| `/articles/<slug>.agent.json`   | The MAW document (`?mex=agent` / digest key `agentic`).                                                                    |
-| `/llms.txt`, `/sitemap.xml`     | Discovery files built with `buildLlmsTxt` and `buildSitemap`.                                                              |
-| `/.well-known/mex-agentic.json` | The experimental site manifest (`buildManifest`). Not a registered well-known URI; leave it out if you do not want it.     |
+| Route                                          | Answer                                                                                                                     |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `/`                                            | Index of the articles.                                                                                                     |
+| `/articles/<slug>`                             | HTML with `rel="canonical"`/`rel="alternate"` links and JSON-LD; Markdown or MAW JSON instead when `Accept` asks for them. |
+| `/articles/<slug>.md`                          | Markdown (`text/markdown`).                                                                                                |
+| `/articles/<slug>.agent.json`                  | The MAW document (`?mex=agent` / digest key `agentic`).                                                                    |
+| `/llms.txt`, `/sitemap.xml`                    | Discovery files built with `buildLlmsTxt` and `buildSitemap`.                                                              |
+| `/.well-known/mex-agentic.json`                | The experimental site manifest (`buildManifest`). Not a registered well-known URI; leave it out if you do not want it.     |
+| `/feeds/offers.json`, `/feeds/sponsored.json`  | 2.24: what Strapi's `/api/magic-editor-x/agentic/feeds/offers` and `/feeds/sponsored` return for these fixtures.           |
+| `/go/offer/<id>`, `/go/sponsored/<campaignId>` | 2.24: click routes: count the click through `onEvent`, then redirect (302) to a known offer or active campaign only.       |
 
 Every article answer sends `Vary: Accept` and a `Link` header. The paywalled article (`container-logistics`) is `private, no-cache` and varies by `Authorization` and `Cookie` as well.
 
@@ -22,8 +24,9 @@ Every article answer sends `Vary: Accept` and a `Link` header. The paywalled art
 - `harbour-history`: a free article with a heading, an ordered list, a quote, an image and a toggle (FAQ).
 - `harbour-tours`: a comparison table (presentation `comparison`), a chart table (presentation `chart`), a booking button (action `book`) and a download.
 - `container-logistics`: a paywalled article. Its body is the teaser Strapi sends to a reader without access, so the demo cannot leak the rest: it is not in the file.
+- `harbour-pass` (2.24): a fare calculator button (action `use_tool`), a booking button (`book`), an active sponsored block and one whose campaign has ended (it never renders).
 
-Paywall offers and sponsored content get their own fixtures when those blocks ship.
+`offers` holds one offer (`harbour-pass`, the same shape as `paywall.offers`) for the offer feed and the click route.
 
 ## Run it
 
@@ -52,6 +55,8 @@ curl -I http://127.0.0.1:4321/articles/container-logistics
 1. Turn on `agentic.enabled` and set `agentic.publicUrl` in `config/plugins.js` (see [docs/guides/agentic-web.md](../../docs/guides/agentic-web.md)).
 2. Replace `digestOf` with a fetch of `GET /api/articles?filters[slug][$eq]=<slug>&mex=digest` using a read-only API token that is **not** in `paywall.apiTokens`, and read `entry.body` (the digest, with the MAW document in `entry.body.agentic`).
 3. Render the HTML body with `?mex=html` or `renderHtml(...)` on the raw value.
+
+In production, post click events to `POST /api/magic-editor-x/agentic/events` instead of the in-memory counter in `server.mjs`, and proxy `/.well-known/mex-agentic.json` to `GET /api/magic-editor-x/agentic/manifest` (see [docs/guides/agentic-web.md](../../docs/guides/agentic-web.md#feeds-manifest-and-analytics)).
 
 ## Deploy it
 

@@ -166,7 +166,7 @@ test('budgets, targeting and billing are never stored and never rendered', () =>
   assert.ok(!/PRIVATE|budget|targeting/i.test(extended));
 });
 
-test('malicious URLs are dropped and HTML in text fields is shown as text', () => {
+test('malicious URLs are dropped and HTML tags in text fields are removed', () => {
   const bad = [
     'javascript:alert(1)',
     'data:text/html,<script>alert(1)</script>',
@@ -198,9 +198,17 @@ test('malicious URLs are dropped and HTML in text fields is shown as text', () =
     })
   );
   const html = renderHtml(value, opts);
-  // Only escaped text: no element or attribute from the fields.
-  assert.ok(!/<script|<img src=x|<b onclick/.test(html), html);
-  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;Host'));
+  // 2.24: tags are removed from the plain-text fields; what is left is escaped text.
+  assert.ok(!/<script|<img src=x|<b onclick|&lt;script|&lt;img/.test(html), html);
+  assert.ok(html.includes('alert(1)Host'));
+  assert.ok(html.includes('Fast'));
+  const agent = JSON.stringify(renderAgentic(value, agentOpts));
+  assert.ok(!/<script|<img|<b /.test(agent), 'no markup reaches agents');
+  // A "<" that does not start a tag stays (prices, comparisons).
+  assert.equal(
+    BLOCK_POLICIES.sponsored(ad({ headline: 'Save <50% & more' }).data).headline,
+    'Save <50% & more'
+  );
   const markdown = renderMarkdown(value, opts);
   // Markdown escapes the brackets (a backslash before each), so no raw tag survives.
   assert.ok(!/(^|[^\\])<(script|img|b )/.test(markdown), markdown);

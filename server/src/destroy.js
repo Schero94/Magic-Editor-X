@@ -33,6 +33,12 @@ module.exports = async ({ strapi }) => {
   clearActiveAnnotations();
   // 2.5: Strapi drops its MCP registrations with the instance; a new one registers again.
   await resetMcp();
+  // 2.24: save the buffered agentic counters.
+  try {
+    await strapi.plugin('magic-editor-x').service('agentic-analytics').stop();
+  } catch (error) {
+    createLogger(strapi).error('agentic analytics shutdown failed', error);
+  }
   try {
     strapi.plugin('magic-editor-x').service('link-schedule').stop();
   } catch (error) {

@@ -75,6 +75,7 @@ export {
   buildManifest,
   REPRESENTATION_TYPES,
 } from './discovery.mjs';
+export { KNOWN_CRAWLERS, crawlerOf } from './crawlers.mjs';
 export { buildAgenticSchema };
 
 let schema = null;

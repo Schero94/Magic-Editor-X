@@ -1029,6 +1029,31 @@
           "type": "string",
           "maxLength": 500
         },
+        "page": {
+          "type": "object",
+          "properties": {
+            "number": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": ["number", "size", "total", "pages"],
+          "additionalProperties": false
+        },
         "items": {
           "type": "array",
           "items": {

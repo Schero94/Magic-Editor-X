@@ -22,6 +22,8 @@ export const PERMISSIONS = {
   mcpUse: action('mcp.use'),
   mcpWrite: action('mcp.write'),
   migrate: action('migrate.run'),
+  // 2.24: aggregate agentic analytics.
+  analyticsRead: action('analytics.read'),
 };
 
 export default PERMISSIONS;

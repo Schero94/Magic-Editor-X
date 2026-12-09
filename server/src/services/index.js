@@ -40,4 +40,7 @@ module.exports = {
   paywall: require('./paywall'),
   // 2.21: Magic Agentic Web (MAW 1.0) render options and settings
   agentic: require('./agentic'),
+  // 2.24: public agentic feeds, the site manifest and aggregate analytics
+  'agentic-feeds': require('./agentic-feeds'),
+  'agentic-analytics': require('./agentic-analytics'),
 };

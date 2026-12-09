@@ -31,6 +31,8 @@ const ACTIONS = Object.freeze({
   mcpWrite: `plugin::${PLUGIN}.mcp.write`,
   // 2.13: admin migration wizard.
   migrate: `plugin::${PLUGIN}.migrate.run`,
+  // 2.24: aggregate agentic analytics (counters only).
+  analyticsRead: `plugin::${PLUGIN}.analytics.read`,
 });
 
 const ACTION_DEFINITIONS = [
@@ -74,6 +76,8 @@ const ACTION_DEFINITIONS = [
     uid: 'migrate.run',
     displayName: 'Migrate content into Magic Editor X fields (preview, backup, run)',
   },
+  // 2.24: daily counters of agent, feed and crawler requests, clicks and reported conversions.
+  { uid: 'analytics.read', displayName: 'Read agentic analytics (aggregate counters, no personal data)' },
 ];
 
 /**
