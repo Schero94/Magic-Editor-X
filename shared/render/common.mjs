@@ -27,6 +27,7 @@ import {
   paywallBlockData,
   isPaywallBlock,
 } from '../paywall.mjs';
+import { SPONSORED_TYPE, isSponsoredActive, nowOf } from '../agentic/sponsored.mjs';
 
 /**
  * @typedef {object} PreparedBlock
@@ -85,7 +86,7 @@ const keepInline = (html) => inlineToHtml(html, { storage: true });
 /**
  * Normalises any stored value and returns cleaned blocks with toggle children grouped.
  * @param {unknown} value - Stored field value (object, JSON string, legacy shapes).
- * @param {{ rawHtml?: string, sanitizeRaw?: (html: string) => string, synced?: unknown }} [options] - Render options.
+ * @param {{ rawHtml?: string, sanitizeRaw?: (html: string) => string, synced?: unknown, now?: number|string|Date }} [options] - Render options (2.23: `now` is the time sponsored campaigns are checked against; default: the current time).
  * @returns {PreparedBlock[]} Blocks in document order.
  */
 export const prepareBlocks = (value, options = {}) => {
@@ -142,10 +143,14 @@ export const prepareBlocks = (value, options = {}) => {
         block.children = group(i, i + count, depth + 1);
         i += count;
       }
+      // 2.23: a sponsored campaign renders only while it is active (status, start and end dates
+      // against `options.now`); otherwise it is left out of every output.
+      if (block.known && block.type === SPONSORED_TYPE && !isSponsoredActive(block.data, now)) continue;
       out.push(block);
     }
     return out;
   };
+  const now = nowOf(options.now);
   const tree = group(0, flat.length, 0);
   if (paywall.teaser && !options[HIDE_TEASER_END]) {
     const policy = BLOCK_POLICIES[PAYWALL_TYPE];

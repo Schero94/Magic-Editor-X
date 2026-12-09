@@ -145,6 +145,10 @@
         "offerId": {
           "type": "string",
           "maxLength": 64
+        },
+        "sponsored": {
+          "const": true,
+          "description": "2.23: the link of a sponsored content block."
         }
       },
       "required": ["type", "label", "url", "method", "requiresUserInteraction"],
@@ -451,9 +455,55 @@
                 "type": "string",
                 "maxLength": 300,
                 "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 2000
+              },
+              "product": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "advertiserUrl": {
+                "$ref": "#/$defs/url"
+              },
+              "url": {
+                "$ref": "#/$defs/url"
+              },
+              "image": {
+                "$ref": "#/$defs/image"
+              },
+              "offer": {
+                "$ref": "#/$defs/offer"
+              },
+              "language": {
+                "type": "string",
+                "maxLength": 35
+              },
+              "categories": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "maxItems": 10
+              },
+              "topics": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "maxLength": 80
+                },
+                "maxItems": 20
+              },
+              "validFrom": {
+                "$ref": "#/$defs/date"
+              },
+              "validUntil": {
+                "$ref": "#/$defs/date"
               }
             },
-            "required": ["sponsorship", "headline"]
+            "required": ["sponsorship", "headline", "categories", "topics"]
           }
         },
         {

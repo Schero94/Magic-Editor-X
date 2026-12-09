@@ -1413,6 +1413,54 @@ export const editorStyles = css`
       overflow-wrap: anywhere;
     }
 
+    /* 2.23: sponsored content (disclosure badge, state line, short form, more options) */
+    .mex-sponsored-tool {
+      border: 1px solid ${c('neutral200')};
+      border-radius: ${radius};
+      background: ${c('neutral100')};
+      padding: ${s(3)} ${s(4)};
+      margin: ${s(2)} 0;
+      min-width: 0;
+    }
+
+    .mex-sponsored-tool__head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: ${s(2)};
+    }
+
+    .mex-sponsored-tool__badge {
+      display: inline-flex;
+      padding: ${s(1)} ${s(2)};
+      border-radius: ${radius};
+      background: ${c('warning100')};
+      color: ${c('warning700')};
+      font-size: ${f(1)};
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    .mex-sponsored-tool__state {
+      color: ${c('neutral600')};
+      font-size: ${f(1)};
+    }
+
+    .mex-sponsored-tool__headline {
+      margin: ${s(2)} 0 0;
+      font-weight: 600;
+      color: ${c('neutral800')};
+      overflow-wrap: anywhere;
+    }
+
+    .mex-sponsored-tool__more > summary {
+      cursor: pointer;
+      min-height: ${s(6)};
+      font-size: ${f(1)};
+      font-weight: 600;
+      color: ${c('primary600')};
+    }
+
     /* Table of contents (settings + live preview of the headings) */
     .mex-toc {
       border: 1px solid ${c('neutral200')};

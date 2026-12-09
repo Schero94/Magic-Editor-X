@@ -159,6 +159,11 @@ export interface RenderOptions {
   /** 2.20: the field's fallback cut when the value has no `paywall` block (the field option `paywall`). */
   paywall?: { blocks: number } | { words: number };
   /**
+   * 2.23: the time sponsored content campaigns are checked against (status, `startsAt`, `endsAt`);
+   * default: the current time. Inactive, scheduled and expired campaigns render as nothing.
+   */
+  now?: Date | number | string;
+  /**
    * Code-registered block definitions (`defineBlock` from `magic-editor-x/blocks`):
    * blocks of these types are cleaned by their schema and rendered with their
    * `render`/`text`/`markdown`. Without them such blocks get the neutral
@@ -325,6 +330,8 @@ export interface MagicEditorXDigest {
     text: string;
     kind: 'external' | 'relative' | 'fragment' | 'mailto' | 'tel' | 'other';
     blockId: string | null;
+    /** 2.23: a link of sponsored content (rel="sponsored"). */
+    sponsored?: true;
   }>;
   media: Array<{
     type: 'image' | 'video' | 'audio' | 'file';
@@ -367,6 +374,17 @@ export interface MagicEditorXDigest {
    * `{ gated: false }` for full output of a paywalled value.
    */
   paywall: MagicEditorXPaywallInfo | { gated: false } | null;
+  /** 2.23: active sponsored content blocks (key present only when there is one). */
+  sponsored?: Array<{
+    blockId: string | null;
+    disclosure: string;
+    advertiser: string;
+    sponsor?: string;
+    campaignId?: string;
+    headline: string;
+    url?: string;
+    affiliate?: true;
+  }>;
 }
 
 /** 2.20: options of the `teaser` render option. */

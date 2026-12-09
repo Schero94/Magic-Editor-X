@@ -848,6 +848,67 @@
           "if": {
             "properties": {
               "type": {
+                "const": "sponsored"
+              },
+              "data": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "required": ["_mex"],
+                    "properties": {
+                      "_mex": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "description": "Built-in block marker (2.3: 1). Tells the built-in block apart from a custom block created before 2.3 under the same name."
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "campaignId": {},
+                      "advertiser": {},
+                      "advertiserUrl": {},
+                      "sponsor": {},
+                      "disclosure": {},
+                      "headline": {
+                        "type": "string"
+                      },
+                      "description": {},
+                      "product": {},
+                      "url": {},
+                      "cta": {},
+                      "image": {},
+                      "offer": {},
+                      "language": {},
+                      "categories": {},
+                      "topics": {},
+                      "startsAt": {},
+                      "endsAt": {},
+                      "status": {},
+                      "affiliate": {},
+                      "affiliateDisclosure": {},
+                      "termsUrl": {}
+                    },
+                    "additionalProperties": false,
+                    "required": ["headline"]
+                  }
+                ]
+              }
+            },
+            "required": ["type", "data"]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/data_sponsored"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
                 "const": "toc"
               },
               "data": {
@@ -1737,6 +1798,171 @@
         }
       },
       "required": ["_mex"],
+      "additionalProperties": false
+    },
+    "data_sponsored": {
+      "type": "object",
+      "description": "Sponsored content (2.23): a disclosed advertisement. Renders only while status is active and the current time is inside startsAt and endsAt. Budgets, targeting and billing are not part of the block.",
+      "properties": {
+        "_mex": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Built-in block marker (2.3: 1). Tells the built-in block apart from a custom block created before 2.3 under the same name."
+        },
+        "campaignId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^([a-z0-9][a-z0-9-]{0,63})?$",
+          "description": "Public campaign id; empty for none."
+        },
+        "advertiser": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Who pays for the placement (required for the block to render)."
+        },
+        "advertiserUrl": {
+          "$ref": "#/$defs/url"
+        },
+        "sponsor": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Brand shown when it differs from the advertiser; empty for none."
+        },
+        "disclosure": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Disclosure label; empty renders \"Sponsored\"."
+        },
+        "headline": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Public headline (required for the block to render)."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "product": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Product or service name; empty for none."
+        },
+        "url": {
+          "$ref": "#/$defs/url",
+          "description": "Landing page (http, https or a site-relative path); rendered with rel=\"sponsored\"."
+        },
+        "cta": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Call to action; empty renders \"Learn more\"."
+        },
+        "image": {
+          "type": "object",
+          "properties": {
+            "url": {
+              "$ref": "#/$defs/url"
+            },
+            "alt": {
+              "type": "string",
+              "maxLength": 300
+            }
+          },
+          "required": ["url", "alt"],
+          "additionalProperties": false
+        },
+        "offer": {
+          "type": "object",
+          "description": "Optional public price (decimal string; rendered in integer minor units).",
+          "properties": {
+            "amount": {
+              "type": "string",
+              "maxLength": 17,
+              "pattern": "^\\d{1,12}(\\.\\d{1,4})?$"
+            },
+            "currency": {
+              "type": "string",
+              "maxLength": 3,
+              "pattern": "^[A-Z]{3}$"
+            },
+            "billingModel": {
+              "type": "string",
+              "enum": ["one_time", "subscription"]
+            },
+            "interval": {
+              "type": "string",
+              "enum": ["day", "week", "month", "year"]
+            }
+          },
+          "required": ["amount", "currency", "billingModel"],
+          "additionalProperties": false
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 35
+        },
+        "categories": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "topics": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 80
+          }
+        },
+        "startsAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601 start; empty for none."
+        },
+        "endsAt": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "ISO 8601 end; empty for none."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive"]
+        },
+        "affiliate": {
+          "type": "boolean"
+        },
+        "affiliateDisclosure": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "termsUrl": {
+          "$ref": "#/$defs/url"
+        }
+      },
+      "required": [
+        "_mex",
+        "campaignId",
+        "advertiser",
+        "advertiserUrl",
+        "sponsor",
+        "disclosure",
+        "headline",
+        "description",
+        "product",
+        "url",
+        "cta",
+        "language",
+        "categories",
+        "topics",
+        "startsAt",
+        "endsAt",
+        "status",
+        "affiliate",
+        "affiliateDisclosure",
+        "termsUrl"
+      ],
       "additionalProperties": false
     },
     "data_toc": {

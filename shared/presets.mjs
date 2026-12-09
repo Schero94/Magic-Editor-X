@@ -63,6 +63,8 @@ export const BUILTIN_BLOCKS = Object.freeze([
   'attaches',
   'personality',
   'button',
+  // 2.23: sponsored content (a disclosed advertisement).
+  'sponsored',
   'component',
 ]);
 

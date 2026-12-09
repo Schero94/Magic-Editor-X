@@ -293,6 +293,51 @@ export interface PaywallData {
   /** 2.21: id of the offer shown to callers without access (config `paywall.offers`). */
   offer?: string;
 }
+/**
+ * Sponsored content (2.23): a disclosed advertisement. Rendered only while `status` is `active` and
+ * the render time is inside `startsAt`/`endsAt`; every output starts with the disclosure. Budgets,
+ * targeting and billing are not part of the block.
+ */
+export interface SponsoredData {
+  _mex: number;
+  /** Public campaign id ('' for none). */
+  campaignId: string;
+  /** Who pays for the placement (required to render). */
+  advertiser: string;
+  advertiserUrl: Url;
+  /** Brand shown when it differs from the advertiser ('' for none). */
+  sponsor: string;
+  /** Disclosure label ('' renders "Sponsored"). */
+  disclosure: string;
+  /** Public headline (required to render). */
+  headline: string;
+  description: string;
+  /** Product or service name ('' for none). */
+  product: string;
+  /** Landing page; rendered with rel="sponsored". */
+  url: Url;
+  /** Call to action ('' renders "Learn more"). */
+  cta: string;
+  image?: { url: Url; alt: string };
+  /** Optional public price (decimal string, rendered in integer minor units). */
+  offer?: {
+    amount: string;
+    currency: string;
+    billingModel: 'one_time' | 'subscription';
+    interval?: 'day' | 'week' | 'month' | 'year';
+  };
+  language: string;
+  categories: string[];
+  topics: string[];
+  /** ISO 8601 start ('' for none). */
+  startsAt: string;
+  /** ISO 8601 end ('' for none). */
+  endsAt: string;
+  status: 'active' | 'inactive';
+  affiliate: boolean;
+  affiliateDisclosure: string;
+  termsUrl: Url;
+}
 /** Table of contents: entries are built from the headings when the content is rendered. */
 export interface TocData {
   /** Plain-text title ('' for none). */
@@ -418,6 +463,7 @@ export interface BlockDataMap {
   button: ButtonData;
   delimiter: DelimiterData;
   paywall: PaywallData;
+  sponsored: SponsoredData;
   toc: TocData;
   synced: SyncedData;
   math: MathData;

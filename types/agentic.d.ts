@@ -102,6 +102,8 @@ export interface MawAction {
   method: 'GET';
   requiresUserInteraction: true;
   offerId?: string;
+  /** 2.23: the link of a sponsored content block (never the document's primary action). */
+  sponsored?: true;
 }
 
 /** Integer minor units with the currency's own precision (EUR 499 = 4.99, JPY 500 = 500). */
@@ -164,6 +166,25 @@ export interface MawSponsorship {
   campaignId?: string;
   termsUrl?: string;
   blockId?: string | null;
+}
+
+/** 2.23: a `sponsoredContent` block (block type `sponsored`). */
+export interface MawSponsoredBlock extends MawBlock {
+  type: 'sponsoredContent';
+  sponsorship: MawSponsorship;
+  headline: string;
+  description?: string;
+  product?: string;
+  advertiserUrl?: string;
+  url?: string;
+  image?: MawImage;
+  /** The advertiser's price; stays inside the block (not in the document's `offers`). */
+  offer?: MawOffer;
+  language?: string;
+  categories: string[];
+  topics: string[];
+  validFrom?: string;
+  validUntil?: string;
 }
 
 /** A semantic block; keys beyond the common ones depend on `type` (see docs/guides/agentic-web.md). */
@@ -419,6 +440,36 @@ export function offerPriceText(
   }
 ): string;
 export function offerPriceLine(offer: MawOffer | null): string;
+
+/** 2.23: stored type of the Sponsored content block. */
+export const SPONSORED_TYPE: 'sponsored';
+/** 2.23: every key a stored sponsored block may hold (anything else is dropped). */
+export const SPONSORED_KEYS: readonly string[];
+export const SPONSORED_STATUS: readonly ['active', 'inactive'];
+/** 2.23: `'Sponsored'`. */
+export const DEFAULT_DISCLOSURE: string;
+/** 2.23: `'Learn more'`. */
+export const DEFAULT_SPONSORED_CTA: string;
+/** 2.23: whether a sponsored block renders at `now` (default: the current time). */
+export function sponsoredState(
+  data: import('./index.js').SponsoredData | Record<string, unknown>,
+  now?: Date | number | string
+): 'active' | 'inactive' | 'scheduled' | 'expired' | 'incomplete';
+export function isSponsoredActive(
+  data: import('./index.js').SponsoredData | Record<string, unknown>,
+  now?: Date | number | string
+): boolean;
+/** 2.23: the disclosure label ('Sponsored' unless the editor wrote another one). */
+export function sponsoredDisclosure(data: import('./index.js').SponsoredData): string;
+/** 2.23: `'Sponsored · Example Hosting'`. */
+export function sponsoredHeadline(data: import('./index.js').SponsoredData): string;
+/** 2.23: the public offer of the block's price (needs a landing URL), or null. */
+export function sponsoredOffer(
+  data: import('./index.js').SponsoredData,
+  options?: { now?: Date | number | string; id?: string | null; url?: string }
+): MawOffer | null;
+/** 2.23: `'EUR 19.00 per month'`, or '' without a valid price. */
+export function sponsoredPriceLine(data: import('./index.js').SponsoredData): string;
 export function offerActionType(offer: Pick<MawOffer, 'billingModel'>): MawAction['type'];
 export function accessTypeOf(offer: Pick<MawOffer, 'billingModel'> | null): string;
 export function agenticOffer(

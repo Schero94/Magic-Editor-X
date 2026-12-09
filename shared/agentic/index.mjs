@@ -7,6 +7,7 @@
  * - Discovery for the public front end: `negotiateRepresentation`, `alternateLinks`,
  *   `jsonLdScript`, `serializeJsonLd`, `buildLlmsTxt`, `buildSitemap`, `agenticHeaders`,
  *   `buildManifest`.
+ * - Sponsored content (2.23): `sponsoredState`, `isSponsoredActive`, `sponsoredDisclosure`, ...
  * - Prices and URLs: `parseAmount`, `formatAmount`, `formatPrice`, `currencyDigits`,
  *   `cleanActionUrl`.
  * - `validateAgentic(value, kind)`: checks a document, manifest or feed against the published
@@ -39,6 +40,19 @@ export {
   MAX_OFFERS,
   DEFAULT_OFFER_LABELS,
 } from './offers.mjs';
+export {
+  SPONSORED_TYPE,
+  SPONSORED_KEYS,
+  SPONSORED_STATUS,
+  DEFAULT_DISCLOSURE,
+  DEFAULT_SPONSORED_CTA,
+  sponsoredState,
+  isSponsoredActive,
+  sponsoredDisclosure,
+  sponsoredHeadline,
+  sponsoredOffer,
+  sponsoredPriceLine,
+} from './sponsored.mjs';
 export {
   cleanCurrency,
   cleanPrice,

@@ -358,6 +358,77 @@ export const BLOCK_DATA_SCHEMAS = Object.freeze({
     ['_mex'],
     'Paywall break (2.20): the free preview ends here. Callers that are not entitled get the blocks before it.'
   ),
+  sponsored: obj(
+    {
+      _mex: marker,
+      campaignId: {
+        ...str(64),
+        pattern: '^([a-z0-9][a-z0-9-]{0,63})?$',
+        description: 'Public campaign id; empty for none.',
+      },
+      advertiser: {
+        ...str(200),
+        description: 'Who pays for the placement (required for the block to render).',
+      },
+      advertiserUrl: url,
+      sponsor: {
+        ...str(200),
+        description: 'Brand shown when it differs from the advertiser; empty for none.',
+      },
+      disclosure: { ...str(120), description: 'Disclosure label; empty renders "Sponsored".' },
+      headline: { ...str(300), description: 'Public headline (required for the block to render).' },
+      description: str(2000),
+      product: { ...str(200), description: 'Product or service name; empty for none.' },
+      url: {
+        ...url,
+        description: 'Landing page (http, https or a site-relative path); rendered with rel="sponsored".',
+      },
+      cta: { ...str(120), description: 'Call to action; empty renders "Learn more".' },
+      image: obj({ url, alt: str(300) }, ['url', 'alt']),
+      offer: obj(
+        {
+          amount: { ...str(17), pattern: '^\\d{1,12}(\\.\\d{1,4})?$' },
+          currency: { ...str(3), pattern: '^[A-Z]{3}$' },
+          billingModel: enumOf('one_time', 'subscription'),
+          interval: enumOf('day', 'week', 'month', 'year'),
+        },
+        ['amount', 'currency', 'billingModel'],
+        'Optional public price (decimal string; rendered in integer minor units).'
+      ),
+      language: str(35),
+      categories: { type: 'array', maxItems: 10, items: str(80) },
+      topics: { type: 'array', maxItems: 20, items: str(80) },
+      startsAt: { ...str(40), description: 'ISO 8601 start; empty for none.' },
+      endsAt: { ...str(40), description: 'ISO 8601 end; empty for none.' },
+      status: enumOf('active', 'inactive'),
+      affiliate: bool,
+      affiliateDisclosure: str(300),
+      termsUrl: url,
+    },
+    [
+      '_mex',
+      'campaignId',
+      'advertiser',
+      'advertiserUrl',
+      'sponsor',
+      'disclosure',
+      'headline',
+      'description',
+      'product',
+      'url',
+      'cta',
+      'language',
+      'categories',
+      'topics',
+      'startsAt',
+      'endsAt',
+      'status',
+      'affiliate',
+      'affiliateDisclosure',
+      'termsUrl',
+    ],
+    'Sponsored content (2.23): a disclosed advertisement. Renders only while status is active and the current time is inside startsAt and endsAt. Budgets, targeting and billing are not part of the block.'
+  ),
   toc: obj(
     {
       title: { ...str(200), description: 'Plain-text title; empty for none.' },

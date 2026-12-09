@@ -29,6 +29,7 @@ import { renderMarkdown } from './markdown.mjs';
 import { renderText } from './text.mjs';
 import { createSlugAllocator, HEADING_ID_PREFIX } from '../toc.mjs';
 import { PAYWALL_TYPE, PAYWALLED_CLASS } from '../paywall.mjs';
+import { sponsoredDisclosure } from '../agentic/sponsored.mjs';
 import { HIDE_TEASER_END } from './common.mjs';
 
 /** Shape version of the digest object; raised only for incompatible changes. */
@@ -185,6 +186,8 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
   const links = new Map();
   const media = new Map();
   const faq = [];
+  // 2.23: disclosed sponsored blocks (only present in the digest when there is one).
+  const sponsored = [];
   const slugOf = createSlugAllocator();
   let blocks = 0;
   let teaser = null;
@@ -202,7 +205,7 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
    * @param {number} depth - Nesting depth.
    * @param {boolean} topLevel - Whether `list` is the top-level block list.
    */
-  const walk = (list, blockId, depth, topLevel) => {
+  const walk = (list, blockId, depth, topLevel, block = null) => {
     if (depth > 200) return;
     for (const node of list || []) {
       if (!node || typeof node !== 'object') continue;
@@ -217,7 +220,7 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
           node.block && typeof node.block.id === 'string' && BLOCK_ID.test(node.block.id)
             ? node.block.id
             : null;
-        walk(node.children, id || blockId, depth + 1, false);
+        walk(node.children, id || blockId, depth + 1, false, node.block || null);
         continue;
       }
       if (node.type !== 'element' || isGenerated(node)) continue;
@@ -227,6 +230,25 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
         paywalled = true;
         walk(node.children, blockId, depth + 1, true);
         continue;
+      }
+      if (
+        node.tag === 'aside' &&
+        attrs['data-mex-sponsored'] !== undefined &&
+        block &&
+        block.type === 'sponsored' &&
+        sponsored.length < MAX_DIGEST_ITEMS
+      ) {
+        const d = block.data || {};
+        sponsored.push({
+          blockId,
+          disclosure: sponsoredDisclosure(d),
+          advertiser: d.advertiser,
+          ...(d.sponsor ? { sponsor: d.sponsor } : {}),
+          ...(d.campaignId ? { campaignId: d.campaignId } : {}),
+          headline: d.headline,
+          ...(d.url ? { url: d.url } : {}),
+          ...(d.affiliate === true ? { affiliate: true } : {}),
+        });
       }
       const level = HEADING_TAGS[node.tag];
       if (level && outline.length < MAX_DIGEST_ITEMS) {
@@ -246,13 +268,16 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
             text: clip(textOf(node.children), MAX_ITEM_TEXT),
             kind: linkKind(href),
             blockId,
+            // 2.23: links of sponsored content (rel="sponsored").
+            ...(/\bsponsored\b/.test(String(attrs.rel || '')) ? { sponsored: true } : {}),
           });
       }
       if (node.tag === 'img' && typeof attrs.src === 'string') {
         const alt = typeof attrs.alt === 'string' ? clip(attrs.alt, MAX_ITEM_TEXT) : '';
         // Images the renderer marks as decorative (`alt=""`) or that decorate a link preview card.
         const decorative =
-          alt === '' || /\bmex-(link-image|personality-photo)\b/.test(String(attrs.class || ''));
+          alt === '' ||
+          /\bmex-(link-image|personality-photo|sponsored-image)\b/.test(String(attrs.class || ''));
         addMedia('image', attrs.src, { alt, decorative, ...dimensions(attrs) }, blockId);
       }
       if (MEDIA_TAGS[node.tag]) {
@@ -273,7 +298,7 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
       }
       if (download && typeof attrs.href === 'string')
         addMedia('file', attrs.href, { name: clip(textOf(node.children), MAX_ITEM_TEXT) }, blockId);
-      walk(node.children, blockId, depth + 1, false);
+      walk(node.children, blockId, depth + 1, false, block);
     }
   };
   walk(nodes, null, 0, true);
@@ -333,6 +358,7 @@ export const buildDigest = (value, options = {}, perFormat = {}) => {
     media: mediaList,
     faq,
     paywall,
+    ...(sponsored.length ? { sponsored } : {}),
     structuredData: {
       article,
       faqPage: faq.length
