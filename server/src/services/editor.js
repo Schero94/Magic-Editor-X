@@ -6,8 +6,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { isUtf8 } = require('node:buffer');
 const zlib = require('node:zlib');
-const ogs = require('open-graph-scraper');
 const { fetchBounded, privateOriginOptions, validateHttpUrl } = require('../utils/url-security');
+const { extractLinkMetadata } = require('../utils/link-metadata');
 
 /**
  * Editor helpers: link previews, uploads into the Strapi Media Library and the
@@ -301,7 +301,6 @@ const httpError = (message, statusCode) => Object.assign(new Error(message), { s
 
 module.exports = ({ strapi }, dependencies = {}) => {
   const safeFetch = dependencies.fetchBounded || fetchBounded;
-  const scraper = dependencies.ogs || ogs;
   const fileSystem = dependencies.fs || fs;
   const tempRoot = dependencies.tempRoot || os.tmpdir();
   const config = (key, fallback) => {
@@ -490,10 +489,17 @@ module.exports = ({ strapi }, dependencies = {}) => {
 
   return {
     /**
-     * Fetches Open Graph metadata for a public URL.
-     * @param {string} input - URL.
-     * @returns {Promise<{ success: 1, link: string, meta: object }>} Editor.js link tool response.
-     * @throws {Error} 400 for rejected URLs, 404 when disabled, 502 when the page cannot be read.
+     * Fetches the preview metadata of a public HTML page (Open Graph, Twitter
+     * Card and HTML fallbacks, see `utils/link-metadata.js`). The page is read
+     * through the SSRF-guarded `fetchBounded`: public addresses only, pinned
+     * connection, re-checked redirects, at most 2 MiB of `text/html` or
+     * `application/xhtml+xml`, `linkPreview.timeoutMs` per hop.
+     * @param {string} input - URL (validated here; at most 2048 characters).
+     * @returns {Promise<{ success: 1, link: string, meta: { title: string, description: string, site_name: string, image?: { url: string } } }>}
+     *   Editor.js link tool response: `link` is the requested URL; `title` falls back to the host name;
+     *   `image` is present only for an absolute http(s) image URL, resolved against the final page URL.
+     * @throws {Error} 400 for rejected URLs, 404 when disabled, 413/415 for oversized or non-HTML
+     *   responses, 502 when the page cannot be read, 504 on timeout.
      */
     async linkPreview(input) {
       if (config('linkPreview.enabled', true) === false) throw httpError('Link previews are disabled', 404);
@@ -503,25 +509,20 @@ module.exports = ({ strapi }, dependencies = {}) => {
         allowedMimeTypes: ['text/html', 'application/xhtml+xml'],
         timeoutMs: limit('linkPreview.timeoutMs', 8000),
       });
-      const { result, error } = await scraper({ html: body.toString('utf8') });
-      if (error || !result) throw httpError('The page metadata could not be read', 502);
-      const image = Array.isArray(result.ogImage) ? result.ogImage[0] : result.ogImage;
-      let imageUrl = '';
-      if (image?.url) {
-        try {
-          imageUrl = new URL(image.url, url).href;
-        } catch {
-          imageUrl = '';
-        }
+      let metadata;
+      try {
+        metadata = extractLinkMetadata(body.toString('utf8'), url);
+      } catch {
+        throw httpError('The page metadata could not be read', 502);
       }
       return {
         success: 1,
         link: target.href,
         meta: {
-          title: String(result.ogTitle || result.dcTitle || target.hostname).slice(0, 500),
-          description: String(result.ogDescription || result.dcDescription || '').slice(0, 2000),
-          site_name: String(result.ogSiteName || '').slice(0, 200),
-          ...(imageUrl ? { image: { url: imageUrl } } : {}),
+          title: (metadata.title || target.hostname).slice(0, 500),
+          description: metadata.description.slice(0, 2000),
+          site_name: metadata.siteName.slice(0, 200),
+          ...(metadata.imageUrl ? { image: { url: metadata.imageUrl } } : {}),
         },
       };
     },

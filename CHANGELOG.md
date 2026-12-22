@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+Release type: patch (`fix(security)`). No breaking change: `GET /magic-editor-x/link` keeps its route, permission, status codes and response shape `{ success: 1, link, meta: { title, description, site_name, image?: { url } } }`.
+
+### Security
+
+* Link previews no longer depend on `open-graph-scraper`, and with it `cheerio`, `parse5` and `css-what` are gone from the plugin's runtime dependencies. They carried these advisories into every installation, and no release inside the declared ranges fixed them:
+  * [GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84) (high): `parse5` 7.0.0 to 8.1.0, denial of service through incorrect low-surrogate pairing.
+  * [GHSA-4x64-245j-54h4](https://github.com/advisories/GHSA-4x64-245j-54h4), [GHSA-2xp8-p559-r942](https://github.com/advisories/GHSA-2xp8-p559-r942) and [GHSA-9j36-46c5-8qff](https://github.com/advisories/GHSA-9j36-46c5-8qff) (moderate): `css-what` before 8.1.0, raw delimiters re-emitted in selectors and call-stack exhaustion on deeply nested selectors.
+* The page metadata is now read with `htmlparser2` 12, which the plugin already uses for HTML import and which has no open advisories. `npm audit --omit=dev` reports no vulnerabilities.
+* The page is still fetched by the plugin's own SSRF-guarded fetcher, unchanged: public addresses only, pinned connection, re-checked redirects (at most 3), at most 2 MiB of `text/html` or `application/xhtml+xml`, and `linkPreview.timeoutMs`.
+* A preview image is returned only as an absolute `http:` or `https:` URL without credentials and at most 2048 characters long. A page could set `og:image` to a `javascript:`, `data:` or `file:` URL, and that was passed to the editor.
+* Parsing stops at an element nesting depth of 512, so a page of 2 MiB of unclosed tags cannot block the server's event loop for seconds.
+
+### Changed
+
+* The preview reads the same fields as before, in the same order, with these small differences:
+  * Twitter Card tags (`twitter:title`, `twitter:description`, `twitter:image`, `twitter:image:src`) now fill a field when the page has no Open Graph tag for it, before the `<title>`, `<meta name="description">` and `<img>` fallbacks.
+  * Titles and descriptions have their white space collapsed and trimmed.
+  * A `<title>` inside an inline SVG icon is no longer taken for the page title.
+  * An empty page, or a page without any metadata, gets the host name as its title. Before, an empty page failed with a 500.
+* `open-graph-scraper` is removed from `dependencies`, and with it the Dependabot rule that held it on 6.13.x.
+
 ## [2.30.1](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.0...v2.30.1) (2026-12-09)
 
 ### What's in this release
