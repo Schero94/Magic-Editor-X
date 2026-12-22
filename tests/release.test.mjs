@@ -74,7 +74,7 @@ test('the release job runs the full gate before publishing with OIDC, token fall
   assert.ok(text.indexOf('npm audit --omit=dev') < text.indexOf('npx --no-install semantic-release'));
 });
 
-test('CI covers every LTS Node major engines.node allows and checks the lockfile with npm 10 and 11', () => {
+test('CI covers every LTS Node major engines.node allows and checks the lockfile with npm 11 and 12', () => {
   const text = read('.github/workflows/ci.yml');
   const { engines } = JSON.parse(read('package.json'));
   const [, low, high] = engines.node.match(/^>=(\d+)\.\d+\.\d+ <=(\d+)\.x\.x$/);
@@ -90,8 +90,8 @@ test('CI covers every LTS Node major engines.node allows and checks the lockfile
     'npm run verify',
     'npm pack --dry-run',
     'npm audit --omit=dev',
-    'npm@10 ci --dry-run',
     'npm@11 ci --dry-run',
+    'npm@12 ci --dry-run',
   ]) {
     assert.ok(text.includes(step), `ci.yml runs ${step}`);
   }
