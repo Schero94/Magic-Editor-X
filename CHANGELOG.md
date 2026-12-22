@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+Release type: patch (`fix(deps)`). No breaking change.
+
+### Security
+
+* `marked` is raised to `^18.4.2`. With 18.4.1 a Markdown text of 240 KB made of long emphasis runs (`_a_` repeated) kept the parser busy for more than 15 seconds; 18.4.2 converts it in about 0.1 seconds. MCP tool calls already run in a worker with a time limit and were stopped, but the migration (`migrate`) and pasting Markdown in the editor convert without one, so such a text could block Strapi or the browser tab.
+
 ## [2.30.2](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.1...v2.30.2) (2026-12-22)
 
 ### Bug Fixes
