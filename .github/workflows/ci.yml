@@ -3,7 +3,7 @@
 # formatting, build (with the server bundle runtime check), unit tests, admin
 # StrictMode tests (React 18; a separate job runs them on React 19), package
 # verification, package contents and a production audit. A second job checks
-# that the lockfile installs with npm 10 and npm 11; a third runs the
+# that the lockfile installs with npm 11 and npm 12; a third runs the
 # performance benchmark against scripts/bench-thresholds.json; a fourth builds
 # and tests against the lowest declared peer versions (Strapi 5.38.0, Design
 # System 2.2.0), so the peer floor is tested and not only declared; a fifth
