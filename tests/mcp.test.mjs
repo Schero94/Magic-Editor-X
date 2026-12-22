@@ -378,15 +378,16 @@ test('the runner converts in a worker, keeps the event loop free and stops slow 
   const runner = createRunner({
     timeoutMs: 1500,
     logger: { warn: (message, meta) => warnings.push({ message, meta }) },
+    path: require.resolve('./fixtures/hanging-mcp-worker.cjs'),
   });
   try {
     const quick = await runner.run('fromMarkdown', { markdown: '## Hi' }, 'sanitize');
     assert.equal(quick.structuredContent.value.blocks[0].type, 'header');
-    // Long emphasis delimiter runs take super-linear time in marked: the call is stopped, the loop stays free.
+    // The worker blocks its thread on this call: the call is stopped, the loop stays free.
     let ticks = 0;
     const interval = setInterval(() => (ticks += 1), 50);
     const started = Date.now();
-    const slow = runner.run('fromMarkdown', { markdown: `_a_`.repeat(80000) }, 'sanitize');
+    const slow = runner.run('fromMarkdown', { markdown: SECRET, hang: true }, 'sanitize');
     const next = runner.run(
       'render',
       { value: { blocks: [{ id: 'a', type: 'paragraph', data: { text: SECRET } }] } },
@@ -402,6 +403,17 @@ test('the runner converts in a worker, keeps the event loop free and stops slow 
     assert.equal(warnings.length, 1);
     assert.ok(!JSON.stringify(warnings).includes(SECRET));
     assert.match((await runner.run('nope', {}, 'sanitize')).content[0].text, /^INTERNAL: /);
+  } finally {
+    await runner.stop();
+  }
+});
+
+test('long emphasis delimiter runs convert well inside the time limit', async () => {
+  // marked 18.4.1 needed more than 15 seconds for this input, 18.4.2 needs about 0.1.
+  const runner = createRunner();
+  try {
+    const result = await runner.run('fromMarkdown', { markdown: '_a_'.repeat(80000) }, 'sanitize');
+    assert.ok(!result.isError, result.content?.[0]?.text.slice(0, 80));
   } finally {
     await runner.stop();
   }
