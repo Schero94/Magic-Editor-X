@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+* Tested on Strapi 5.67.0 with Design System 2.6.0; the published code does not change. Development and CI use `@strapi/strapi`, `@strapi/utils`, `@strapi/plugin-graphql` and `@strapi/plugin-users-permissions` 5.67.0 and `@strapi/design-system`/`@strapi/icons` 2.6.0, the versions the Strapi 5.67 admin ships. Among the components, Design System 2.6 only changes the global focus outline, which now skips elements with `data-slot`; the plugin has none. Peer ranges are unchanged.
+
 ## [2.30.3](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.2...v2.30.3) (2026-12-22)
 
 ### Bug Fixes
