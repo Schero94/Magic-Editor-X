@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [2.30.3](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.2...v2.30.3) (2026-12-22)
+
+### Bug Fixes
+
+* **deps:** require marked 18.4.2, which no longer stalls on emphasis runs ([#99](https://github.com/Schero94/Magic-Editor-X/issues/99)) ([c28863e](https://github.com/Schero94/Magic-Editor-X/commit/c28863ef60f7f795a5283ceb5bda3ec8c4f14996))
 
 Release type: patch (`fix(deps)`). No breaking change.
 
