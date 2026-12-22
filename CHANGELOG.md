@@ -1,6 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [2.30.2](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.1...v2.30.2) (2026-12-22)
+
+### Bug Fixes
+
+* **security:** read link preview metadata with htmlparser2 instead of open-graph-scraper ([#98](https://github.com/Schero94/Magic-Editor-X/issues/98)) ([6cbb544](https://github.com/Schero94/Magic-Editor-X/commit/6cbb544fcd32ef9abff81740d558e5ab975ce299))
 
 Release type: patch (`fix(security)`). No breaking change: `GET /magic-editor-x/link` keeps its route, permission, status codes and response shape `{ success: 1, link, meta: { title, description, site_name, image?: { url } } }`.
 
