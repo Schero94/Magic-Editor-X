@@ -1,14 +1,18 @@
 # Changelog
 
-## [Unreleased]
+## [2.30.4](https://github.com/Schero94/Magic-Editor-X/compare/v2.30.3...v2.30.4) (2026-12-28)
 
-### Summary
+### What's in this release
 
 This release is tested on Strapi 5.68.0 with Design System 2.7.0. The plugin code is the same as in the previous release; it now requires `docx` 9.19.0, `dompurify` 3.5.2, `sanitize-html` 2.19.0 or newer.
 
-### Action
+### Do I need to do anything?
 
 Nothing is required for the plugin. Strapi 5.68.0 itself contains security fixes, so updating Strapi is recommended.
+
+### Bug Fixes
+
+* **compat:** support Strapi 5.68 and update dependencies ([#107](https://github.com/Schero94/Magic-Editor-X/issues/107)) ([b5388d8](https://github.com/Schero94/Magic-Editor-X/commit/b5388d86a2d218a59f8cb4d616db8b3af4ef3609))
 
 ### Changed
 
