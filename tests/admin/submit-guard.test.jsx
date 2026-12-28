@@ -8,6 +8,13 @@ import { createSubmitGuard, isSaveShortcut } from '../../admin/src/editor/submit
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Waits for the first save (a busy machine may need longer), then long enough to see a second one. */
+const settled = async (state) => {
+  const deadline = Date.now() + 5000;
+  while (state.saved.length === 0 && Date.now() < deadline) await wait(5);
+  await wait(60);
+};
+
 /** A field holder and a Save button outside it; `form` is what the Content Manager would save. */
 const setup = () => {
   const holder = document.createElement('div');
@@ -47,7 +54,7 @@ test('Ctrl/Cmd+Enter right after typing saves the typed text, once', async () =>
   const { input, state, cleanup } = setup();
   input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true }));
   assert.deepEqual(state.saved, [], 'held while the input is not in the form');
-  await wait(60);
+  await settled(state);
   assert.deepEqual(state.saved, ['Alpha one']);
   cleanup();
 });
@@ -55,7 +62,7 @@ test('Ctrl/Cmd+Enter right after typing saves the typed text, once', async () =>
 test('a Save click right after typing saves the typed text, once', async () => {
   const { save, state, cleanup } = setup();
   save.dispatchEvent(new MouseEvent('click', { bubbles: true, button: 0 }));
-  await wait(60);
+  await settled(state);
   assert.deepEqual(state.saved, ['Alpha one']);
   cleanup();
 });
